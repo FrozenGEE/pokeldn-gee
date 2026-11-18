@@ -77,6 +77,12 @@ recipe for comparing against the next release.
   SOCKS5 has no such handler, so `proxy.py` opens the tunnel itself (no authentication) and TLS
   wraps the tunnelled socket. A bad address is refused with red text and changes nothing; a
   password in the address is refused outright rather than written to `settings.json`.
+- The ribbon list offers only the ribbons the **game itself gives** (`GameRibbons` in
+  `services/pkhex/Program.cs`): a transferred record can legally carry another game's ribbons — a
+  Sword/Shield Pokémon with 帕底亚冠军奖章, a Scarlet/Violet one with 伽勒尔冠军奖章 — and those are
+  neither shown nor worn. FireRed/LeafGreen get the Gen 3 contest and champion ribbons, Sword/Shield
+  the Galar ribbons and wild marks, BDSP the Sinnoh and Super Contest ribbons, Legends Arceus the
+  Hisui ribbon, Scarlet/Violet the Paldea ribbons and marks, Let's Go and Z-A none.
 - **Template** (模板) on the effort line opens the spreads pkmn/smogon publishes (data.pkmn.cc,
   reached through the proxy above), one file per generation: Scarlet/Violet `gen9`, Sword/Shield
   `gen8`, BDSP `gen8bdspou`, FireRed/LeafGreen and Ruby/Sapphire/Emerald `gen3`. The file is cached

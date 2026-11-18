@@ -706,8 +706,8 @@ static partial class Program
                         if (Accepted(pk, la) && unmet is null)
                         {
                             (pk, la) = Handed(pk, trainer, la);
-                            // Every ribbon and mark the record can legally wear, as a finished catch has.
-                            WearAll(pk);
+                            // Every ribbon and mark the game itself gives, as a finished catch has.
+                            WearAll(game, pk);
                             return Describe(game, pk, new LegalityAnalysis(pk));
                         }
                         if (unmet is null)
@@ -1077,10 +1077,12 @@ static partial class Program
 
         // Every ribbon and mark the record can carry at once, each at its best value: one that would make the
         // record illegal (the other size mark, a second Champion ribbon) is skipped and the rest still go on.
-        void WearAll(PKM pk)
+        void WearAll(Game game, PKM pk)
         {
             foreach (var r in Ribbons(pk).ToArray())
             {
+                if (!GameRibbons.Has(game.Context, r.Name))
+                    continue;     // another game's ribbon: a transfer may carry it, this game never gives it
                 var have = GetRibbon(pk, r);
                 var top = RibbonTop(r);
                 if (have >= top)
@@ -1147,6 +1149,10 @@ static partial class Program
             var list = new JsonArray();
             foreach (var r in Ribbons(pk))
             {
+                // Only the ribbons this game itself gives: another game's go with a transfer alone, and the
+                // form does not offer them.
+                if (!GameRibbons.Has(game.Context, r.Name))
+                    continue;
                 if (!strings.Ribbons.GetNameSafe(r.Name, out var name) || !english.Ribbons.GetNameSafe(r.Name, out var englishName))
                     continue;
                 var have = GetRibbon(pk, r);
@@ -1969,7 +1975,7 @@ static partial class Program
             pk.OriginalTrainerFriendship = 255;
             if (!new LegalityAnalysis(pk).Valid)
                 pk.OriginalTrainerFriendship = friendship;
-            WearAll(pk);
+            WearAll(game, pk);
             var la = new LegalityAnalysis(pk);
             if (!Accepted(pk, la))
                 throw new InvalidDataException($"PKHeX made an illegal {strings.specieslist[pk.Species]}: "
@@ -2786,3 +2792,71 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
 
 record Game(GameVersion[] Versions, IPersonalTable Table, EntityContext Context, Func<PKM> Blank,
             Func<PKM, byte[]> Write);
+
+// The ribbons each game itself gives. A transferred record can legally carry another game's ribbons, but the
+// build form offers only the game's own (docs/mod/README.md, ribbons): a Sword/Shield Pikachu has no business
+// showing 帕底亚冠军奖章, and a Scarlet/Violet one no 伽勒尔冠军奖章.
+static class GameRibbons
+{
+    static readonly HashSet<string> Marks8 = BuildMarks();
+
+    static HashSet<string> BuildMarks()
+    {
+        var marks = new HashSet<string>();
+        for (var index = RibbonIndex.MarkLunchtime; index <= RibbonIndex.MarkSlump; index++)
+            marks.Add($"Ribbon{index}");
+        return marks;
+    }
+
+    // FireRed/LeafGreen and Ruby/Sapphire/Emerald: the contest counts, the Hoenn champion ribbons and the Gen 3
+    // event ribbons.
+    static readonly HashSet<string> Gen3 =
+    [
+        "RibbonCountG3Cool", "RibbonCountG3Beauty", "RibbonCountG3Cute", "RibbonCountG3Smart", "RibbonCountG3Tough",
+        "RibbonChampionG3", "RibbonWinning", "RibbonVictory", "RibbonArtist", "RibbonEffort",
+        "RibbonCountry", "RibbonNational", "RibbonEarth", "RibbonChampionBattle", "RibbonChampionRegional",
+        "RibbonChampionNational",
+    ];
+
+    // Sword/Shield: the Galar ribbons and the mark a wild catch rolls.
+    static readonly HashSet<string> Gen8 =
+    [
+        "RibbonBestFriends", "RibbonEffort", "RibbonChampionGalar", "RibbonTowerMaster", "RibbonMasterRank",
+    ];
+
+    // Brilliant Diamond/Shining Pearl: the Sinnoh and Super Contest ribbons, plus its own Twinkling Star.
+    static readonly HashSet<string> Gen8b =
+    [
+        "RibbonBestFriends", "RibbonEffort", "RibbonChampionSinnoh", "RibbonAlert", "RibbonShock", "RibbonDowncast",
+        "RibbonCareless", "RibbonRelax", "RibbonSnooze", "RibbonSmile", "RibbonGorgeous", "RibbonRoyal",
+        "RibbonGorgeousRoyal", "RibbonFootprint", "RibbonRecord", "RibbonLegend", "RibbonWorld", "RibbonClassic",
+        "RibbonPremier", "RibbonEvent", "RibbonBirthday", "RibbonSpecial", "RibbonSouvenir", "RibbonWishing",
+        "RibbonChampionWorld", "RibbonMasterCoolness", "RibbonMasterBeauty", "RibbonMasterCuteness",
+        "RibbonMasterCleverness", "RibbonMasterToughness", "RibbonTwinklingStar",
+    ];
+
+    // Legends Arceus: the Hisui ribbon and nothing else (a PLA build has no contest or battle tower).
+    static readonly HashSet<string> Pla =
+    [
+        "RibbonHisui", "RibbonEffort", "RibbonBestFriends",
+    ];
+
+    // Scarlet/Violet and Legends Z-A: the Paldea ribbons and marks, and the marks a wild catch rolls.
+    static readonly HashSet<string> Gen9 =
+    [
+        "RibbonBestFriends", "RibbonEffort", "RibbonMasterRank", "RibbonChampionPaldea", "RibbonMarkJumbo",
+        "RibbonMarkMini", "RibbonMarkItemfinder", "RibbonMarkPartner", "RibbonMarkGourmand", "RibbonOnceInALifetime",
+        "RibbonMarkMightiest", "RibbonMarkTitan", "RibbonPartner",
+    ];
+
+    public static bool Has(EntityContext context, string name) => context switch
+    {
+        EntityContext.Gen3 => Gen3.Contains(name),
+        EntityContext.Gen7b => false,     // Let's Go has no ribbons
+        EntityContext.Gen8 => Gen8.Contains(name) || Marks8.Contains(name),
+        EntityContext.Gen8b => Gen8b.Contains(name),
+        EntityContext.Gen8a => Pla.Contains(name),
+        EntityContext.Gen9 or EntityContext.Gen9a => Gen9.Contains(name) || Marks8.Contains(name),
+        _ => true,
+    };
+}

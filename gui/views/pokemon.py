@@ -81,17 +81,22 @@ class PokemonPicker:
         self.egg_row = t.labeled_control(tr('pokemon.egg_born', 'Egg'), ft.Container(
             self.egg, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))
         self.egg_row.visible = not self.eggless
-        level_shiny = [t.labeled_control(tr('pokemon.level_170930', 'Level'), self.level,
-                                         trailing=t.pill_button(tr('pokemon.max_pill', 'Max'), self._max_level)),
-                       t.labeled_control(tr('pokemon.shiny_039a0a', 'Shiny'), ft.Container(
-                           self.shiny, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER)),
-                       self.egg_row]
+        level_cell = t.labeled_control(tr('pokemon.level_170930', 'Level'), self.level,
+                                       trailing=t.pill_button(tr('pokemon.max_pill', 'Max'), self._max_level))
+        shiny_cell = t.labeled_control(tr('pokemon.shiny_039a0a', 'Shiny'), ft.Container(
+            self.shiny, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))
+        # A phone has to hold Level (with Max), Shiny and Egg on one line: a plain Row overflowed and cut
+        # the Egg switch off at the card's edge, so the three share a responsive row, each with its width.
+        for cell, xs, sm in ((level_cell, 5, 3), (shiny_cell, 3, 2), (self.egg_row, 4, 2)):
+            cell.col = {"xs": xs, "sm": sm}
         # Species takes its own line: beside Level and Shiny a long name is cut in a narrow column.
         # Nickname and Build run the card's width: beside the sprite on a phone the hint broke in two.
         # Nickname and Build join Level and Shiny's row once the card is WIDE wide (_fit).
         self.name_row = ft.Row([self.nickname, self.build_button], spacing=10, expand=True,
                                vertical_alignment=ft.CrossAxisAlignment.CENTER)
-        self.level_row = ft.Row(level_shiny, spacing=10, vertical_alignment=ft.CrossAxisAlignment.END)
+        self.name_row.col = {"xs": 12, "sm": 5}
+        self.level_row = ft.ResponsiveRow([level_cell, shiny_cell, self.egg_row], spacing=10, run_spacing=6,
+                                          vertical_alignment=ft.CrossAxisAlignment.END)
         self.name_slot = ft.Container(self.name_row)
         form = pokemon_header(self.sprite.control, [ft.Row([species]), self.level_row], spacing=10)
         self.body = ft.Container(ft.Column([
@@ -1231,10 +1236,14 @@ class OfferOptions:
             first.append(t.labeled_control(tr('pokemon.ability_9c40ae', 'Ability'), self._choice("ability", found["abilities"]), expand=True))
         if found["gendered"]:
             first.append(t.labeled_control(tr('pokemon.gender_a04630', 'Gender'), self._gender(), expand=True))
-        second = [t.labeled_control(tr('pokemon.ball_ae5859', 'Ball'), self._choice("ball", found["balls"], any_label=tr('pokemon.default', 'Default')), expand=True),
-                  t.labeled_control(tr('pokemon.friendship', 'Friendship'), self._number("friendship", 255, hint="0-255"),
-                                    trailing=ft.Row([self._min_pill("friendship"), self._max_pill("friendship")],
-                                                    spacing=4), expand=True)]
+        second = [t.labeled_control(tr('pokemon.ball_ae5859', 'Ball'), self._choice("ball", found["balls"], any_label=tr('pokemon.default', 'Default')), expand=True)]
+        # Friendship keeps a row of its own: its label and the Min/Max pills do not fit a half-width cell on
+        # a phone (the label read 友… and the field was a stub of its hint).
+        friendship = self._number("friendship", 255, hint="0-255")
+        friendship.expand = True
+        friendship_cell = t.labeled_control(tr('pokemon.friendship', 'Friendship'), ft.Row([friendship]),
+                                            trailing=ft.Row([self._min_pill("friendship"),
+                                                              self._max_pill("friendship")], spacing=4))
         if found.get("tera"):
             second.append(t.labeled_control(tr('pokemon.tera_type', 'Tera Type'), self._choice(
                 "tera", found["tera"], any_label=tr('pokemon.tera_own', 'Its own')), expand=True))
@@ -1263,7 +1272,8 @@ class OfferOptions:
             if effort.get("total") else ""
         return [
             self._encounter(encounters),
-            t.field_grid(first + second, 150),
+            ft.Column([t.field_grid(first + second, 150), t.field_grid([friendship_cell], 150)],
+                      spacing=10, tight=True),
             self._moves(found["move_names"]),
             ft.Container(height=2),
             self._stats("ivs", tr('pokemon.ivs_39e3d6', 'IVs'), 31, "0-31"),

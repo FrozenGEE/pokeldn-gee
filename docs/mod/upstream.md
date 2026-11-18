@@ -78,7 +78,7 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | 部分设置默认开启（每个游戏不同训练家、重试失败交换） | `pokeldn/app/settings.py` |
 | 可选隐藏底栏/侧边栏（银行/GTS/控制/文档） | `pokeldn_mod/navigation.py`, `navigation_ext.py`, `settings.hidden_pages`, `gui/main.py` |
 | 收藏与交换历史 | `pokeldn/app/created.py`, `gui/views/bank.py` |
-| 缎带默认选全部合法的；随机之证默认不选、蛋生时不显示、只能选一个；点选的缎带在重新生成后保留（0.66.7） | `services/pkhex/Program.cs` `WearAll`/`RibbonList`, `gui/views/pokemon.py` `RibbonPanel` (`_offered`, `_forget_random_picks`), `PokemonPicker._build` 的 `ribbons` 重戴 |
+| 缎带只显示当前游戏本身拥有的（`GameRibbons`）；默认戴全部合法的；随机之证默认不选、蛋生时不显示、只能选一个；点选的缎带在重新生成后保留（0.66.7） | `services/pkhex/Program.cs` `GameRibbons`/`WearAll`/`RibbonList`, `gui/views/pokemon.py` `RibbonPanel` (`_offered`, `_forget_random_picks`), `PokemonPicker._build` 的 `ribbons` 重戴 |
 | 朱紫活动坑宝可梦 | `pokeldn/app/catalog.py`, `pokeldn/pokemon.py`, `services/pkhex` `sv_raid_*`, `gui/views/event_raids.py`, `gui/views/games.py`, `pokeldn_mod/raid_gallery.py`, `docs/event_raids.md` |
 | 个体值 **0攻 / 0速 / 6V** 一键（Max 改叫 6V） | `gui/views/pokemon.py` `_zero_iv`, `_max_pill`, `_stats` |
 | **蛋生** 开关（没有蛋的游戏/物种不显示） | `gui/views/pokemon.py` `_egg`, `_probe_egg`, `_set_egg`; `services/pkhex` `can_egg`, `Wish.Egg` |
