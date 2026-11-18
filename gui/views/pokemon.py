@@ -1042,6 +1042,7 @@ class OfferOptions:
         self.chosen: dict = picker.value.setdefault("options", {})
         self.defaults_applied = False   # friendship 255 for a fresh build, once
         self.choices: dict[str, ft.Dropdown] = {}   # the dropdowns on screen, by choice key
+        self.six_ok: dict[tuple[int, int], bool] = {}   # (species, form) -> 6V possible (can_six)
         self.open = False
         self.loaded_for = None
         self.total = None    # the game's cap on all six effort values together, once the options are read
@@ -1361,8 +1362,8 @@ class OfferOptions:
         found = self.found
         keys = [stat for stat, _ in STATS]
         if group == "ivs":
-            self.chosen["ivs"] = dict.fromkeys(keys, 31)
-        elif group == "friendship":
+            return self._six()
+        if group == "friendship":
             self.chosen["friendship"] = 255
         elif group == "size":
             self.chosen["size"] = 255
@@ -1375,6 +1376,49 @@ class OfferOptions:
                 left -= give
             self.chosen["effort"] = {k: v for k, v in values.items() if v}
         self._fill_fields()
+
+    def _six(self) -> None:
+        """6V where a legal build has it: a legendary or mythical whose card fixes its IVs cannot be 6V,
+        so its boxes stay as they are and the form says why."""
+        species = int(self.picker.value.get("species") or 0)
+        form = int(self.chosen.get("form") or 0)
+        if not species:
+            return
+        known = self.six_ok.get((species, form))
+        if known is True:
+            return self._six_apply()
+        if known is False:
+            return self._six_refused()
+
+        def work():
+            try:
+                possible = SERVICE.can_six(self.picker.game, species, self.picker.owner(),
+                                           VERSIONS.get(self.picker.version, ""), form)
+            except Exception:     # an older helper without can_six, or no service at all
+                possible = None
+
+            def show():
+                if possible is False:
+                    self.six_ok[(species, form)] = False
+                    self._six_refused()
+                else:
+                    if possible is not None:
+                        self.six_ok[(species, form)] = True
+                    self._six_apply()
+            self.picker.app.ui(show)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _six_apply(self) -> None:
+        self.chosen["ivs"] = dict.fromkeys([stat for stat, _ in STATS], 31)
+        self._fill_fields()
+
+    def _six_refused(self) -> None:
+        self.picker._message(tr('pokemon.ivs_6v_impossible',
+                                'This Pokemon cannot be 6V: its encounter fixes its IVs.'), t.AMBER)
+        try:
+            self.control.update()
+        except RuntimeError:
+            pass
 
     def _fill_fields(self) -> None:
         """Writes the number boxes from `chosen`: a preset fills them in place, which keeps the next tap close."""

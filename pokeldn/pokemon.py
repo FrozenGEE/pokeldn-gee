@@ -203,6 +203,16 @@ class Service:
                                                  "level": level})["possible"]
         return self.species_cache[key]
 
+    def can_six(self, game: str, species: int, trainer: dict, version: str = "", form: int = 0) -> bool:
+        """Whether a legal build of the species at this form can have every IV at 31. The form's 6V pill
+        asks first: a legendary or mythical whose card fixes its IVs cannot, and keeps its own."""
+        key = f"{game}:can_six:{species}:{form}:{version}:{self.allow_illegal}"
+        if key not in self.species_cache:
+            self.species_cache[key] = bool(self._ask({"cmd": "can_six", "game": game, "species": species,
+                                                      "form": form, "trainer": trainer,
+                                                      "version": version})["possible"])
+        return self.species_cache[key]
+
     def gender_ratio(self, game: str, species: int, form: int = 0) -> int:
         """The species' personal gender byte: 0 male only, 254 female only, 255 genderless."""
         return self._ask({"cmd": "gender_ratio", "game": game, "species": species, "form": form})["ratio"]

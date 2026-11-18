@@ -72,6 +72,7 @@ static partial class Program
                     "options" => Options(game, request),
                     "encounters" => EncounterList(game, request),
                     "can_egg" => CanEgg(game, request),
+                    "can_six" => CanSix(game, request),
                     "gender_ratio" => GenderRatio(game, request),
                     "make" => Make(game, request),
                     "paste" => Paste(game, request),
@@ -437,6 +438,38 @@ static partial class Program
         // Whether an egg-born build of the species exists here: the form's 蛋生 switch asks before offering it,
         // so a species that cannot hatch (or one PKHeX refuses from an egg, like Hisui's evolutions in
         // Scarlet/Violet) hides instead of failing at Build. The probe's record is thrown away.
+        // Whether a legal build of the species, at this form, can have every IV at 31: a legendary or mythical
+        // whose card fixes its IVs cannot, and the form's 6V pill leaves its boxes alone. The probe keeps only
+        // the form: moves, nature and ball do not decide an IV, and they would make an unrelated refusal.
+        JsonObject CanSix(Game game, JsonObject request)
+        {
+            var options = new JsonObject
+            {
+                ["ivs"] = new JsonObject { ["hp"] = 31, ["atk"] = 31, ["def"] = 31, ["spa"] = 31, ["spd"] = 31, ["spe"] = 31 },
+            };
+            if (request["form"] is { } form && (int)form != 0)
+                options["form"] = form.DeepClone();
+            var probe = new JsonObject
+            {
+                ["cmd"] = "make",
+                ["game"] = request["game"]?.DeepClone() ?? "",
+                ["species"] = request["species"]?.DeepClone() ?? 0,
+                ["trainer"] = request["trainer"]?.DeepClone() ?? new JsonObject(),
+                ["version"] = request["version"]?.DeepClone() ?? "",
+                ["level"] = 0, ["shiny"] = false, ["nickname"] = "",
+                ["allow_illegal"] = false,
+                ["options"] = options,
+            };
+            try
+            {
+                return new JsonObject { ["possible"] = (bool?)Make(game, probe)["legal"] ?? false };
+            }
+            catch (Exception)
+            {
+                return new JsonObject { ["possible"] = false };
+            }
+        }
+
         JsonObject CanEgg(Game game, JsonObject request)
         {
             // No Egg encounter at all (a legendary, a game without breeding): nothing to offer.

@@ -1609,7 +1609,7 @@ def gift_picker(monkeypatch, value=None, view=None):
         return None
     monkeypatch.setattr(ft.Column, "scroll_to", scrolled)
     work = []   # the picker's own workers; the sprites' (they take args) never run
-    monkeypatch.setattr(event_gifts.threading, "Thread", lambda target, daemon, args=None: SimpleNamespace(
+    monkeypatch.setattr(event_gifts.threading, "Thread", lambda target, daemon=None, args=None, **_: SimpleNamespace(
         start=lambda: args is None and work.append(target)))
     asked = []
     monkeypatch.setattr(DISPLAY_SERVICE, "gift_events",
