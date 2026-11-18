@@ -42,6 +42,8 @@ recipe for comparing against the next release.
 | `pokeldn_mod/navigation.py` | which pages the rail and tab bar show |
 | `pokeldn_mod/ev_sets.py` | the competitive spreads behind the build form's **Template** |
 | `pokeldn_mod/raid_gallery.py` | the bundled EventsGallery copies, unpacked on the first launch |
+| `pokeldn_mod/icons_bundle.py` | every Pokemon, item, ball and ribbon icon, unpacked into the sprite cache on the first launch |
+| `pokeldn_mod/bundled/icons.zip` | the icons themselves: 1,541 normal and 1,540 shiny sprites, 2,258 item icons, 69 ribbons (19.7 MB) |
 | `gui/views/event_raids.py` | the **Event Raids** card (Scarlet/Violet) |
 | `pokeldn_mod/bundled.py` | seeds the bundled pack and its source, selects it once |
 | `pokeldn_mod/bundled/community-zh-hans/` | the Simplified Chinese pack (MIT, `ZsyzLahz/pokeldn-zh-hans` 1.0.7, plus this fork's own keys appended) |
@@ -114,6 +116,18 @@ recipe for comparing against the next release.
   The lookup uses the English species and form names the helper returns (`name_en`, `form_en`), and
   the item and ability are shown in the record's own language (`en` on the option lists). Set names
   are translated word by word where known, left as published otherwise.
+- **Sprites and icons are built in** (`icons_bundle.py`, `bundled/icons.zip`): the files PokeAPI's
+  sprite repository serves — every species (normal and shiny, forms included), held item, ball,
+  generation IX and III ribbon — are unpacked into the app's own sprite cache on the first launch,
+  in a background thread, so a list draws at once and offline. A file the player's cache already
+  holds is never replaced, and Settings' **Pokemon sprites** switch still governs anything the
+  archive lacks. The cache layout is `pokeldn.app.sprites`' own (`sprites/normal/<id>.png`,
+  `sprites/shiny/<id>.png`, `sprites/items/normal/<slug>.png`, `sprites/ribbons/normal/<slug>.png`,
+  `sprites/ribbons-g3/normal/<slug>.png`), so no code had to change to read them. To refresh it,
+  gather the icons the PKHeX service names (`options`' `held`/`balls` and `names`' `icon` fields,
+  `sprite_forms.FORM_SPRITES` for the ids) from
+  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/` and replace the archive; a
+  newer archive needs a new `MARKER` name in `icons_bundle.py` so the unpack runs again.
 - The two raid event galleries (Scarlet/Violet and Sword/Shield) are **built in**: `raid_gallery.py`
   unpacks a 5 MB archive cut to the files the app's readers take into the app's data folder on the
   first launch. A gallery the player downloaded is never touched; **Download** in the card still

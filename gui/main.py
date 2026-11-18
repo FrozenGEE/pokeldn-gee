@@ -31,9 +31,11 @@ from pokeldn.app.i18n import select, t as tr  # noqa: E402
 from pokeldn.app.settings import apply_staged, load as load_settings  # noqa: E402
 apply_staged()   # a restore's settings, before anything reads them (pokeldn.app.backup)
 _launch_settings = load_settings()
-from pokeldn_mod import bundled, github_mirror, navigation as mod_navigation, raid_gallery  # noqa: E402
+from pokeldn_mod import bundled, github_mirror, icons_bundle, navigation as mod_navigation, raid_gallery  # noqa: E402
 bundled.ensure(_launch_settings)          # the bundled Simplified pack, on and selected once
 raid_gallery.ensure()                     # the bundled raid event galleries, on the first launch
+# Every sprite and item icon, on the first launch; unpacked in the background so the window opens at once.
+threading.Thread(target=icons_bundle.ensure, daemon=True).start()
 github_mirror.select(_launch_settings.github_mirror)
 select(_launch_settings.app_language)
 

@@ -50,7 +50,7 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | file | fork change | when merging upstream, check |
 |---|---|---|
 | `pokeldn_mod/**` | the whole fork package: WebDAV, GitHub accelerator, navigation, bundled Chinese packs, raid galleries, `ev_sets` | new folder — copy over; `git add -f` |
-| `gui/main.py` | `bundled.ensure()`, `raid_gallery.ensure()`, `github_mirror.select()` before the first window; `mod_navigation.visible(PAGES, app.settings.hidden_pages)` in the rail, shortcuts and the first `navigate` | upstream reworks the rail/page switching often — re-apply the three seams around their new code |
+| `gui/main.py` | `bundled.ensure()`, `raid_gallery.ensure()`, `icons_bundle.ensure()` (in a background thread), `github_mirror.select()` before the first window; `mod_navigation.visible(PAGES, app.settings.hidden_pages)` in the rail, shortcuts and the first `navigate` | upstream reworks the rail/page switching often — re-apply the three seams around their new code |
 | `gui/views/settings.py` | `from pokeldn_mod.settings_ext import controls` in `render()`; `*_fork_controls(self)` before the Bug reports card | the card list and `render()` change often; keep the splice |
 | `gui/views/games.py` | `EventRaidPicker` for a `raids` field; `field.events or field.raids`; `settings.adopt(found)` after a trade | the picker choice and the `adopt` call are the two hunks |
 | `gui/views/event_gifts.py` | the **一键拉满** switch, `_request`/`_made`/`_remake`, the result card's **已拉满** badge, `OFFERS_MAX` | the picker's own class; keep the switch before `count` and the `SERVICE.gift_event(..., maxed=)` call |
@@ -92,6 +92,7 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | 努力值 **清除** + **模板**（Smogon 配点） | `gui/views/pokemon.py` `_min/_min_pill/_auto/_suggestions/_apply_spread`; `pokeldn_mod/ev_sets.py`; `services/pkhex` `Options` 的 `name_en`/`form_en` |
 | 标记（Markings）行、全蓝/全红/清除、设置里的默认标记（含自定义） | `gui/views/pokemon.py` `_markings`; `pokeldn_mod/markings_ext.py`; `services/pkhex` `Wish.Markings`; `settings.default_markings`/`custom_markings` |
 | 神秘礼物 **一键拉满**（满级、PP、TR、友好度、回忆招式、缎带，PKHeX 拒绝的项跳过；交易时为接收存档重新制作的副本同样拉满） | `gui/views/event_gifts.py`; `services/pkhex` `Finish`; `pokeldn/pokemon.py` `gift_event(maxed=)`; `pokeldn/receiver_gift.py` `--gift-max`; `pokeldn/app/command.py`; `settings.gift_maxed` |
+| **宝可梦/道具/球/缎带图标内置**（普通+异色、各形态；首次启动后台解包到缓存，玩家已有文件不覆盖） | `pokeldn_mod/icons_bundle.py`, `pokeldn_mod/bundled/icons.zip`, `gui/main.py` |
 
 ## Known traps
 
