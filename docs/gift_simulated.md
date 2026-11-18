@@ -80,6 +80,26 @@ Two HOME gifts need fixes in `services/pkhex/Program.cs`:
 - Legends Z-A's Chikorita, Tepig and Totodile (9031 to 9033) get HOME's IVs, three perfect and 20 in
   the rest (`WA9.HomeBaseIV`, `SetHomeIVs`).
 
+## Max out
+
+The card's **Max out** (一键拉满) switch finishes each copy for battle, so the console has nothing
+left to train: level 100, the three PP Ups and full PP, every Technical Record the species may hold
+(Sword/Shield), friendship 255, the move reminder's four level-up moves, and every ribbon and mark
+the game itself gives. The service's `Finish` (`"max"` on `gift_event`) tries each step on a copy
+and keeps it only while PKHeX still accepts the result, so what a card pins stays pinned:
+
+- an event's own-trainer friendship is fixed; a gift from another trainer maxes its **handler**
+  friendship instead, which is the number the player's save shows;
+- a card's relearn moves are its own, so the move reminder's list is only replaced where PKHeX takes
+  the species' level-up moves;
+- Legends Arceus and Legends Z-A have no PP Ups, and a game without ribbons to give gets none;
+- the level rises to 100 on every game (Let's Go's awakening values are floored for it).
+
+The switch is remembered in settings and remakes what is already queued when flipped. A gift the
+trade remakes for the console's own save keeps the setting (`--gift-max`), so the Pokemon the
+console receives is the finished one. The Event Raids card always finishes its copies and offers no
+switch.
+
 ## The copy a trade offers
 
 `gift_event` makes a fresh copy for the Settings trainer on each of the game's versions until one is

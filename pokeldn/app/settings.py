@@ -43,6 +43,9 @@ class Settings:
     # `custom_markings` pattern (pokeldn_mod/markings_ext.py, gui/views/pokemon.py OfferOptions).
     default_markings: int = 0
     custom_markings: list = field(default_factory=list)   # six values, 0 unmarked, 1 blue, 2 red
+    # Mystery Gift - Simulated's "Max out" switch (gui/views/event_gifts.py): the gifts it makes are finished
+    # for battle. Off by default, remembered once turned on.
+    gift_maxed: bool = False
     radio_port: str = ""
     radio: str = ""         # external radio scheme (pokeldn.ldn.radios); empty: the board
     plugins: list = field(default_factory=list)   # plugin ids turned on

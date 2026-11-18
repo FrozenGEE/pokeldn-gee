@@ -1860,6 +1860,9 @@ static partial class Program
             if (!Accepted(pk, la) && refused.Length == 0)
                 throw new InvalidDataException($"PKHeX made an illegal {strings.specieslist[gift.Species]} from card "
                                                + $"{gift.CardID}: {Plain(la).Replace("\n", " ")}");
+            // The card's one-click max (gui/views/event_gifts.py, the Max out switch): a gift ready to battle.
+            if ((bool?)request["max"] == true)
+                (pk, la) = Finish(game, pk, versions[0], level: true);
             var reply = Describe(game, pk, la);
             reply["key"] = key;
             reply["title"] = gift.CardTitle.Trim();
@@ -1869,6 +1872,54 @@ static partial class Program
             reply["your_ot"] = YourOT(pk, trainer) && pk.CurrentHandler == 0;
             reply["refused"] = refused;
             return reply;
+        }
+
+        // The one-click max the Mystery Gift card offers (gui/views/event_gifts.py, Max out), and the finish a raid
+        // catch already got: level 100 on a gift only (a raid keeps the level it was caught at), the three PP Ups and
+        // full PP, every Technical Record the species may hold, the player's friendship at 255, the move reminder's
+        // four level-up moves, and every ribbon and mark the game itself gives. Each step runs on a copy and is kept
+        // only while PKHeX still accepts it, so a card that fixes a value (its own friendship, its relearn moves)
+        // keeps it.
+        (PKM, LegalityAnalysis) Finish(Game game, PKM pk, GameVersion version, bool level)
+        {
+            PKM Step(Action<PKM> change)
+            {
+                var copy = pk.Clone();
+                change(copy);
+                return Accepted(copy, Refresh(copy)) ? copy : pk;   // Refresh floors Let's Go's AVs for the level
+            }
+            if (level && pk.CurrentLevel < 100)
+                pk = Step(p =>
+                {
+                    p.CurrentLevel = 100;
+                    Permit(p);      // Z-A's Plus flags follow the level, and PKHeX wants them at level 100
+                });
+            pk = Step(p =>
+            {
+                // What the game's move reminder lists at level 100: the last four moves the species learns.
+                Span<ushort> reminder = stackalloc ushort[4];
+                GameData.GetLearnSource(version).GetLearnset(p.Species, p.Form).SetEncounterMoves(100, reminder);
+                p.SetRelearnMoves(reminder);
+            });
+            pk = Step(Permit);      // the TM/TR, Z-A Plus and move-shop flags the moves need
+            pk = Step(p => p.SetMaximumPPUps());
+            pk.HealPP();
+            pk = Step(p =>
+            {
+                if (p is ITechRecord record)
+                    record.SetRecordFlags(p, TechnicalRecordApplicatorOption.LegalAll);
+            });
+            pk = Step(p =>
+            {
+                // An event's own trainer friendship is fixed by its card; a Pokemon received from another
+                // trainer keeps that number and stores the player's friendship as its handler's.
+                if (p.CurrentHandler == 1)
+                    p.HandlingTrainerFriendship = 255;
+                else
+                    p.OriginalTrainerFriendship = 255;
+            });
+            WearAll(game, pk);
+            return (pk, new LegalityAnalysis(pk));
         }
 
         // Scarlet/Violet's event Tera Raids as PKHeX keeps them: the game's distribution tables (EncounterDist9) and the
@@ -1964,28 +2015,8 @@ static partial class Program
                 throw new ArgumentException($"Unknown raid event {key}.");
             var (_, trainer) = Trainer(game, request);
             var raid = table[index];
-            var pk = raid.ConvertToPKM(trainer);
-            // Finished like a built Pokemon (docs/architecture.md, the finished record): the three PP Ups and
-            // full PP, every Technical Record the species may hold, the player's maxed friendship, and every
-            // ribbon and mark the record can wear. Each step is checked and dropped when PKHeX would refuse it.
-            int[] ups = [pk.Move1_PPUps, pk.Move2_PPUps, pk.Move3_PPUps, pk.Move4_PPUps];
-            pk.SetMaximumPPUps();
-            if (!new LegalityAnalysis(pk).Valid)
-            {
-                pk.Move1_PPUps = ups[0];
-                pk.Move2_PPUps = ups[1];
-                pk.Move3_PPUps = ups[2];
-                pk.Move4_PPUps = ups[3];
-            }
-            pk.HealPP();
-            if (pk is ITechRecord tech)
-                tech.SetRecordFlags(pk, TechnicalRecordApplicatorOption.LegalAll);
-            var friendship = pk.OriginalTrainerFriendship;
-            pk.OriginalTrainerFriendship = 255;
-            if (!new LegalityAnalysis(pk).Valid)
-                pk.OriginalTrainerFriendship = friendship;
-            WearAll(game, pk);
-            var la = new LegalityAnalysis(pk);
+            // Finished like a built Pokemon (docs/architecture.md, the finished record), at the level the raid gave.
+            (PKM pk, var la) = Finish(game, raid.ConvertToPKM(trainer), game.Versions[0], level: false);
             if (!Accepted(pk, la))
                 throw new InvalidDataException($"PKHeX made an illegal {strings.specieslist[pk.Species]}: "
                                                + Plain(la).Replace("\n", " "));

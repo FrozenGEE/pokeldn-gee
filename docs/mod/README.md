@@ -24,6 +24,8 @@ recipe for comparing against the next release.
 | `gui/main.py` | `raid_gallery.ensure()` after `bundled.ensure()` | the bundled raid event galleries |
 | `pokeldn/app/catalog.py` | `with_raid(SV, ...)` and the `raids` field flag | the Event Raids tool |
 | `gui/views/games.py` | `EventRaidPicker` for a `raids` field | the Event Raids card |
+| `gui/views/event_gifts.py` | the **一键拉满** switch and `_remake` | Mystery Gift - Simulated copies finished for battle |
+| `pokeldn/receiver_gift.py`, `pokeldn/app/command.py` | `--gift-max` and `GIFT_MAX` | the copy remade during a trade is finished too |
 | `scripts/pack_app.py` | `pokeldn_mod/` in `runtime_files()` | the module and its bundled pack in a built app |
 
 ## What is here
@@ -93,6 +95,15 @@ recipe for comparing against the next release.
   instead), and Settings' **Default markings** card (`pokeldn_mod/markings_ext.py`,
   `settings.default_markings` 0/1/2) is what a fresh build starts with; a file or an import keeps
   its own.
+- **Max out** (一键拉满) on Mystery Gift - Simulated finishes each queued copy for battle: level 100,
+  the three PP Ups and full PP, every Technical Record the species may hold, friendship 255 (the
+  card's own trainer friendship is fixed, so a received Pokemon gets its handler's), the move
+  reminder's four level-up moves, and every ribbon and mark the game gives (`Finish` in
+  `services/pkhex/Program.cs`). Each step runs on a copy and is kept only while PKHeX accepts it, so
+  a card that pins a value keeps it — a gift's relearn moves are its card's, and a game without PP
+  Ups (Legends Arceus) simply has none to set. The switch is remembered (`settings.gift_maxed`), and
+  flipping it remakes what is queued. A gift the trade remakes for the console's save is finished the
+  same way (`--gift-max`). The Event Raids card always finishes its copies and has no switch.
 - **Template** (模板) on the effort line opens the spreads pkmn/smogon publishes (data.pkmn.cc,
   reached through the proxy above), one file per generation: Scarlet/Violet `gen9`, Sword/Shield
   `gen8`, BDSP `gen8bdspou`, FireRed/LeafGreen and Ruby/Sapphire/Emerald `gen3`. The file is cached

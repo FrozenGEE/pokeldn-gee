@@ -104,10 +104,14 @@ def test_only_a_host_made_for_the_receiver_with_a_card_that_names_them_stands_in
         (key if key.startswith("15") else "", body) for key, body in zip(keys, offers)])
     monkeypatch.setattr(receiver_gift, "maker", lambda game, load, **check: asked.append((game, load, check)) or "make")
 
-    def setup(keys, on=True):
-        args = SimpleNamespace(for_receiver=on, gift_event=keys)
+    def setup(keys, on=True, maxed=False):
+        args = SimpleNamespace(for_receiver=on, gift_event=keys, gift_max=maxed)
         return receiver_gift.setup("lgpe", args, [PREVIEW] * len(keys), bytes, log=lambda line: None, fresh=True)
-    assert setup(["1501-808-0"]) == ([("1501-808-0", PREVIEW)], "make") and asked == [("lgpe", bytes, {"fresh": True})]
+    assert setup(["1501-808-0"]) == ([("1501-808-0", PREVIEW)], "make") and asked == [
+        ("lgpe", bytes, {"maxed": False, "fresh": True})]
+    # The card's Max out switch reaches the copy the trade remakes for the console: --gift-max.
+    assert setup(["1501-808-0"], maxed=True)[1] == "make" and asked[-1] == (
+        "lgpe", bytes, {"maxed": True, "fresh": True})
     assert setup(["0002-150-0"]) is None
     assert setup(["1501-808-0"], on=False) is None
 
@@ -118,7 +122,7 @@ def test_a_copy_made_during_the_trade_takes_the_checks_the_host_offers_took(monk
     import base64
     from pokeldn import pokemon
     asked = []
-    monkeypatch.setattr(pokemon.SERVICE, "gift_event", lambda game, key, trainer, version="", keep=True: asked.append(
+    monkeypatch.setattr(pokemon.SERVICE, "gift_event", lambda game, key, trainer, version="", keep=True, maxed=False: asked.append(
         (game, key, trainer, version, keep)) or {"data": base64.b64encode(b"made").decode(), "species": "Pikachu",
                                                 "level": 5, "refused": ""})
     monkeypatch.setattr(pokemon, "prepare_offer", lambda game, data, **check: asked.append((game, data, check))
@@ -318,7 +322,7 @@ def test_a_copy_not_made_for_the_save_says_where_it_stopped(monkeypatch, stage, 
     import base64
     from pokeldn import pokemon
     reason = why.split(": ", 1)[1]
-    monkeypatch.setattr(pokemon.SERVICE, "gift_event", lambda game, key, trainer, version="", keep=True: {
+    monkeypatch.setattr(pokemon.SERVICE, "gift_event", lambda game, key, trainer, version="", keep=True, maxed=False: {
         "data": base64.b64encode(b"made").decode(), "species": "Melmetal", "level": 1,
         "refused": reason if stage == "refused" else ""})
 

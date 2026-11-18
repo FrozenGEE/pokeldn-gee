@@ -43,6 +43,8 @@ def haystack(event: dict) -> str:
 class EventRaidPicker(EventGiftPicker):
     """The gift card's queue and tiles, over PKHeX's event raid tables instead of its Mystery Gifts."""
 
+    OFFERS_MAX = False   # a raid copy is finished for battle already: no switch
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.search.hint_text = tr('event_raids.search_hint',

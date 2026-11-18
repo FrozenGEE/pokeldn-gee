@@ -570,6 +570,10 @@ gift qualifies the switch is disabled and no `--for-receiver` is passed. A HOME 
 amber and takes [the HOME tracker setting](#the-home-tracker-setting)
 ([The copy a trade offers](gift_simulated.md#the-copy-a-trade-offers)).
 
+**Max out** (一键拉满, off until turned on and remembered after) finishes the copies for battle —
+level 100, PP, records, friendship and the game's ribbons — and remakes what is queued
+([Max out](gift_simulated.md#max-out)).
+
 ## Private logs
 
 Settings, Hide personal details in logs (default on) masks shown and copied logs

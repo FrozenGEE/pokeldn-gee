@@ -49,7 +49,9 @@ def compile_mac_icon(folder: Path) -> Path:
 
 def runtime_files() -> list[str]:
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
-    folders = ("bin/", "pokeldn/", "vendor/LDN/ldn/", "docs/", "gui/assets/")
+    # pokeldn_mod is this fork's own package, with the bundled Chinese packs it reads: upstream's
+    # .gitignore hides the folder, so it is tracked here with `git add -f`.
+    folders = ("bin/", "pokeldn/", "pokeldn_mod/", "vendor/LDN/ldn/", "docs/", "gui/assets/")
     return [name for name in tracked if (name.startswith(folders) or name in
             ("config/host.toml", "gui/guide.md", "LICENSE", "vendor/LDN/LICENSE")) and (ROOT / name).is_file()]
 
@@ -188,7 +190,7 @@ def main() -> int:
                                         f"ctypes.util.find_library('{framework}')")
             ports.write_text(source)
         data = [(stage / name, name) for name in
-                ("bin", "pokeldn", "vendor/LDN/ldn", "docs", "config", "gui/assets")]
+                ("bin", "pokeldn", "pokeldn_mod", "vendor/LDN/ldn", "docs", "config", "gui/assets")]
         data += [(stage / "gui/guide.md", "gui"), (executable, "services/pkhex/dist")]
         data += [(stage / "LICENSE", "."), (stage / "vendor/LDN/LICENSE", "vendor/LDN")]
         data += [(path, "gui/firmware") for path in firmware]

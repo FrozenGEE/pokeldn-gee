@@ -1584,7 +1584,7 @@ def gift_picker(monkeypatch, value=None, view=None):
     asked = []
     monkeypatch.setattr(DISPLAY_SERVICE, "gift_events",
                         lambda game, who: asked.append((game, who)) or GIFT_EVENTS)
-    monkeypatch.setattr(DISPLAY_SERVICE, "gift_event", lambda game, key, who:
+    monkeypatch.setattr(DISPLAY_SERVICE, "gift_event", lambda game, key, who, maxed=False:
                         asked.append((game, key, who)) or GIFT_COPIES[key])
     app = SimpleNamespace(settings=SimpleNamespace(sprites=False, trainer=lambda game: GIFT_TRAINER),
                           page=None, ui=lambda fn: fn())
@@ -1641,6 +1641,28 @@ def test_the_mystery_gift_card_finds_an_event_pokemon_and_offers_a_fresh_copy(mo
     assert gift_tile(control, "Palafin").border.top.color == t.BLUE
 
 
+def test_max_out_makes_a_queued_gift_for_battle_and_remakes_the_ones_already_picked(monkeypatch):
+    """The Max out switch: a gift picked after it is on is made finished for battle, and one already queued is
+    made again that way; the result card says so."""
+    calls = []
+
+    def make(game, key, who, maxed=False):
+        calls.append((key, maxed))
+        return dict(GIFT_COPIES[key], file=f"copy-{len(calls)}.pk9")
+    control, run, asked, saved = gift_picker(monkeypatch)
+    monkeypatch.setattr(DISPLAY_SERVICE, "gift_event", make)
+    gift_tile(control, "Palafin").on_click(None)
+    run()
+    switch = next(c for c in raid_controls(control) if isinstance(c, ft.Switch))
+    assert switch.value is False and "Max out" in gift_texts(control)
+    switch.value = True
+    switch.on_change(SimpleNamespace(control=switch))
+    run()
+    assert calls == [("0503-964-0-10", False), ("0503-964-0-10", True)]
+    assert saved[-1][0]["file"] == "copy-2.pk9" and saved[-1][0]["maxed"] is True
+    assert "Maxed out" in gift_texts(control)
+
+
 def test_a_gift_the_trainer_could_not_receive_says_why_and_is_not_picked(monkeypatch):
     """A card no save in the trainer's language received (pokeldn.pokemon.Service.gift_event, refused): its tile
     is illegal and says why, and picking it leaves the offer as it was, saying why."""
@@ -1669,7 +1691,7 @@ def test_event_queue_restores_a_single_saved_gift_and_keeps_duplicates_in_trade_
     control, run, asked, saved = gift_picker(monkeypatch, legacy)
     calls = []
 
-    def make(game, key, who):
+    def make(game, key, who, maxed=False):
         calls.append(key)
         return dict(GIFT_COPIES[key], file=f"copy-{len(calls)}.pk9")
     monkeypatch.setattr(DISPLAY_SERVICE, "gift_event", make)

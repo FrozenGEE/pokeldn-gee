@@ -272,6 +272,19 @@ def test_the_simulated_gift_queue_reaches_each_hosts_parser_in_trade_order(game,
     assert args.gift_event == [f"event-{n}" for n in range(1, 7)] and args.for_receiver
 
 
+def test_the_max_out_switch_reaches_every_gift_host():
+    """A queued gift the card finished for battle tells the host so (--gift-max), for the copy it remakes for
+    the console's save; a gift made as the card had it passes none."""
+    for game in ("lgpe", "bdsp", "pla", "sv", "za"):
+        gift = next(t for g in GAMES for t in g.tools if t.key == f"{game}-gift-host")
+        field = gift.fields[0].key
+        maxed = build(gift, {field: [{"file": "gift.bin", "event": "key", "maxed": True}]}, {}, Settings(),
+                      stamp="fixed")
+        plain = build(gift, {field: [{"file": "gift.bin", "event": "key"}]}, {}, Settings(), stamp="fixed")
+        assert ("--gift-max" in maxed) and ("--gift-max" not in plain)
+        assert parser_of(gift.script).parse_args(maxed).gift_max
+
+
 def test_a_gift_with_its_own_trainer_holds_made_for_the_receiving_player_off():
     """A card that fixes its trainer goes as made: Made for the receiving player is held off and says why. A
     gift that names its receiver, or one picked before the app kept which it is, leaves it as set."""

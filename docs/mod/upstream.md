@@ -53,8 +53,13 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | `gui/main.py` | `bundled.ensure()`, `raid_gallery.ensure()`, `github_mirror.select()` before the first window; `mod_navigation.visible(PAGES, app.settings.hidden_pages)` in the rail, shortcuts and the first `navigate` | upstream reworks the rail/page switching often — re-apply the three seams around their new code |
 | `gui/views/settings.py` | `from pokeldn_mod.settings_ext import controls` in `render()`; `*_fork_controls(self)` before the Bug reports card | the card list and `render()` change often; keep the splice |
 | `gui/views/games.py` | `EventRaidPicker` for a `raids` field; `field.events or field.raids`; `settings.adopt(found)` after a trade | the picker choice and the `adopt` call are the two hunks |
+| `gui/views/event_gifts.py` | the **一键拉满** switch, `_request`/`_made`/`_remake`, the result card's **已拉满** badge, `OFFERS_MAX` | the picker's own class; keep the switch before `count` and the `SERVICE.gift_event(..., maxed=)` call |
+| `gui/views/event_raids.py` | `OFFERS_MAX = False` on the raid picker | one class attribute |
+| `pokeldn/pokemon.py` | `gift_event(..., maxed=)` sends `"max"`; `raid_events`, `raid_event`, `can_egg` | service wrapper only |
+| `pokeldn/receiver_gift.py` | `--gift-max` on every gift host, `maker(..., maxed=)` | the trade-time remake must finish the copy too |
+| `pokeldn/app/command.py` | `GIFT_MAX` after the cards when a chosen gift says `maxed` | one hunk in `_args` |
 | `gui/views/pokemon.py` | the build form (below) — our biggest divergence, ~300 lines | merge hunk by hunk: `0攻/0速`, egg switch, friendship default, effort **Clear**/**Template**, `RibbonPanel._offered/egg_changed/_forget_random_picks`; upstream's ribbon picks, Level **Max** and header **Clear** live in the same file |
-| `pokeldn/app/settings.py` | `webdav_url`, `webdav_user`, `bundled_zh_seeded`, `github_mirror`, `hidden_pages`; `retry_trades=True`, `per_game_trainer=True`; `adopt(message)` | keep the fields and the two defaults; `adopt` compares the previous OT/TID/SID |
+| `pokeldn/app/settings.py` | `webdav_url`, `webdav_user`, `bundled_zh_seeded`, `github_mirror`, `hidden_pages`, `default_markings`, `custom_markings`, `gift_maxed`; `retry_trades=True`, `per_game_trainer=True`; `adopt(message)` | keep the fields and the two defaults; `adopt` compares the previous OT/TID/SID |
 | `pokeldn/app/update.py` | `github_mirror.apply(url)` in `_open` | one line, re-apply wherever `_open` moved |
 | `pokeldn/app/plugin_sources.py` | `ZH_SOURCE`/`ZH_NAME` built in; `followed()` returns `[BUILT_IN, ZH_SOURCE, ...]`; `_write`/`remove` skip both | the source list logic |
 | `pokeldn/app/catalog.py` | `Field.raids`, the `event-raid` activity, `with_raid(SV, ...)` and its simulated raid | keep the SV activity and the ordering test |
@@ -62,7 +67,7 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | `pokeldn/app/created.py` | favourites and the created-Pokemon history | new file, copy over |
 | `gui/views/bank.py` | **收藏** and **交换历史** views, the star on bank tiles | bank is heavily rewritten by upstream; port the views onto their new listing code |
 | `gui/views/event_raids.py` | the **活动坑宝可梦** card | new file |
-| `services/pkhex/Program.cs` | `WearAll` (all legal ribbons/marks), `RibbonList`'s `random_mark` flag, `Options`' `name_en`/`form_en`, `can_egg`, `Wish.Egg` + the Egg encounter filter, `sv_raid_events`/`sv_raid_event`, PP-Ups cleanup on emptied slots | the file is upstream's biggest; take their diff first, then re-apply our hunks: dispatch table, `Make`, `Options`, `RibbonList`, `Wish` |
+| `services/pkhex/Program.cs` | `WearAll` (all legal ribbons/marks), `RibbonList`'s `random_mark` flag, `Options`' `name_en`/`form_en`, `can_egg`, `Wish.Egg` + the Egg encounter filter, `sv_raid_events`/`sv_raid_event`, `Finish` (the one-click max, `gift_event`'s `"max"` and the raid copy), PP-Ups cleanup on emptied slots | the file is upstream's biggest; take their diff first, then re-apply our hunks: dispatch table, `Make`, `Options`, `RibbonList`, `Wish`, `Finish` |
 | `pokeldn/app/data/strings.en.toml` | regenerated with `scripts/extract_strings.py` (our `tr()` keys) | regenerate, never hand-edit |
 | `tests/mod/**` | tests for every `pokeldn_mod` feature (WebDAV round trip, accelerator, navigation, packs, raids, `ev_sets`) | copy from the previous fork and fix counts (cards 3, `followed()` includes `ZH_SOURCE`) |
 | `tests/test_created.py`, `tests/test_gui_*`, `tests/test_plugins.py`, `tests/test_pokemon_service.py` | expectations that follow our behaviour | the four known edits: `event-raid` activity order, `per_game_trainer=False` in the trainer test, `followed() == [BUILT_IN, ZH_SOURCE]`, marks allowed in the ribbon legal test |
@@ -85,6 +90,8 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | 友好度 / 尺寸的 **最小 / 最大** 按钮（0 / 255） | `gui/views/pokemon.py` `_min_pill`, `_max_pill`, `_min`, `_max` |
 | 友好度默认 255、剑&盾极巨化等级默认 10 | `gui/views/pokemon.py` `OfferOptions._form`（`defaults_applied`） |
 | 努力值 **清除** + **模板**（Smogon 配点） | `gui/views/pokemon.py` `_min/_min_pill/_auto/_suggestions/_apply_spread`; `pokeldn_mod/ev_sets.py`; `services/pkhex` `Options` 的 `name_en`/`form_en` |
+| 标记（Markings）行、全蓝/全红/清除、设置里的默认标记（含自定义） | `gui/views/pokemon.py` `_markings`; `pokeldn_mod/markings_ext.py`; `services/pkhex` `Wish.Markings`; `settings.default_markings`/`custom_markings` |
+| 神秘礼物 **一键拉满**（满级、PP、TR、友好度、回忆招式、缎带，PKHeX 拒绝的项跳过；交易时为接收存档重新制作的副本同样拉满） | `gui/views/event_gifts.py`; `services/pkhex` `Finish`; `pokeldn/pokemon.py` `gift_event(maxed=)`; `pokeldn/receiver_gift.py` `--gift-max`; `pokeldn/app/command.py`; `settings.gift_maxed` |
 
 ## Known traps
 
@@ -92,7 +99,8 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
   local `_full()` in `pokeldn_mod/settings_ext.py`; a bad call renders a grey Flet error box.
 - `DynamicDependency`'s third argument is an **assembly name** (`"PKHeX.Core"`), or trim/AOT warns IL2035.
 - The mobile build is NativeAOT/trimmed: reflection needs the dependencies declared (`RaidTable`).
-- The bundled packs are `pokeldn-zh-hans` **1.0.7** plus a `# --- fork additions` section (96 keys 1.0.7
-  does not translate). After updating the pack, re-check every `tr()` key against it; a missing key falls
-  back to the inline English (build form labels such as 尺寸 and 招式 showed English before 1.0.7).
+- The bundled packs are `pokeldn-zh-hans` **1.0.7** plus a `# --- fork additions` section (100 keys
+  1.0.7 does not translate or this fork adds). After updating the pack, re-check every `tr()` key
+  against it; a missing key falls back to the inline English (build form labels such as 尺寸 and 招式
+  showed English before 1.0.7).
 - `pokeldn_mod/` and the fork's docs are invisible to `git status` without `-f` because of `/*/`.

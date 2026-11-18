@@ -86,6 +86,7 @@ def offers(value) -> list[dict]:
 
 
 GIFT_EVENT = "--gift-event"     # pokeldn.receiver_gift
+GIFT_MAX = "--gift-max"         # pokeldn.receiver_gift: a copy made for the console is finished too
 
 
 def locked(field: Field, tool: Tool, values: dict) -> str:
@@ -124,6 +125,9 @@ def _args(field: Field, value, tool: Tool) -> list[str]:
         # Each Mystery Gift Pokemon's card, in the same order, for a copy made for the receiving player.
         gifts = ([a for v in chosen for a in (GIFT_EVENT, v.get("event", ""))]
                  if field.events and GIFT_EVENT in accepted(tool.script) else [])
+        # The card's Max out switch: a copy made for the console during the trade is finished the same way.
+        if gifts and GIFT_MAX in accepted(tool.script) and any(v.get("maxed") for v in chosen):
+            gifts.append(GIFT_MAX)
         return out + gifts + ([field.count, str(len(files))] if field.count else [])
     if field.kind == "rewards":
         return [part for row in (value or ())

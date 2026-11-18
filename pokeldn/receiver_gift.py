@@ -152,6 +152,10 @@ def add_arguments(ap, offer_flag):
                          "caught names the trainer, and ours goes up made for it; for any other, the "
                          "trainer the console's session data names. Failing both, the offer goes as given, "
                          "under the trainer from Settings (pokeldn.receiver_gift, docs/gift_simulated.md)")
+    ap.add_argument("--gift-max", action="store_true",
+                    help="finish a --gift-event copy made during the trade for battle, as the app's Max out "
+                         "switch does: level 100, full PP, records, friendship and ribbons, each kept only "
+                         "while PKHeX accepts the copy")
 
 
 def setup(game, args, offers, load, log=print, **check):
@@ -165,7 +169,7 @@ def setup(game, args, offers, load, log=print, **check):
     if not any(key for key, _ in found):
         return None
     log(READY)
-    return found, maker(game, load, **check)
+    return found, maker(game, load, maxed=getattr(args, "gift_max", False), **check)
 
 
 def rounds(game, keys, offers, log=print):
@@ -198,7 +202,7 @@ def rounds(game, keys, offers, log=print):
     return out
 
 
-def maker(game, load, **check):
+def maker(game, load, maxed=False, **check):
     """-> make(key, trainer, version) -> (the record the host offers, what it is): the card made for the save on
     that version alone, with the HOME tracker the setting gives it (docs/gui.md, The HOME tracker setting). A
     card no save like it received, on its version or in its language, is refused
@@ -209,7 +213,7 @@ def maker(game, load, **check):
     from pokeldn import pokemon
 
     def make(key, trainer, version):
-        info = pokemon.SERVICE.gift_event(game, key, trainer, version=version, keep=False)
+        info = pokemon.SERVICE.gift_event(game, key, trainer, version=version, keep=False, maxed=maxed)
         if info["refused"]:
             raise ValueError(f"the save cannot have received the card: {info['refused']}")
         try:

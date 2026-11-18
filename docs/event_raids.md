@@ -25,6 +25,12 @@ legal catch — your trainer from Settings, a Poke Ball, the event's level, move
 nature and mark — and keeps it like a built Pokemon. Up to six queue; the trade host offers them in
 order, exactly as **Mystery Gift - Simulated** does. PKHeX checks the copy before it is kept.
 
+The copy arrives finished for battle, the way the build form's own Pokemon do (the service's
+`Finish`): full PP with the three PP Ups, every Technical Record the species may hold, friendship
+255, the move reminder's moves and every ribbon and mark the game gives, each step kept only while
+PKHeX accepts it. The raid's own level stays. The card has no **Max out** switch because there is
+nothing left to turn on ([Max out](gift_simulated.md#max-out)).
+
 The copy is a Pokemon a save would have caught: nothing is written into its save. The catch-once
 records (the mightiest series) still only give one copy per save in the game; this card does not
 look at the save's caught list.

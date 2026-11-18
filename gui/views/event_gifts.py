@@ -72,6 +72,9 @@ def haystack(event: dict) -> str:
 class EventGiftPicker:
     """An ordered queue of built Pokemon entries, each with its event's key and title."""
 
+    # The Event Raids card offers no switch: every raid copy is finished already.
+    OFFERS_MAX = True
+
     def __init__(self, app, game: str, value: dict | list[dict] | None, on_change, limit: int = 1):
         self.app, self.game, self.on_change = app, game, on_change
         self.sprites = SpritePool(app)
@@ -82,6 +85,16 @@ class EventGiftPicker:
         self.busy = False
         self.search = t.field(hint=tr('event_gifts.search_mew_gavin_tera_fire_shiny_korean_2024_97d63d', 'Search: Mew, Gavin, Tera Fire, shiny, Korean, 2024...'), expand=True,
                               on_change=self._searched)
+        self.maxed = self.OFFERS_MAX and bool(getattr(getattr(app, "settings", None), "gift_maxed", False))
+        self.max_switch = t.switch(self.maxed, self._maxed)
+        self.max_row = ft.Row([
+            ft.Column([t.text(tr('event_gifts.max_title', 'Max out'), 13),
+                       t.text(tr('event_gifts.max_help',
+                                 'Level 100, full PP with PP Ups, every Technical Record, max friendship, the '
+                                 'move reminder\'s moves and the game\'s ribbons. A step PKHeX refuses is skipped.'),
+                              12, t.MUTED)], spacing=1, expand=True),
+            self.max_switch,
+        ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, visible=self.OFFERS_MAX)
         self.count = t.text("", 12, t.MUTED)
         self.tiles = t.Flow([], 220, 6)
         self.more = t.secondary_button(tr('event_gifts.show_more_f5c9bd', 'Show more'), self._more, "chevron-down", visible=False)
@@ -90,7 +103,8 @@ class EventGiftPicker:
         self.scroller = ft.Column([self.tiles.control, ft.Row([self.more], alignment=ft.MainAxisAlignment.CENTER)],
                                   spacing=10)
         self.box = ft.Container(self.scroller)
-        self.control = ft.Column([self.result, self.status, ft.Row([self.search]), self.count, self.box], spacing=10)
+        self.control = ft.Column([self.result, self.status, ft.Row([self.search]), self.max_row, self.count,
+                                  self.box], spacing=10)
         self.tiles.set([skeleton_list(4, label=tr('event_gifts.reading_the_events_1abdf0', 'Reading the events'))], single=True)
         self._show_result()
         threading.Thread(target=self._load, daemon=True).start()
@@ -175,6 +189,65 @@ class EventGiftPicker:
 
     # The gifts picked
 
+    def _maxed(self, e) -> None:
+        """The Max out switch: the copies the card makes from now on are finished for battle, and the ones
+        queued are made again that way (or, switched off, the card's own copies again)."""
+        self.maxed = bool(e.control.value)
+        settings = getattr(self.app, "settings", None)
+        if settings is not None and hasattr(settings, "gift_maxed"):
+            settings.gift_maxed = self.maxed
+            settings.save()
+        if self.values and not self.busy:
+            self._remake()
+
+    def _request(self, key: str, trainer: dict) -> dict:
+        """The service's fresh copy of the gift `key`: finished for battle while the switch is on."""
+        return SERVICE.gift_event(self.game, key, trainer, maxed=self.maxed)
+
+    def _made(self, info: dict, key: str) -> dict:
+        """The queue's entry for a service reply."""
+        if info["refused"]:
+            raise ValueError(tr('event_gifts.your_trainer_from_settings_cannot_receive_this_gift_91fa4c', 'Your trainer from Settings cannot receive this gift: {value0}.', value0=translate(info['refused'])))
+        return {"file": info["file"], "event": key, "title": info["title"],
+                "species": info["species_id"], "shiny": info["shiny"],
+                "form_id": info.get("form_id", 0),
+                "summary": builder.summary(info), "legal": info["legal"],
+                "home_tracker": info.get("home_tracker", ""),
+                "encounter": info.get("canonical", info)["encounter"], "moves": info.get("canonical", info)["moves"], "ot": info["ot"],
+                "your_ot": info["your_ot"], "handled": info.get("handled", False), "maxed": self.maxed}
+
+    def _remake(self) -> None:
+        """Makes the queued gifts again under the switch's new setting."""
+        self.busy = True
+        trainer = self.app.settings.trainer(self.game)
+        self.status.content = ft.Row([PixelActivity(tr('event_gifts.making_the_pokemon_3eb53d', 'Making the Pokemon')),
+                                      t.text(tr('event_gifts.remaking_queued', 'Making the queued gifts again...'),
+                                             12, t.MUTED)], spacing=8)
+        self._render()
+        self._refresh()
+
+        def work():
+            try:
+                made, error = [self._made(self._request(value["event"], trainer), value["event"])
+                               for value in self.values], ""
+            except Exception as exc:
+                made, error = [], error_message(exc) or type(exc).__name__
+
+            def done():
+                self.busy = False
+                if error:
+                    self.status.content = t.text(error, 12, t.RED, selectable=True)
+                else:
+                    self.status.content = None
+                    self.values = made
+                    self.on_change([dict(v) for v in self.values] if self.limit > 1
+                                   else (dict(self.values[0]) if self.values else {}))
+                    self._show_result()
+                self._render()
+                self._refresh()
+            self.app.ui(done)
+        threading.Thread(target=work, daemon=True).start()
+
     def _pick(self, key: str) -> None:
         """Makes a fresh copy and adds it to the queue. A one-slot picker keeps the old single-value shape."""
         if self.busy:
@@ -193,16 +266,7 @@ class EventGiftPicker:
 
         def work():
             try:
-                info = SERVICE.gift_event(self.game, key, trainer)
-                if info["refused"]:
-                    raise ValueError(tr('event_gifts.your_trainer_from_settings_cannot_receive_this_gift_91fa4c', 'Your trainer from Settings cannot receive this gift: {value0}.', value0=translate(info['refused'])))
-                value, error = {"file": info["file"], "event": key, "title": info["title"],
-                                "species": info["species_id"], "shiny": info["shiny"],
-                                "form_id": info.get("form_id", 0),
-                                "summary": builder.summary(info), "legal": info["legal"],
-                                "home_tracker": info.get("home_tracker", ""),
-                                "encounter": info.get("canonical", info)["encounter"], "moves": info.get("canonical", info)["moves"], "ot": info["ot"],
-                                "your_ot": info["your_ot"], "handled": info.get("handled", False)}, ""
+                value, error = self._made(self._request(key, trainer), key), ""
             except Exception as exc:
                 value, error = None, error_message(exc) or type(exc).__name__
 
@@ -248,6 +312,8 @@ class EventGiftPicker:
                                  "check" if legal else "warning-diamond")], spacing=8),
                  t.text(summary_text(value.get("summary", "")), 12, t.SOFT),
                  t.text(detail, 12, t.MUTED)]
+        if value.get("maxed"):
+            lines.append(ft.Row([t.badge(tr('event_gifts.max_badge', 'Maxed out'), t.BLUE, "check")]))
         if warned := builder.HOME_TRACKER_WARNINGS.get(value.get("home_tracker", "")):
             lines.append(ft.Row([t.badge(translate(warned), t.AMBER, "warning-diamond")]))
         trailing = ([t.icon_button("close", lambda e, n=number - 1: self._remove(n), tr('event_gifts.remove_this_gift_17ade5', 'Remove this gift'))]

@@ -330,14 +330,19 @@ class Service:
             self.species_cache[key] = self._ask({"cmd": "gift_events", "game": game, "trainer": trainer})["events"]
         return self.species_cache[key]
 
-    def gift_event(self, game: str, key: str, trainer: dict, version: str = "", keep: bool = True) -> dict:
+    def gift_event(self, game: str, key: str, trainer: dict, version: str = "", keep: bool = True,
+                   maxed: bool = False) -> dict:
         """A fresh copy of one of `gift_events`, as `trainer`'s save receives it, kept like a built Pokemon:
         check's reply with its key, its card's title, your_ot (the card gives the receiver's own trainer, so
         the copy carries `trainer`), refused and the file. refused says why no save like `trainer`'s received
         the card, in its language or, with `version`, on that version; "" when one did, and such a copy is never
         kept. A gift HOME gave has the tracker the HOME tracker setting gives it. `version` (PKHeX's name, SL or
-        VL) makes it on that version alone, as that save would receive it; without `keep` no file is written."""
+        VL) makes it on that version alone, as that save would receive it; without `keep` no file is written.
+        `maxed` finishes the copy for battle (level 100, PP, records, friendship, the move reminder, ribbons),
+        each step dropped where PKHeX would refuse it."""
         request = {"cmd": "gift_event", "game": game, "key": key, "trainer": trainer}
+        if maxed:
+            request["max"] = True
         if version:
             request.update(version=version, only_version=True)
         reply = self._ask(request)
