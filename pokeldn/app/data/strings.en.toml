@@ -1496,6 +1496,8 @@
 "pokemon.loading_species_90a6a5" = "Loading species"
 "pokemon.loading_species_ef998d" = "Loading species..."
 "pokemon.male_03f8c1" = "Male"
+"pokemon.markings" = "Markings"
+"pokemon.markings_plain" = " · marked or not in this game"
 "pokemon.max_evs_tip" = "252 in the two highest base stats, the rest in the third"
 "pokemon.max_pill" = "Max"
 "pokemon.min_pill" = "Min"

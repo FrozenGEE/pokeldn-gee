@@ -395,6 +395,15 @@ static partial class Program
                 // How the Smogon sets spell the species and form ("Rotom", "Wash"), for ev_sets.py's lookup.
                 ["name_en"] = English.specieslist[species],
                 ["form_en"] = form == 0 ? "" : ShowdownParsing.GetStringFromForm(form, English, species, game.Context),
+                // The summary markings the record can carry: six shapes in colour from Gen 7 on, four or six
+                // marked/not before.
+                ["markings"] = blank switch
+                {
+                    IAppliedMarkings7 => (JsonNode?)new JsonObject { ["mode"] = "color", ["count"] = 6 },
+                    IAppliedMarkings4 => (JsonNode?)new JsonObject { ["mode"] = "marked", ["count"] = 6 },
+                    IAppliedMarkings3 => (JsonNode?)new JsonObject { ["mode"] = "marked", ["count"] = 4 },
+                    _ => null,
+                },
                 ["effort"] = effort,
                 ["held"] = Names(game, "held")["names"]!.DeepClone(),
                 ["balls"] = allowIllegal ? Names(game, "balls")["names"]!.DeepClone() : balls,
@@ -2436,6 +2445,8 @@ static partial class Program
                 ["ability"] = game.Context == EntityContext.Gen9a ? "" : strings.abilitylist[pk.Ability],
                 ["held_item"] = pk.HeldItem == 0 ? "" : strings.GetItemStrings(game.Context, game.Versions[0])[pk.HeldItem],
                 ["held_item_id"] = pk.HeldItem,
+                // The shapes on the summary: 0 unmarked, 1 blue, 2 pink (older games: only 0 or 1).
+                ["markings"] = Wish.MarkingsOf(pk),
                 ["moves"] = moves,
                 ["move_ids"] = new JsonArray(pk.Moves.Where(m => m != 0).Select(m => (JsonNode?)(int)m).ToArray()),
                 ["pid"] = pk.PID,
@@ -2528,7 +2539,8 @@ static partial class Program
 // The offer options a request asks for; a stat array is HP, Atk, Def, SpA, SpD, Spe and -1 leaves a stat alone.
 record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effort, int? Item, byte? Ball,
             byte? Form, byte? Friendship, ushort[] Moves, bool? Alpha, string? Encounter, byte? Sweet,
-            bool? Gigantamax, byte? DynamaxLevel, byte? Tera, byte? Size = null, bool? Egg = null)
+            bool? Gigantamax, byte? DynamaxLevel, byte? Tera, byte? Size = null, bool? Egg = null,
+            int[]? Markings = null)
 {
     static readonly string[] Stats = ["hp", "atk", "def", "spa", "spd", "spe"];
     static readonly string[] StatNames = ["HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed"];
@@ -2569,7 +2581,80 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
             Number("form") is { } f ? checked((byte)f) : null, (byte?)Number("friendship"), moves, (bool?)o?["alpha"],
             (string?)o?["encounter"] is { Length: > 0 } encounter ? encounter : null, (byte?)Number("sweet"),
             (bool?)o?["gigantamax"], (byte?)Number("dynamax_level"), (byte?)Number("tera"),
-            (byte?)Number("size"), (bool?)o?["egg"]);
+            (byte?)Number("size"), (bool?)o?["egg"], ReadMarkings(o));
+    }
+
+    // The six shapes a player marks a record with: 0 unmarked, 1 blue, 2 pink (the older games only know
+    // marked or not, and take any non-zero as marked).
+    static int[]? ReadMarkings(JsonObject? o)
+    {
+        if (o?["markings"] is not JsonArray array)
+            return null;
+        var marks = array.Select(v => Math.Clamp((int?)v ?? 0, 0, 2)).ToArray();
+        if (marks.Length > 6)
+            throw new ArgumentException("There are six markings.");
+        return marks;
+    }
+
+    // The player's shapes on the record's summary: six in colour from Gen 7 on, four or six marked/not before.
+    static void ApplyMarkings(PKM pk, int[] marks)
+    {
+        static MarkingColor Colour(int value) => value switch
+        {
+            1 => MarkingColor.Blue,
+            2 => MarkingColor.Pink,
+            _ => MarkingColor.None,
+        };
+        int At(int index) => index < marks.Length ? marks[index] : 0;
+        switch (pk)
+        {
+            case IAppliedMarkings7 m7:
+                m7.MarkingCircle = Colour(At(0));
+                m7.MarkingTriangle = Colour(At(1));
+                m7.MarkingSquare = Colour(At(2));
+                m7.MarkingHeart = Colour(At(3));
+                m7.MarkingStar = Colour(At(4));
+                m7.MarkingDiamond = Colour(At(5));
+                break;
+            case IAppliedMarkings4 m4:
+                m4.MarkingCircle = At(0) != 0;
+                m4.MarkingTriangle = At(1) != 0;
+                m4.MarkingSquare = At(2) != 0;
+                m4.MarkingHeart = At(3) != 0;
+                m4.MarkingStar = At(4) != 0;
+                m4.MarkingDiamond = At(5) != 0;
+                break;
+            case IAppliedMarkings3 m3:
+                m3.MarkingCircle = At(0) != 0;
+                m3.MarkingTriangle = At(1) != 0;
+                m3.MarkingSquare = At(2) != 0;
+                m3.MarkingHeart = At(3) != 0;
+                break;
+        }
+    }
+
+    // The shapes on the summary, read back the way ApplyMarkings writes them.
+    public static JsonArray MarkingsOf(PKM pk)
+    {
+        var list = new JsonArray();
+        switch (pk)
+        {
+            case IAppliedMarkings7 m7:
+                foreach (var value in new[] { m7.MarkingCircle, m7.MarkingTriangle, m7.MarkingSquare,
+                                              m7.MarkingHeart, m7.MarkingStar, m7.MarkingDiamond })
+                    list.Add((JsonNode?)(int)value);
+                break;
+            case IAppliedMarkings4 m4:
+                foreach (var value in new[] { m4.MarkingCircle, m4.MarkingTriangle, m4.MarkingSquare,
+                                              m4.MarkingHeart, m4.MarkingStar, m4.MarkingDiamond })
+                    list.Add((JsonNode?)(value ? 1 : 0));
+                break;
+            case IAppliedMarkings3 m3:
+                foreach (var value in new[] { m3.MarkingCircle, m3.MarkingTriangle, m3.MarkingSquare, m3.MarkingHeart })
+                    list.Add((JsonNode?)(value ? 1 : 0));
+                break;
+        }
+        return list;
     }
 
     // Scarlet/Violet and Legends Z-A show Scale; earlier formats show HeightScalar. Height follows Scale as HOME
@@ -2662,6 +2747,8 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
             TeraTypeUtil.SetTeraType(t, (MoveType)tera);
         if (Size is { } size)
             ApplySize(pk, size);
+        if (Markings is { Length: > 0 } markings)
+            ApplyMarkings(pk, markings);
         ApplyEffort(pk);
         // Gen 3 and 4 raise an EV past 100 (the vitamin cap) only in battle, so the record must have gained
         // experience since it was met: at least what PKHeX's EffortExpLegality says those EVs cost, below the next level.

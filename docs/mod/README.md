@@ -85,6 +85,10 @@ recipe for comparing against the next release.
   Scarlet/Violet the Paldea ribbons and wild marks, Let's Go and Z-A none. **Sword/Shield's wild marks
   are left out on purpose**: PKHeX accepts them on a SwSh record, but they reach that game through
   HOME, and pokeldn trades straight to the console.
+- The **Markings** (标记) row under the effort values writes the summary shapes: four shapes
+  (circle, triangle, square, heart) marked or not in FireRed/LeafGreen and Ruby/Sapphire/Emerald,
+  and six (adding star and diamond) from Sword/Shield on, where a tap cycles unmarked → blue → pink.
+  `options` says which (`mode`, `count`), `make` takes `markings`, and `Describe` reads them back.
 - **Template** (模板) on the effort line opens the spreads pkmn/smogon publishes (data.pkmn.cc,
   reached through the proxy above), one file per generation: Scarlet/Violet `gen9`, Sword/Shield
   `gen8`, BDSP `gen8bdspou`, FireRed/LeafGreen and Ruby/Sapphire/Emerald `gen3`. The file is cached

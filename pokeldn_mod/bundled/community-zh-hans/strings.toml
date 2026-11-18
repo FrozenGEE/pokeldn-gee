@@ -2054,6 +2054,8 @@
 "pokemon.ivs_6v_tip" = "六项个体值全为 31。"
 "pokemon.min_pill" = "最小"
 "pokemon.moves" = "招式"
+"pokemon.markings" = "标记"
+"pokemon.markings_plain" = " · 本作只有标记/未标记"
 "pokemon.ribbons_left_off" = "未能佩戴（PKHeX 拒绝）：{value0}"
 "pokemon.wears_ribbons" = "缎带：{value0}"
 "widgets.shiny" = "异色"

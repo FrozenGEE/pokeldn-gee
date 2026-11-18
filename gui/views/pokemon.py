@@ -21,6 +21,8 @@ from pokeldn_mod import ev_sets
 
 VERSIONS = {"firered": "FR", "leafgreen": "LG", "emerald": "E", "ruby": "R", "sapphire": "S"}   # PKHeX's GameVersion names
 EGGLESS_GAMES = ("lgpe", "pla", "za")   # games with no breeding: the Egg switch has nothing to offer
+# The summary markings, in the order PKHeX reads them: circle, triangle, square, heart, star, diamond.
+MARKING_ICONS = ("CIRCLE", "ARROW_DROP_UP", "SQUARE", "FAVORITE", "STAR", "DIAMOND")
 WIDE = 560   # a picker this wide fits Level, Shiny, Nickname and Build on one row beside the sprite
 ROW_GAP = SPRITE_SIZE + 2 * EDGE - 2 * t.CONTROL_HEIGHT   # the species and nickname boxes and the gap match the tile
 
@@ -1270,7 +1272,7 @@ class OfferOptions:
         limit = f"0-{effort['max']}" + (tr('pokemon.in_all_09ffde', ', {value0} in all', value0=effort['total']) if effort.get("total") else "")
         effort_tip = tr('pokemon.max_evs_tip', '252 in the two highest base stats, the rest in the third') \
             if effort.get("total") else ""
-        return [
+        parts = [
             self._encounter(encounters),
             ft.Column([t.field_grid(first + second, 150), t.field_grid([friendship_cell], 150)],
                       spacing=10, tight=True),
@@ -1279,6 +1281,9 @@ class OfferOptions:
             self._stats("ivs", tr('pokemon.ivs_39e3d6', 'IVs'), 31, "0-31"),
             self._stats("effort", EFFORT[effort["kind"]], effort["max"], limit, effort.get("total"), effort_tip),
         ]
+        if found.get("markings"):
+            parts.append(self._markings(found["markings"]))
+        return parts
 
     def _choice(self, key: str, names: list[dict], search: bool = False, any_label: str = "") -> ft.Dropdown:
         current = self.chosen.get(key)
@@ -1501,6 +1506,46 @@ class OfferOptions:
             t.mark_invalid(box, False)
         self._label()
         self.control.update()
+
+    def _markings(self, info: dict) -> ft.Control:
+        """The shapes on the summary: circle, triangle, square, heart, star and diamond. A tap goes
+        unmarked -> blue -> pink -> unmarked; the older games only know marked or not, and take either
+        colour as marked."""
+        count = int(info.get("count") or 0)
+        colour = info.get("mode") == "color"
+        values = list(self.chosen.get("markings") or [])
+        values += [0] * (count - len(values))
+        values = values[:count]
+        buttons: list[ft.Container] = []
+
+        def paint() -> None:
+            for index, button in enumerate(buttons):
+                value = values[index]
+                tint = t.FAINT if value == 0 else (t.RED if value == 2 else t.BLUE)
+                button.content.color = tint
+                button.bgcolor = (ft.Colors.with_opacity(0.06, "#FFFFFF") if value == 0
+                                  else ft.Colors.with_opacity(0.16, tint))
+
+        def tap(index: int) -> None:
+            values[index] = (values[index] + 1) % (3 if colour else 2)
+            if any(values):
+                self.chosen["markings"] = list(values)
+            else:
+                self.chosen.pop("markings", None)
+            paint()
+            self._label()
+            self.control.update()
+
+        for index in range(count):
+            icon = ft.Icon(getattr(ft.Icons, MARKING_ICONS[index]), size=18)
+            button = ft.Container(icon, width=38, height=32, border_radius=8,
+                                  alignment=ft.Alignment.CENTER,
+                                  on_click=lambda e, i=index: tap(i))
+            buttons.append(button)
+        paint()
+        head = tr('pokemon.markings', 'Markings') + ("" if colour else tr('pokemon.markings_plain',
+                                                                         ' · marked or not in this game'))
+        return ft.Column([t.text(head, 12, t.MUTED), ft.Row(buttons, spacing=8)], spacing=6)
 
     def _gender(self) -> ft.Control:
         def picked(value):
