@@ -2818,7 +2818,9 @@ static class GameRibbons
         "RibbonChampionNational",
     ];
 
-    // Sword/Shield: the Galar ribbons and the mark a wild catch rolls.
+    // Sword/Shield: the Galar ribbons only. The wild marks are left out on purpose: PKHeX accepts them on a
+    // SwSh record, but reaching this game carries them through HOME, and pokeldn trades straight to the
+    // console (the user's rule, 2026-11-18).
     static readonly HashSet<string> Gen8 =
     [
         "RibbonBestFriends", "RibbonEffort", "RibbonChampionGalar", "RibbonTowerMaster", "RibbonMasterRank",
@@ -2853,7 +2855,7 @@ static class GameRibbons
     {
         EntityContext.Gen3 => Gen3.Contains(name),
         EntityContext.Gen7b => false,     // Let's Go has no ribbons
-        EntityContext.Gen8 => Gen8.Contains(name) || Marks8.Contains(name),
+        EntityContext.Gen8 => Gen8.Contains(name),
         EntityContext.Gen8b => Gen8b.Contains(name),
         EntityContext.Gen8a => Pla.Contains(name),
         EntityContext.Gen9 or EntityContext.Gen9a => Gen9.Contains(name) || Marks8.Contains(name),
