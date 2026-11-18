@@ -39,9 +39,10 @@ class Settings:
     github_mirror: str = ""
     # Pages hidden from the rail and the phone's tab bar (pokeldn_mod/navigation_ext.py).
     hidden_pages: list = field(default_factory=list)
-    # What a fresh build's summary markings start as: 0 unmarked, 1 all blue, 2 all red
-    # (pokeldn_mod/markings_ext.py, gui/views/pokemon.py OfferOptions).
+    # What a fresh build's summary markings start as: 0 unmarked, 1 all blue, 2 all red, 3 the
+    # `custom_markings` pattern (pokeldn_mod/markings_ext.py, gui/views/pokemon.py OfferOptions).
     default_markings: int = 0
+    custom_markings: list = field(default_factory=list)   # six values, 0 unmarked, 1 blue, 2 red
     radio_port: str = ""
     radio: str = ""         # external radio scheme (pokeldn.ldn.radios); empty: the board
     plugins: list = field(default_factory=list)   # plugin ids turned on

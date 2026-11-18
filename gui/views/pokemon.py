@@ -1213,11 +1213,18 @@ class OfferOptions:
             self.chosen.setdefault("friendship", 255)
             if found.get("dynamax"):
                 self.chosen.setdefault("dynamax_level", 10)
-            # Settings -> Default markings (pokeldn_mod/markings_ext.py): every shape blue or red.
-            default_marks = int(getattr(getattr(getattr(self.picker, "app", None), "settings", None),
-                                        "default_markings", 0) or 0)
+            # Settings -> Default markings (pokeldn_mod/markings_ext.py): every shape blue or red, or the
+            # player's own pattern (3).
+            settings = getattr(getattr(self.picker, "app", None), "settings", None)
+            default_marks = int(getattr(settings, "default_markings", 0) or 0)
             if default_marks and found.get("markings"):
-                self.chosen.setdefault("markings", [default_marks] * int(found["markings"].get("count") or 6))
+                count = int(found["markings"].get("count") or 6)
+                if default_marks == 3:
+                    pattern = list(getattr(settings, "custom_markings", []) or [])
+                    pattern += [0] * (count - len(pattern))
+                    self.chosen.setdefault("markings", pattern[:count])
+                else:
+                    self.chosen.setdefault("markings", [default_marks] * count)
         # A choice the new species cannot have is dropped rather than sent.
         for key, names in (("ability", found["abilities"]), ("ball", found["balls"]), ("held_item", found["held"])):
             if self.chosen.get(key) is not None and all(n["id"] != self.chosen[key] for n in names):
