@@ -116,6 +116,15 @@ recipe for comparing against the next release.
   The lookup uses the English species and form names the helper returns (`name_en`, `form_en`), and
   the item and ability are shown in the record's own language (`en` on the option lists). Set names
   are translated word by word where known, left as published otherwise.
+- The build form's **species and held item** boxes, and a raid's **reward items**, are search-first
+  (`gui/views/searchbox.py`): a tap lists nothing, typing puts the matches under the field, and
+  clearing the text closes them. That keeps a game's thousand species and items off the phone until
+  they are asked for (a full menu was what made those forms lag). Matching folds character width, so
+  `pp` finds PKHeX's full-width `ＰＰ提升剂` and `ＰＰ极限提升剂`. Reward rows pass `typeahead=True`
+  to `NamePicker`; every other picker keeps its normal menu.
+- **Legendary and mythical Pokemon get no automatic ribbons** (`LegendarySpecies` in
+  `services/pkhex/Program.cs`): `WearAll` leaves a record of one as it is instead of wearing every
+  ribbon PKHeX would accept. An event card's own ribbons stay; the ribbons panel still takes a pick.
 - **Sprites and icons are built in** (`icons_bundle.py`, `bundled/icons.zip`): the files PokeAPI's
   sprite repository serves — every species (normal and shiny, forms included), held item, ball,
   generation IX and III ribbon — are unpacked into the app's own sprite cache on the first launch,

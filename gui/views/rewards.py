@@ -193,7 +193,8 @@ class RewardPicker:
         for index, row in enumerate(self.value):
             item = NamePicker(self.app, self.game, "bag", str(row.get("item_id", "")),
                               lambda value, n=index: self._set(n, "item_id", value),
-                              optional=False, only=None if self.den_of is None else set(self.den or ())).control
+                              optional=False, only=None if self.den_of is None else set(self.den or ()),
+                              typeahead=True).control
             fixed = self._fixed(row.get("item_id", ""))
             quantity = t.field(value=str(row.get("quantity", "1")), mono=True, width=72,
                                keyboard_type=ft.KeyboardType.NUMBER,

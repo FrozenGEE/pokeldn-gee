@@ -12,6 +12,7 @@ from pokeldn.app.command import offers
 from pokeldn.app.settings import GEN3
 from pokeldn.lgpe.session import CODE_PICKER, code_picks
 from gui import drop, theme as t
+from gui.views.searchbox import SearchBox
 from gui.views.sprites import EDGE, MINI, SIZE as SPRITE_SIZE, WORKERS, Icon, Sprite, SpritePool
 from gui.views.widgets import (WAITING, DropZone, PixelActivity, after_frame, draw_in_steps, notice, one_per_frame, reloading, skeleton,
                                skeleton_chips, summary_line)
@@ -52,8 +53,9 @@ class PokemonPicker:
         self.raid = bool(raid)
         if level100 and not self.value.get("level"):
             self.value["level"] = "100"
-        self.species = t.dropdown([], None, on_select=self._pick, enable_filter=True, editable=True,
-                                  menu_height=320, hint_text=tr('pokemon.loading_species_ef998d', 'Loading species...'), disabled=True)
+        # A search-first box: the thousand species are only listed, and sent, once something is typed.
+        self.species = SearchBox(on_pick=self._pick,
+                                 hint=tr('pokemon.loading_species_ef998d', 'Loading species...'), disabled=True)
         self.species.trailing_icon = PixelActivity(tr('pokemon.loading_species_90a6a5', 'Loading species'))
         self.level = t.field(value=str(self.value.get("level") or ""), hint=tr("pokemon.level_auto", "auto"), mono=True, width=90,
                              digits=True, limit=3,
@@ -85,7 +87,7 @@ class PokemonPicker:
         self.retrain_row = ft.Row([self.retrain, t.text(tr('pokemon.use_my_trainer', 'Make me its original trainer'), 13, t.SOFT)],
                                   spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                   visible=bool(self.value.get("source")))
-        species = t.labeled_control(tr('pokemon.species_56205e', 'Species'), self.species, expand=True)
+        species = t.labeled_control(tr('pokemon.species_56205e', 'Species'), self.species.control, expand=True)
         self.egg_row = t.labeled_control(tr('pokemon.egg_born', 'Egg'), ft.Container(
             self.egg, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))
         self.egg_row.visible = not self.eggless
@@ -1303,7 +1305,7 @@ class OfferOptions:
             parts.append(self._markings(found["markings"]))
         return parts
 
-    def _choice(self, key: str, names: list[dict], search: bool = False, any_label: str = "") -> ft.Dropdown:
+    def _choice(self, key: str, names: list[dict], search: bool = False, any_label: str = "") -> ft.Control:
         current = self.chosen.get(key)
 
         def picked(e):
@@ -1321,12 +1323,18 @@ class OfferOptions:
             if icon:
                 icon(e.control.value)
             picked(e)
-        dropdown = t.dropdown(options, ANY if current is None else str(current), on_select=selected,
-                              enable_filter=search, editable=search, menu_height=320)
+        if search:
+            # Held items run to the thousands: nothing is listed until a word is typed.
+            dropdown = SearchBox(options=[ft.DropdownOption(key=key, text=label) for key, label in options],
+                                 value=ANY if current is None else str(current), on_pick=selected,
+                                 hint=tr('pokemon.search_49c266', 'Search'))
+        else:
+            dropdown = t.dropdown(options, ANY if current is None else str(current), on_select=selected,
+                                  enable_filter=search, editable=search, menu_height=320)
         icon = icon_choices(getattr(self.picker, "app", None), dropdown, names)
         self.choices[key] = dropdown
         self.lazy.append(dropdown)
-        return dropdown
+        return dropdown if isinstance(dropdown, ft.Control) else dropdown.control
 
     def _encounter(self, encounters: list[dict]) -> ft.Control:
         """Where the Pokemon comes from: any legal encounter, or one PKHeX lists for the species."""
@@ -1688,7 +1696,9 @@ class OfferOptions:
                 t.pill_button(tr('pokemon.ivs_0_atk', '0 Atk'), lambda e: self._zero_iv("atk"),
                               tr('pokemon.ivs_0_atk_tip', 'Attack IV 0.')),
                 t.pill_button(tr('pokemon.ivs_0_spe', '0 Spe'), lambda e: self._zero_iv("spe"),
-                              tr('pokemon.ivs_0_spe_tip', 'Speed IV 0.'))]
+                              tr('pokemon.ivs_0_spe_tip', 'Speed IV 0.')),
+                t.pill_button(tr('pokemon.ev_clear', 'Clear'), lambda e: self._min("ivs"),
+                              tr('pokemon.ivs_clear_tip', "Empty: the encounter's own IVs."))]
         if group == "effort":
             head_items.append(self._min_pill(group))     # Clear, beside the Template
         head_items.append(self._max_pill(group, tip))
@@ -1773,9 +1783,11 @@ class NamePicker:
     """A searchable list of the species, moves, items or balls a game has, by name; the value is the id."""
 
     def __init__(self, app, game: str, kind: str, value: str, on_change, optional: bool = True,
-                 names: list[dict] | Callable[[], list[dict]] | None = None, only=None, hint: str = ""):
+                 names: list[dict] | Callable[[], list[dict]] | None = None, only=None, hint: str = "",
+                 typeahead: bool = False):
         """`names` replaces the PKHeX list, directly or through a loader run off the UI thread, for a
-        game whose ids differ from it; `only` keeps the ids it holds."""
+        game whose ids differ from it; `only` keeps the ids it holds. `typeahead`: the long item lists
+        are listed only as they are searched, not as one menu."""
         self.app, self.game, self.kind, self.optional = app, game, NAME_LISTS[kind], optional
         self.names, self.only, self.hint = names, only, hint
         self.picked = None     # icon_choices' update, once the names carry icons
@@ -1784,12 +1796,13 @@ class NamePicker:
             if self.picked:
                 self.picked(e.control.value)
             on_change("" if e.control.value == EMPTY else e.control.value)
-        self.dropdown = t.dropdown([], None, on_select=selected,
-                                   enable_filter=True, editable=True, menu_height=320,
-                                   hint_text=tr('pokemon.loading_47d2a5', 'Loading...'), disabled=True)
+        self.dropdown = (SearchBox(on_pick=selected, hint=tr('pokemon.loading_47d2a5', 'Loading...'), disabled=True)
+                         if typeahead else
+                         t.dropdown([], None, on_select=selected, enable_filter=True, editable=True, menu_height=320,
+                                    hint_text=tr('pokemon.loading_47d2a5', 'Loading...'), disabled=True))
         self.value = value
         self.dropdown.trailing_icon = PixelActivity(tr('pokemon.loading_names_f355e4', 'Loading names'))
-        self.control = self.dropdown
+        self.control = self.dropdown if isinstance(self.dropdown, ft.Control) else self.dropdown.control
         threading.Thread(target=self._load, daemon=True).start()
 
     def _load(self) -> None:

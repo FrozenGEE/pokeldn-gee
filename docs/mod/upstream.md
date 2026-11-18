@@ -58,6 +58,7 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | `pokeldn/pokemon.py` | `gift_event(..., maxed=)` sends `"max"`; `raid_events`, `raid_event`, `can_egg` | service wrapper only |
 | `pokeldn/receiver_gift.py` | `--gift-max` on every gift host, `maker(..., maxed=)` | the trade-time remake must finish the copy too |
 | `pokeldn/app/command.py` | `GIFT_MAX` after the cards when a chosen gift says `maxed` | one hunk in `_args` |
+| `gui/views/searchbox.py` | the search-first choice box (species, held items, reward items) | new file, copy over |
 | `gui/views/pokemon.py` | the build form (below) — our biggest divergence, ~300 lines | merge hunk by hunk: `0攻/0速`, egg switch, friendship default, effort **Clear**/**Template**, `RibbonPanel._offered/egg_changed/_forget_random_picks`; upstream's ribbon picks, Level **Max** and header **Clear** live in the same file |
 | `pokeldn/app/settings.py` | `webdav_url`, `webdav_user`, `bundled_zh_seeded`, `github_mirror`, `hidden_pages`, `default_markings`, `custom_markings`, `gift_maxed`; `retry_trades=True`, `per_game_trainer=True`; `adopt(message)` | keep the fields and the two defaults; `adopt` compares the previous OT/TID/SID |
 | `pokeldn/app/update.py` | `github_mirror.apply(url)` in `_open` | one line, re-apply wherever `_open` moved |
@@ -67,7 +68,7 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | `pokeldn/app/created.py` | favourites and the created-Pokemon history | new file, copy over |
 | `gui/views/bank.py` | **收藏** and **交换历史** views, the star on bank tiles | bank is heavily rewritten by upstream; port the views onto their new listing code |
 | `gui/views/event_raids.py` | the **活动坑宝可梦** card | new file |
-| `services/pkhex/Program.cs` | `WearAll` (all legal ribbons/marks), `RibbonList`'s `random_mark` flag, `Options`' `name_en`/`form_en`, `can_egg`, `Wish.Egg` + the Egg encounter filter, `sv_raid_events`/`sv_raid_event`, `Finish` (the one-click max, `gift_event`'s `"max"` and the raid copy), PP-Ups cleanup on emptied slots | the file is upstream's biggest; take their diff first, then re-apply our hunks: dispatch table, `Make`, `Options`, `RibbonList`, `Wish`, `Finish` |
+| `services/pkhex/Program.cs` | `WearAll` (all legal ribbons/marks, none on a legendary or mythical), `LegendarySpecies`, `RibbonList`'s `random_mark` flag, `Options`' `name_en`/`form_en`, `can_egg`, `Wish.Egg` + the Egg encounter filter, `sv_raid_events`/`sv_raid_event`, `Finish` (the one-click max, `gift_event`'s `"max"` and the raid copy), PP-Ups cleanup on emptied slots | the file is upstream's biggest; take their diff first, then re-apply our hunks: dispatch table, `Make`, `Options`, `RibbonList`, `Wish`, `Finish` |
 | `pokeldn/app/data/strings.en.toml` | regenerated with `scripts/extract_strings.py` (our `tr()` keys) | regenerate, never hand-edit |
 | `tests/mod/**` | tests for every `pokeldn_mod` feature (WebDAV round trip, accelerator, navigation, packs, raids, `ev_sets`) | copy from the previous fork and fix counts (cards 3, `followed()` includes `ZH_SOURCE`) |
 | `tests/test_created.py`, `tests/test_gui_*`, `tests/test_plugins.py`, `tests/test_pokemon_service.py` | expectations that follow our behaviour | the four known edits: `event-raid` activity order, `per_game_trainer=False` in the trainer test, `followed() == [BUILT_IN, ZH_SOURCE]`, marks allowed in the ribbon legal test |
@@ -91,6 +92,8 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | 友好度默认 255、剑&盾极巨化等级默认 10 | `gui/views/pokemon.py` `OfferOptions._form`（`defaults_applied`） |
 | 努力值 **清除** + **模板**（Smogon 配点） | `gui/views/pokemon.py` `_min/_min_pill/_auto/_suggestions/_apply_spread`; `pokeldn_mod/ev_sets.py`; `services/pkhex` `Options` 的 `name_en`/`form_en` |
 | 标记（Markings）行、全蓝/全红/清除、设置里的默认标记（含自定义） | `gui/views/pokemon.py` `_markings`; `pokeldn_mod/markings_ext.py`; `services/pkhex` `Wish.Markings`; `settings.default_markings`/`custom_markings` |
+| 搜索优先下拉（种类/携带道具/活动坑奖励）：点击不展开、输入才出现，全角折叠匹配（pp → ＰＰ提升剂）；个体值 `清除` 回到 `-` | `gui/views/searchbox.py`, `gui/views/pokemon.py`, `gui/views/rewards.py` |
+| 神兽/幻兽不再自动戴全部缎带 | `services/pkhex` `WearAll`/`LegendarySpecies` |
 | 神秘礼物 **一键拉满**（满级、PP、TR、友好度、回忆招式、缎带，PKHeX 拒绝的项跳过；交易时为接收存档重新制作的副本同样拉满） | `gui/views/event_gifts.py`; `services/pkhex` `Finish`; `pokeldn/pokemon.py` `gift_event(maxed=)`; `pokeldn/receiver_gift.py` `--gift-max`; `pokeldn/app/command.py`; `settings.gift_maxed` |
 | **宝可梦/道具/球/缎带图标内置**（普通+异色、各形态；首次启动后台解包到缓存，玩家已有文件不覆盖） | `pokeldn_mod/icons_bundle.py`, `pokeldn_mod/bundled/icons.zip`, `gui/main.py` |
 

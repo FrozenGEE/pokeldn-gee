@@ -430,6 +430,24 @@ def test_a_pokemon_file_shows_its_own_species_and_shininess(monkeypatch, form):
     assert (saved[-1]["species"], saved[-1]["shiny"], picker.species.value, picker.shiny.value) == (6, True, "6", True)
 
 
+def test_a_search_box_lists_nothing_until_typed_and_folds_full_width_letters():
+    """The build form's species and held item boxes send no rows on a tap; typing matches, and PKHeX's
+    full-width ＰＰ finds with "pp"."""
+    from gui.views.searchbox import SearchBox
+    got = []
+    box = SearchBox(options=[ft.DropdownOption(key="1", text="ＰＰ提升剂"),
+                             ft.DropdownOption(key="2", text="大师球")],
+                    on_pick=lambda e: got.append(e.control.value))
+    box._draw("")
+    assert not box.panel.visible
+    box._draw("pp")
+    assert box.panel.visible and len(box.rows.controls) == 1
+    box._draw("球")
+    assert len(box.rows.controls) == 1
+    box.pick("1")
+    assert got == ["1"] and box.value == "1" and not box.panel.visible
+
+
 def test_a_raid_build_form_has_no_egg_and_our_pokemon_starts_at_level_100():
     """The raid host's Pokemon is built for battle: the Egg switch is gone, and Our Pokemon (not a Max Raid's
     Boss, whose level sets the den's stars) starts at level 100."""

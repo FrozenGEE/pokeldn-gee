@@ -1084,10 +1084,29 @@ static partial class Program
         static void SetRibbon(PKM pk, RibbonInfo r, int value) =>
             ReflectUtil.SetValue(pk, r.Name, r.Type == RibbonValueType.Boolean ? value != 0 : (object)(byte)value);
 
+        // Legendary and mythical species (National Dex), Ultra Beasts included: a game hands one of these out
+        // as it is, never with a raised Pokemon's ribbons, so WearAll adds none to a build of one. Event cards
+        // that carry their own ribbons keep them: this only skips what would be put on.
+        static readonly HashSet<ushort> LegendarySpecies =
+        [
+            144, 145, 146, 150, 151,
+            243, 244, 245, 249, 250, 251,
+            377, 378, 379, 380, 381, 382, 383, 384, 385, 386,
+            480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494,
+            638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648, 649,
+            716, 717, 718, 719, 720, 721,
+            772, 773, 785, 786, 787, 788, 789, 790, 791, 792,
+            793, 794, 795, 796, 797, 798, 799, 800, 801, 802, 807, 808, 809,
+            888, 889, 890, 891, 892, 893, 894, 895, 896, 897, 898,
+            1001, 1002, 1003, 1004, 1007, 1008, 1014, 1015, 1016, 1017, 1024, 1025,
+        ];
+
         // Every ribbon and mark the record can carry at once, each at its best value: one that would make the
         // record illegal (the other size mark, a second Champion ribbon) is skipped and the rest still go on.
         void WearAll(Game game, PKM pk)
         {
+            if (LegendarySpecies.Contains(pk.Species))
+                return;
             foreach (var r in Ribbons(pk).ToArray())
             {
                 if (!GameRibbons.Has(game.Context, r.Name))
