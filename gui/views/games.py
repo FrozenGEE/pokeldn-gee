@@ -628,9 +628,13 @@ class GamesView:
             return self.offer_queue(field).control
         if field.kind == "pokemon":
             first = command.offers(value)
+            # A raid's Pokemon never hatches, and ours starts at level 100; a Max Raid's Boss keeps its
+            # level, which sets the den's stars.
+            raid = self.tool.activity in ("tera-raid", "max-raid")
             return PokemonPicker(self.app, self.game.key, first[0] if first else {},
                                  lambda v: self.set_value(field, v),
-                                 version=str(self.values.get("--version", ""))).control
+                                 version=str(self.values.get("--version", "")),
+                                 raid=raid, level100=raid and field.key != "--raid-boss").control
         if field.kind == "rewards":
             den = (lambda: command.reward_den(self.tool, self.values)) if self.tool.key in command.SWSH_RAID_HOSTS else None
             self.reward_picker = RewardPicker(self.app, self.game.key, value, lambda v: self.set_value(field, v), den=den)

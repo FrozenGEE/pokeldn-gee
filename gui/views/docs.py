@@ -234,7 +234,8 @@ class DocsView:
             t.text(s.heading, 13, t.TEXT, weight=ft.FontWeight.W_600, max_lines=2),
             t.text(s.page, 11, t.FAINT),
             ft.Text(spans=[ft.TextSpan(part, ft.TextStyle(color=t.BLUE if hit else t.MUTED,
-                                                          weight=ft.FontWeight.W_600 if hit else None))
+                                                          weight=ft.FontWeight.W_600 if hit else None,
+                                                          font_family_fallback=t.FALLBACK_FONTS))
                            for part, hit in snippet(s.text, words)], size=12, max_lines=3) if s.text else ft.Container(),
         ], spacing=2, tight=True), padding=ft.Padding(10, 8, 8, 8), border_radius=12,
             bgcolor=t.SELECTED if s.file == self.file else None, on_click=lambda e, s=s: self._open(s.file, s.anchor))

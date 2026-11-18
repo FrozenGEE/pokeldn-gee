@@ -430,6 +430,18 @@ def test_a_pokemon_file_shows_its_own_species_and_shininess(monkeypatch, form):
     assert (saved[-1]["species"], saved[-1]["shiny"], picker.species.value, picker.shiny.value) == (6, True, "6", True)
 
 
+def test_a_raid_build_form_has_no_egg_and_our_pokemon_starts_at_level_100():
+    """The raid host's Pokemon is built for battle: the Egg switch is gone, and Our Pokemon (not a Max Raid's
+    Boss, whose level sets the den's stars) starts at level 100."""
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False), ui=lambda fn: None)
+    ours = pokemon.PokemonPicker(app, "sv", {}, lambda v: None, raid=True, level100=True)
+    assert ours.raid and ours.eggless and not ours.egg_row.visible and ours.level.value == "100"
+    boss = pokemon.PokemonPicker(app, "swsh", {}, lambda v: None, raid=True)
+    assert boss.raid and boss.eggless and not boss.level.value
+    plain = pokemon.PokemonPicker(app, "sv", {}, lambda v: None)
+    assert not plain.eggless and plain.egg_row.visible
+
+
 def test_ribbons_marked_before_a_build_are_worn_after_every_build_and_a_refused_one_is_named(monkeypatch):
     """The panel waited for a first build, and a rebuild that PKHeX refused with every ribbon on dropped them all
     without a word."""

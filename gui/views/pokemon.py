@@ -38,14 +38,20 @@ class PokemonPicker:
     """Pick a species and PKHeX builds a legal one for the game; or check a file someone brings."""
 
     def __init__(self, app, game: str, value: dict | None, on_change, version: str = "", on_team=None,
-                 on_more=None, glow=None, trainer: dict | None = None, on_duplicate=None):
+                 on_more=None, glow=None, trainer: dict | None = None, on_duplicate=None,
+                 raid: bool = False, level100: bool = False):
         """`on_team(sets)` places the sets after the first of a pasted team and says where they went;
         `on_more(paths)` places the files dropped with the first. `glow()` is what lights under a drag.
-        `trainer` replaces the app's own as the Pokemon's original trainer."""
+        `trainer` replaces the app's own as the Pokemon's original trainer. `raid`: a raid host's Pokemon,
+        which is never an egg; `level100` starts it at level 100 (the Max level capsule is the change)."""
         self.app, self.game, self.on_change, self.version = app, game, on_change, version
         self.trainer = trainer
         self.on_team, self.on_more, self.on_duplicate = on_team, on_more, on_duplicate
         self.value = dict(value or {})
+        # A raid's Pokemon is built for battle: no Egg, and level 100 unless the player types another.
+        self.raid = bool(raid)
+        if level100 and not self.value.get("level"):
+            self.value["level"] = "100"
         self.species = t.dropdown([], None, on_select=self._pick, enable_filter=True, editable=True,
                                   menu_height=320, hint_text=tr('pokemon.loading_species_ef998d', 'Loading species...'), disabled=True)
         self.species.trailing_icon = PixelActivity(tr('pokemon.loading_species_90a6a5', 'Loading species'))
@@ -56,7 +62,7 @@ class PokemonPicker:
                              form=int(self.value.get("options", {}).get("form") or 0))
         self.shiny = t.switch(bool(self.value.get("shiny")), self._shiny)
         # An egg-born build: the only believable way to have all-31 IVs. A game without eggs hides it.
-        self.eggless = game in EGGLESS_GAMES
+        self.eggless = game in EGGLESS_GAMES or self.raid
         self.egg = t.switch(bool((self.value.get("options") or {}).get("egg")), self._egg)
         self.egg.disabled = self.eggless
         self.nickname = t.field(value=self.value.get("nickname", ""), hint=tr('pokemon.nickname_optional_7cbcb9', 'Nickname (optional)'), expand=True,

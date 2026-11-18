@@ -161,7 +161,9 @@ def summary_line(summary: str, size: float = 13, color: str = t.TEXT, weight=Non
     shown = summary_text(" · ".join(parts)).split(" · ") if summary else [""]
     spans = [ft.TextSpan(shown[0])]
     if gender in (0, 1):
-        spans.append(ft.TextSpan(" ♂" if gender == 0 else " ♀", ft.TextStyle(color=t.BLUE if gender == 0 else t.PINK)))
+        spans.append(ft.TextSpan(" ♂" if gender == 0 else " ♀",
+                                 ft.TextStyle(color=t.BLUE if gender == 0 else t.PINK,
+                                              font_family_fallback=t.FALLBACK_FONTS)))
     if at <= 0:
         spans += [ft.TextSpan(" · " + part) for part in shown[1:]]
         return t.text("", size, color, weight, spans=spans, **kwargs)
@@ -381,16 +383,25 @@ class MarkdownDocument:
             value, selectable=True, extension_set=ft.MarkdownExtensionSet.GITHUB_WEB,
             code_theme=ft.MarkdownCodeTheme.ATOM_ONE_DARK, on_tap_link=self.on_link,
             md_style_sheet=ft.MarkdownStyleSheet(
-                p_text_style=ft.TextStyle(size=t.scaled(14), color=t.SOFT, height=1.55),
-                h1_text_style=ft.TextStyle(size=t.scaled(26), weight=ft.FontWeight.W_600, color=t.TEXT),
-                h2_text_style=ft.TextStyle(size=t.scaled(19), weight=ft.FontWeight.W_600, color=t.TEXT),
-                h3_text_style=ft.TextStyle(size=t.scaled(16), weight=ft.FontWeight.W_600, color=t.TEXT),
-                a_text_style=ft.TextStyle(color=t.BLUE),
-                code_text_style=ft.TextStyle(font_family=t.MONO, size=t.scaled(12), color=t.TEXT, bgcolor=t.FIELD),
+                # Each style carries the CJK fallback: a Markdown style replaces the theme's, and the web
+                # engine Android uses falls back to nothing, so a Chinese help page would be tofu.
+                p_text_style=ft.TextStyle(size=t.scaled(14), color=t.SOFT, height=1.55,
+                                          font_family_fallback=t.FALLBACK_FONTS),
+                h1_text_style=ft.TextStyle(size=t.scaled(26), weight=ft.FontWeight.W_600, color=t.TEXT,
+                                           font_family_fallback=t.FALLBACK_FONTS),
+                h2_text_style=ft.TextStyle(size=t.scaled(19), weight=ft.FontWeight.W_600, color=t.TEXT,
+                                           font_family_fallback=t.FALLBACK_FONTS),
+                h3_text_style=ft.TextStyle(size=t.scaled(16), weight=ft.FontWeight.W_600, color=t.TEXT,
+                                           font_family_fallback=t.FALLBACK_FONTS),
+                a_text_style=ft.TextStyle(color=t.BLUE, font_family_fallback=t.FALLBACK_FONTS),
+                code_text_style=ft.TextStyle(font_family=t.MONO, size=t.scaled(12), color=t.TEXT,
+                                             bgcolor=t.FIELD, font_family_fallback=t.FALLBACK_FONTS),
                 codeblock_decoration=ft.BoxDecoration(bgcolor=t.BG, border_radius=10),
                 codeblock_padding=0,
-                table_head_text_style=ft.TextStyle(size=t.scaled(13), weight=ft.FontWeight.W_600, color=t.TEXT),
-                table_body_text_style=ft.TextStyle(size=t.scaled(13), color=t.SOFT),
+                table_head_text_style=ft.TextStyle(size=t.scaled(13), weight=ft.FontWeight.W_600, color=t.TEXT,
+                                                   font_family_fallback=t.FALLBACK_FONTS),
+                table_body_text_style=ft.TextStyle(size=t.scaled(13), color=t.SOFT,
+                                                   font_family_fallback=t.FALLBACK_FONTS),
                 table_cells_padding=ft.Padding(8, 6, 8, 6),
                 block_spacing=14,
             ))
@@ -445,7 +456,10 @@ class Log:
             t.GREEN if ("complete" in lower or "success" in lower) else \
             t.BLUE if line.startswith("[app]") else t.SOFT
         from gui.localization import app_log
-        return ft.Text(app_log(line), size=t.scaled(11), color=color, font_family=t.MONO, selectable=True)
+        # The log is monospace but its lines are translated: without the fallback a Chinese line is tofu on the
+        # web engine Android uses.
+        return ft.Text(app_log(line), size=t.scaled(11), color=color, selectable=True,
+                       style=ft.TextStyle(font_family=t.MONO, font_family_fallback=t.FALLBACK_FONTS))
 
     def add(self, line: str) -> None:
         if self.redactor is not None:

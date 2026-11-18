@@ -385,8 +385,10 @@ def field(label: str = "", value: str = "", hint: str = "", mono: bool = False, 
         line = CONTROL_HEIGHT - kwargs["content_padding"].top - kwargs["content_padding"].bottom + field_density
         kwargs.setdefault("strut_style", ft.StrutStyle(size=13, height=line / 13, force_strut_height=True))
     return ft.TextField(value=value, label=label or None, hint_text=hint or None, text_style=style,
-                        label_style=ft.TextStyle(size=12, color=MUTED), dense=True,
-                        hint_style=ft.TextStyle(size=13, color=FAINT), bgcolor=FIELD, filled=True,
+                        label_style=ft.TextStyle(size=12, color=MUTED, font_family_fallback=FALLBACK_FONTS),
+                        dense=True,
+                        hint_style=ft.TextStyle(size=13, color=FAINT, font_family_fallback=FALLBACK_FONTS),
+                        bgcolor=FIELD, filled=True,
                         border=_border(), cursor_color=BLUE,
                         text_vertical_align=ft.VerticalAlignment.CENTER, **kwargs)
 
@@ -497,7 +499,11 @@ def pill_button(label: str, on_click=None, tooltip: str = "") -> ft.Control:
                                               overlay_color=ft.Colors.with_opacity(0.12, BLUE),
                                               padding=ft.Padding(7, 0, 7, 0), shape=ft.StadiumBorder(),
                                               visual_density=ft.VisualDensity.COMPACT,
-                                              text_style=ft.TextStyle(size=scaled(11), weight=ft.FontWeight.W_600)))
+                                              # A button's own text style replaces the theme's, fallbacks and all:
+                                              # without this a Chinese pill (最大/清除/模板) is tofu on the web engine
+                                              # Android uses, which has no system fallback for CJK.
+                                              text_style=ft.TextStyle(size=scaled(11), weight=ft.FontWeight.W_600,
+                                                                      font_family_fallback=FALLBACK_FONTS)))
 
 
 class _Button(ft.Button):
