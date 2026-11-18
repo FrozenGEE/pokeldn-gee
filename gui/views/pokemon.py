@@ -1213,6 +1213,11 @@ class OfferOptions:
             self.chosen.setdefault("friendship", 255)
             if found.get("dynamax"):
                 self.chosen.setdefault("dynamax_level", 10)
+            # Settings -> Default markings (pokeldn_mod/markings_ext.py): every shape blue or red.
+            default_marks = int(getattr(getattr(getattr(self.picker, "app", None), "settings", None),
+                                        "default_markings", 0) or 0)
+            if default_marks and found.get("markings"):
+                self.chosen.setdefault("markings", [default_marks] * int(found["markings"].get("count") or 6))
         # A choice the new species cannot have is dropped rather than sent.
         for key, names in (("ability", found["abilities"]), ("ball", found["balls"]), ("held_item", found["held"])):
             if self.chosen.get(key) is not None and all(n["id"] != self.chosen[key] for n in names):
@@ -1544,10 +1549,28 @@ class OfferOptions:
                                   alignment=ft.Alignment.CENTER,
                                   on_click=lambda e, i=index: tap(i))
             buttons.append(button)
+        def fill(value: int) -> None:
+            for index in range(count):
+                values[index] = value
+            if any(values):
+                self.chosen["markings"] = list(values)
+            else:
+                self.chosen.pop("markings", None)
+            paint()
+            self._label()
+            self.control.update()
+
         paint()
+        # Every shape at once: blue or red where the game knows colours, marked where it does not.
+        tools = ([t.pill_button(tr('pokemon.markings_blue', 'All blue'), lambda e: fill(1)),
+                  t.pill_button(tr('pokemon.markings_red', 'All red'), lambda e: fill(2))] if colour else
+                 [t.pill_button(tr('pokemon.markings_all', 'Mark all'), lambda e: fill(1))])
+        tools.append(t.pill_button(tr('pokemon.clear_83b12c', 'Clear'), lambda e: fill(0)))
         head = tr('pokemon.markings', 'Markings') + ("" if colour else tr('pokemon.markings_plain',
                                                                          ' · marked or not in this game'))
-        return ft.Column([t.text(head, 12, t.MUTED), ft.Row(buttons, spacing=8)], spacing=6)
+        return ft.Column([ft.Row([t.text(head, 12, t.MUTED, expand=True), *tools], spacing=6,
+                                 vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                          ft.Row(buttons, spacing=8)], spacing=6)
 
     def _gender(self) -> ft.Control:
         def picked(value):

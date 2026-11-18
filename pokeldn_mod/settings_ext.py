@@ -13,7 +13,7 @@ from pathlib import Path
 import flet as ft
 
 from gui import theme as t
-from pokeldn_mod import github_ext, navigation_ext, webdav
+from pokeldn_mod import github_ext, markings_ext, navigation_ext, webdav
 from pokeldn.app import backup, storage
 from pokeldn.app.i18n import t as tr
 
@@ -25,6 +25,7 @@ def controls(view) -> list:
         card = view.mod_webdav_card = WebDAVCard(view)
     return [(f"{card.title} {card.description}", card.control),
             *github_ext.controls(view),
+            *markings_ext.controls(view),
             *navigation_ext.controls(view)]
 
 

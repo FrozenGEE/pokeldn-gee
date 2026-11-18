@@ -89,6 +89,10 @@ recipe for comparing against the next release.
   (circle, triangle, square, heart) marked or not in FireRed/LeafGreen and Ruby/Sapphire/Emerald,
   and six (adding star and diamond) from Sword/Shield on, where a tap cycles unmarked → blue → pink.
   `options` says which (`mode`, `count`), `make` takes `markings`, and `Describe` reads them back.
+  The row's **全蓝 / 全红 / 清除** pills set every shape at once (older games offer 全部标记
+  instead), and Settings' **Default markings** card (`pokeldn_mod/markings_ext.py`,
+  `settings.default_markings` 0/1/2) is what a fresh build starts with; a file or an import keeps
+  its own.
 - **Template** (模板) on the effort line opens the spreads pkmn/smogon publishes (data.pkmn.cc,
   reached through the proxy above), one file per generation: Scarlet/Violet `gen9`, Sword/Shield
   `gen8`, BDSP `gen8bdspou`, FireRed/LeafGreen and Ruby/Sapphire/Emerald `gen3`. The file is cached

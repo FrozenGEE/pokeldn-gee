@@ -255,8 +255,8 @@ def test_the_settings_hook_adds_the_fork_cards():
     view.column = __import__("flet").Column()
     settings_ext.install(view)
     settings_ext.install(view)
-    assert len(view.column.controls) == 3          # WebDAV, GitHub accelerator, Navigation
-    assert len(settings_ext.controls(view)) == 3
+    assert len(view.column.controls) == 4          # WebDAV, GitHub accelerator, Default markings, Navigation
+    assert len(settings_ext.controls(view)) == 4
 
 
 def test_the_card_is_found_by_settings_search(tmp_path, monkeypatch):
