@@ -22,7 +22,7 @@ from pokeldn_mod import ev_sets
 VERSIONS = {"firered": "FR", "leafgreen": "LG", "emerald": "E", "ruby": "R", "sapphire": "S"}   # PKHeX's GameVersion names
 EGGLESS_GAMES = ("lgpe", "pla", "za")   # games with no breeding: the Egg switch has nothing to offer
 # The summary markings, in the order PKHeX reads them: circle, triangle, square, heart, star, diamond.
-MARKING_ICONS = ("CIRCLE", "ARROW_DROP_UP", "SQUARE", "FAVORITE", "STAR", "DIAMOND")
+MARKING_GLYPHS = ("●", "▲", "■", "♥", "★", "◆")   # the game's own marking shapes, drawn as text
 WIDE = 560   # a picker this wide fits Level, Shiny, Nickname and Build on one row beside the sprite
 ROW_GAP = SPRITE_SIZE + 2 * EDGE - 2 * t.CONTROL_HEIGHT   # the species and nickname boxes and the gap match the tile
 
@@ -1537,8 +1537,10 @@ class OfferOptions:
             self.control.update()
 
         for index in range(count):
-            icon = ft.Icon(getattr(ft.Icons, MARKING_ICONS[index]), size=18)
-            button = ft.Container(icon, width=38, height=32, border_radius=8,
+            # The game's own shapes as text: Material's triangle is a tiny arrow and its "diamond" is a
+            # faceted gem, neither of which reads as the summary marking.
+            glyph = t.text(MARKING_GLYPHS[index], 20, t.FAINT)
+            button = ft.Container(glyph, width=38, height=32, border_radius=8,
                                   alignment=ft.Alignment.CENTER,
                                   on_click=lambda e, i=index: tap(i))
             buttons.append(button)
