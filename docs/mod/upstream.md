@@ -80,9 +80,10 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | 收藏与交换历史 | `pokeldn/app/created.py`, `gui/views/bank.py` |
 | 缎带默认选全部合法的；随机之证默认不选、蛋生时不显示、只能选一个；点选的缎带在重新生成后保留（0.66.7） | `services/pkhex/Program.cs` `WearAll`/`RibbonList`, `gui/views/pokemon.py` `RibbonPanel` (`_offered`, `_forget_random_picks`), `PokemonPicker._build` 的 `ribbons` 重戴 |
 | 朱紫活动坑宝可梦 | `pokeldn/app/catalog.py`, `pokeldn/pokemon.py`, `services/pkhex` `sv_raid_*`, `gui/views/event_raids.py`, `gui/views/games.py`, `pokeldn_mod/raid_gallery.py`, `docs/event_raids.md` |
-| 个体值 **0攻 / 0速** 一键 | `gui/views/pokemon.py` `_zero_iv`, `_stats` |
+| 个体值 **0攻 / 0速 / 6V** 一键（Max 改叫 6V） | `gui/views/pokemon.py` `_zero_iv`, `_max_pill`, `_stats` |
 | **蛋生** 开关（没有蛋的游戏/物种不显示） | `gui/views/pokemon.py` `_egg`, `_probe_egg`, `_set_egg`; `services/pkhex` `can_egg`, `Wish.Egg` |
-| 友好度默认 255 | `gui/views/pokemon.py` `OfferOptions._form`（`defaults_applied`） |
+| 友好度 / 尺寸的 **最小 / 最大** 按钮（0 / 255） | `gui/views/pokemon.py` `_min_pill`, `_max_pill`, `_min`, `_max` |
+| 友好度默认 255、剑&盾极巨化等级默认 10 | `gui/views/pokemon.py` `OfferOptions._form`（`defaults_applied`） |
 | 努力值 **清除** + **模板**（Smogon 配点） | `gui/views/pokemon.py` `_min/_min_pill/_auto/_suggestions/_apply_spread`; `pokeldn_mod/ev_sets.py`; `services/pkhex` `Options` 的 `name_en`/`form_en` |
 
 ## Known traps
@@ -91,6 +92,7 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
   local `_full()` in `pokeldn_mod/settings_ext.py`; a bad call renders a grey Flet error box.
 - `DynamicDependency`'s third argument is an **assembly name** (`"PKHeX.Core"`), or trim/AOT warns IL2035.
 - The mobile build is NativeAOT/trimmed: reflection needs the dependencies declared (`RaidTable`).
-- The bundled packs are 0.65.x-based (1.0.6.1); new 0.66.3 strings fall back to English until the pack is
-  updated (upstream is at 1.0.7 — see README's pack table).
+- The bundled packs are `pokeldn-zh-hans` **1.0.7** plus a `# --- fork additions` section (96 keys 1.0.7
+  does not translate). After updating the pack, re-check every `tr()` key against it; a missing key falls
+  back to the inline English (build form labels such as 尺寸 and 招式 showed English before 1.0.7).
 - `pokeldn_mod/` and the fork's docs are invisible to `git status` without `-f` because of `/*/`.

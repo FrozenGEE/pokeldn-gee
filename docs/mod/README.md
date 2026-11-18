@@ -42,8 +42,8 @@ recipe for comparing against the next release.
 | `pokeldn_mod/raid_gallery.py` | the bundled EventsGallery copies, unpacked on the first launch |
 | `gui/views/event_raids.py` | the **Event Raids** card (Scarlet/Violet) |
 | `pokeldn_mod/bundled.py` | seeds the bundled pack and its source, selects it once |
-| `pokeldn_mod/bundled/community-zh-hans/` | the Simplified Chinese pack (MIT, from `ZsyzLahz/pokeldn-zh-hans` 1.0.6.1) |
-| `pokeldn_mod/bundled/community-zh-hant/` | the Traditional Chinese pack (MIT, converted from the Simplified one with `zhconv`; **Settings -> App language -> 繁體中文**) |
+| `pokeldn_mod/bundled/community-zh-hans/` | the Simplified Chinese pack (MIT, `ZsyzLahz/pokeldn-zh-hans` 1.0.7, plus this fork's own keys appended) |
+| `pokeldn_mod/bundled/community-zh-hant/` | the Traditional Chinese pack (MIT, `ZsyzLahz/pokeldn-zh-hans` 1.0.7 繁體 edition; **Settings -> App language -> 繁體中文**) |
 | `pokeldn_mod/bundled/pokeldn-source.json` | the pack's source listing, cached for offline Browse |
 
 ## Rules
@@ -61,6 +61,11 @@ recipe for comparing against the next release.
   the player installed is kept. The first launch turns Simplified Chinese on and selects it;
   choosing English later is not undone (`bundled_zh_seeded`). Traditional Chinese is installed,
   listed under **App language**, and left unselected.
+- Upstream 1.0.7 does not translate everything 0.66.x and this fork use (the `mod.*`, `event_raids.*`
+  and favourites/created keys, plus a few new app strings such as `pokemon.moves`, `pokemon.size`).
+  Those run through `scripts`-style merging: the upstream file is kept verbatim and a
+  `# --- fork additions` section appends the missing keys, taken from 1.0.6.1 or translated here.
+  Re-run that merge after every pack update, and check `tr()` keys against the pack (no fallbacks).
 - A GitHub mirror is a third-party service: it sees the address and can alter what it returns.
   Direct is the default, and the card says so.
 - The network proxy is one address, `http://`, `https://`, `socks5://` or `socks5h://host:port`

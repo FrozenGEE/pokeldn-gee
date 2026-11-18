@@ -1199,10 +1199,13 @@ class OfferOptions:
         self.fields = {}
         self.lazy = []     # the dropdowns show() fills after the form
         self.choices = {}  # the dropdowns on screen, by choice key
-        # A fresh build starts at friendship 255; a file or an import keeps its own.
+        # A fresh build starts at friendship 255 and, in Sword/Shield, Dynamax level 10; a file or an import
+        # keeps its own.
         if not self.defaults_applied and not self.picker.value.get("file") and not self.picker.value.get("source"):
             self.defaults_applied = True
             self.chosen.setdefault("friendship", 255)
+            if found.get("dynamax"):
+                self.chosen.setdefault("dynamax_level", 10)
         # A choice the new species cannot have is dropped rather than sent.
         for key, names in (("ability", found["abilities"]), ("ball", found["balls"]), ("held_item", found["held"])):
             if self.chosen.get(key) is not None and all(n["id"] != self.chosen[key] for n in names):
@@ -1230,7 +1233,8 @@ class OfferOptions:
             first.append(t.labeled_control(tr('pokemon.gender_a04630', 'Gender'), self._gender(), expand=True))
         second = [t.labeled_control(tr('pokemon.ball_ae5859', 'Ball'), self._choice("ball", found["balls"], any_label=tr('pokemon.default', 'Default')), expand=True),
                   t.labeled_control(tr('pokemon.friendship', 'Friendship'), self._number("friendship", 255, hint="0-255"),
-                                    trailing=self._max_pill("friendship"), expand=True)]
+                                    trailing=ft.Row([self._min_pill("friendship"), self._max_pill("friendship")],
+                                                    spacing=4), expand=True)]
         if found.get("tera"):
             second.append(t.labeled_control(tr('pokemon.tera_type', 'Tera Type'), self._choice(
                 "tera", found["tera"], any_label=tr('pokemon.tera_own', 'Its own')), expand=True))
@@ -1241,7 +1245,8 @@ class OfferOptions:
                                             self._number("dynamax_level", 10), width=130))
         if found.get("size"):
             second.append(t.labeled_control(tr('pokemon.size', 'Size'), self._number("size", 255, hint="0-255"),
-                                            expand=True))
+                                            trailing=ft.Row([self._min_pill("size"), self._max_pill("size")],
+                                                            spacing=4), expand=True))
         if found.get("alpha"):
             second.append(t.labeled_control(tr('pokemon.alpha_b1a96d', 'Alpha'), self._yes_no("alpha"), expand=True))
         elif found.get("alpha") is False:
@@ -1318,6 +1323,8 @@ class OfferOptions:
             self.chosen["ivs"] = dict.fromkeys(keys, 31)
         elif group == "friendship":
             self.chosen["friendship"] = 255
+        elif group == "size":
+            self.chosen["size"] = 255
         else:
             effort = found["effort"]
             left = effort.get("total") or effort["max"] * 6
@@ -1349,10 +1356,13 @@ class OfferOptions:
 
     def _max_pill(self, group: str, tip: str = "") -> ft.Control:
         # Effort gets Template rather than Max: a published spread when the species has one, else the local
-        # rule. It never fills every stat at its top.
+        # rule. It never fills every stat at its top. IVs read 6V: all six at 31.
         if group == "effort":
             return t.pill_button(tr('pokemon.ev_template', 'Template'), lambda e: self._auto(group),
                                  tr('pokemon.ev_template_tip', 'The spreads competitive players publish'))
+        if group == "ivs":
+            return t.pill_button(tr('pokemon.ivs_6v', '6V'), lambda e: self._max(group),
+                                 tr('pokemon.ivs_6v_tip', 'Every IV at 31'))
         return t.pill_button(tr('pokemon.max_pill', 'Max'), lambda e: self._max(group), tip)
 
     def _min_pill(self, group: str) -> ft.Control:
