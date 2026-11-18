@@ -609,10 +609,16 @@ def segmented(options: list[tuple[str, str, str]], value: str, on_change, wrap: 
     return ft.Container(row, bgcolor=TRACK, border_radius=TOOLBAR_ITEM / 2 + 3, padding=3) if track else row
 
 
-def choice_row(label: str, options: list[tuple[str, str, str]], value: str, on_change) -> ft.Column:
+def choice_row(label: str, options: list[tuple[str, str, str]], value: str, on_change) -> ft.Control:
     """A labelled capsule switcher on a card: one of a few ways to run the same thing (Hosts / Joins)."""
+    chips = segmented(options, value, on_change, wrap=True)
+    if compact:
+        # A phone stacked the label over the capsules for every choice, which ate the card: the label sits
+        # beside them, and the choices share a line while they fit.
+        return ft.Row([text(label, 11, MUTED), chips], spacing=8, wrap=True,
+                      vertical_alignment=ft.CrossAxisAlignment.CENTER)
     # No aligned Container around the label: alignment fills the width, and the rows sit side by side.
-    return ft.Column([text(label, 11, MUTED), segmented(options, value, on_change, wrap=True)], spacing=4, tight=True)
+    return ft.Column([text(label, 11, MUTED), chips], spacing=4, tight=True)
 
 
 def choice_field(options: list[tuple[str, str]], value: str, on_change) -> ft.Container:
