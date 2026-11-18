@@ -11,12 +11,26 @@ Behaviour is described in [README](README.md); this page is the map to compare a
 
 | what | value |
 |---|---|
-| upstream tag | `v0.66.3` (commit `c6d735c4`, "pokeldn 0.66.3") |
-| our branch | `gee-0.66.3`, cut from that tag (`git worktree add -b gee-0.66.3 <path> v0.66.3`) |
+| upstream baseline | `v0.66.7` (commit `18aa4503`, "pokeldn 0.66.7"), merged 2026-11-18 as `65bdce1a` |
+| started from | `v0.66.3` (commit `c6d735c4`); the fork's own work was committed first (`4211d774`), then `git merge v0.66.7` |
+| our branch | `gee-0.66.7` (was `gee-0.66.3`) |
 | how it was fetched | GitHub is blocked here: remote `mirror` = `https://gh-proxy.com/https://github.com/Decryptu/pokeldn.git`, then `git fetch mirror --tags` |
 | previous fork | `D:\vs-code\FrozenGEE-pokeldn-0.60.2` (branch `gee`, based on v0.65.3) — kept as the reference for every feature below |
 | service | PKHeX.Core 26.10.18; `dotnet build -c Release` in `services/pkhex` (the app uses `bin/Release/net10.0/win-x64/pokeldn-pkhex.exe`; `dist/` wins if present) |
 | tests | `python -m pytest tests -q`; `POKELDN_DATA` isolates settings/plugins/bank/saves for a run |
+
+## How the 0.66.7 merge was resolved
+
+Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432168` footer sentence gone,
+`e9029be6` Clear on the options row and Level's Max) auto-merged except three hunks in
+`gui/views/pokemon.py`, resolved keeping the fork:
+
+- the level row keeps our **蛋生** cell **and** gains upstream's **Max** pill;
+- `_show` draws `self._offered(ribbons, built, picks)`, so the random marks keep our one-of/egg rules on
+  top of upstream's pre-build preview and picks;
+- `_offered` reads "chosen" through upstream's `_on(ribbon, built, picks)` (worn or picked);
+- `egg_changed` now also calls `_forget_random_picks()`, which strips random-mark ids from
+  `options["ribbons"]`, or upstream's re-apply would put a mark back on an egg build.
 
 ## Pulling the next official release
 
@@ -39,7 +53,7 @@ Behaviour is described in [README](README.md); this page is the map to compare a
 | `gui/main.py` | `bundled.ensure()`, `raid_gallery.ensure()`, `github_mirror.select()` before the first window; `mod_navigation.visible(PAGES, app.settings.hidden_pages)` in the rail, shortcuts and the first `navigate` | upstream reworks the rail/page switching often — re-apply the three seams around their new code |
 | `gui/views/settings.py` | `from pokeldn_mod.settings_ext import controls` in `render()`; `*_fork_controls(self)` before the Bug reports card | the card list and `render()` change often; keep the splice |
 | `gui/views/games.py` | `EventRaidPicker` for a `raids` field; `field.events or field.raids`; `settings.adopt(found)` after a trade | the picker choice and the `adopt` call are the two hunks |
-| `gui/views/pokemon.py` | the build form (below) — our biggest divergence, ~300 lines | merge hunk by hunk: `0攻/0速`, egg switch, friendship default, effort **Clear**/**Template**, `RibbonPanel._offered/egg_changed` |
+| `gui/views/pokemon.py` | the build form (below) — our biggest divergence, ~300 lines | merge hunk by hunk: `0攻/0速`, egg switch, friendship default, effort **Clear**/**Template**, `RibbonPanel._offered/egg_changed/_forget_random_picks`; upstream's ribbon picks, Level **Max** and header **Clear** live in the same file |
 | `pokeldn/app/settings.py` | `webdav_url`, `webdav_user`, `bundled_zh_seeded`, `github_mirror`, `hidden_pages`; `retry_trades=True`, `per_game_trainer=True`; `adopt(message)` | keep the fields and the two defaults; `adopt` compares the previous OT/TID/SID |
 | `pokeldn/app/update.py` | `github_mirror.apply(url)` in `_open` | one line, re-apply wherever `_open` moved |
 | `pokeldn/app/plugin_sources.py` | `ZH_SOURCE`/`ZH_NAME` built in; `followed()` returns `[BUILT_IN, ZH_SOURCE, ...]`; `_write`/`remove` skip both | the source list logic |
@@ -64,7 +78,7 @@ Behaviour is described in [README](README.md); this page is the map to compare a
 | 部分设置默认开启（每个游戏不同训练家、重试失败交换） | `pokeldn/app/settings.py` |
 | 可选隐藏底栏/侧边栏（银行/GTS/控制/文档） | `pokeldn_mod/navigation.py`, `navigation_ext.py`, `settings.hidden_pages`, `gui/main.py` |
 | 收藏与交换历史 | `pokeldn/app/created.py`, `gui/views/bank.py` |
-| 缎带默认选全部合法的；随机之证默认不选、蛋生时不显示、只能选一个 | `services/pkhex/Program.cs` `WearAll`/`RibbonList`, `gui/views/pokemon.py` `RibbonPanel` |
+| 缎带默认选全部合法的；随机之证默认不选、蛋生时不显示、只能选一个；点选的缎带在重新生成后保留（0.66.7） | `services/pkhex/Program.cs` `WearAll`/`RibbonList`, `gui/views/pokemon.py` `RibbonPanel` (`_offered`, `_forget_random_picks`), `PokemonPicker._build` 的 `ribbons` 重戴 |
 | 朱紫活动坑宝可梦 | `pokeldn/app/catalog.py`, `pokeldn/pokemon.py`, `services/pkhex` `sv_raid_*`, `gui/views/event_raids.py`, `gui/views/games.py`, `pokeldn_mod/raid_gallery.py`, `docs/event_raids.md` |
 | 个体值 **0攻 / 0速** 一键 | `gui/views/pokemon.py` `_zero_iv`, `_stats` |
 | **蛋生** 开关（没有蛋的游戏/物种不显示） | `gui/views/pokemon.py` `_egg`, `_probe_egg`, `_set_egg`; `services/pkhex` `can_egg`, `Wish.Egg` |
