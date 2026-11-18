@@ -415,10 +415,11 @@ class GamesView:
             rows.append(t.choice_row(tr('games.your_game', 'Your game'),
                                      [(key, names[key], "gamepad") for key, _ in VERSIONS_OF[self.game.key]],
                                      settings.version(self.game.key), self._played))
-        # Side by side while they fit; a phone keeps one choice per line, with its shrunken capsules.
-        body = (ft.Column(rows, spacing=6, tight=True) if t.compact else
-                ft.Row(rows, spacing=24, run_spacing=12, wrap=True, alignment=ft.MainAxisAlignment.CENTER))
-        self.variants.controls = [t.card_box(body)] if rows else []
+        # Side by side while they fit: a phone's shrunken capsules let two choices share a line (Hosts/Joins
+        # and Device/Online), the game's versions take the next.
+        gap, run = (10, 6) if t.compact else (24, 12)
+        self.variants.controls = [t.card_box(ft.Row(rows, spacing=gap, run_spacing=run, wrap=True,
+                                                   alignment=ft.MainAxisAlignment.CENTER))] if rows else []
         self.variants.visible = bool(rows)
 
     def _played(self, version: str) -> None:
