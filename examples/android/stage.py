@@ -8,7 +8,9 @@ DEST = HERE / 'staged'
 if DEST.exists():
     shutil.rmtree(DEST)
 DEST.mkdir()
-packages = ('pokeldn', 'bin', 'config', 'gui', 'docs', 'vendor/LDN/ldn')
+# pokeldn_mod is this fork's package (Chinese packs, WebDAV, markings, ...): upstream's .gitignore
+# hides the folder, so it is tracked here with `git add -f`.
+packages = ('pokeldn', 'pokeldn_mod', 'bin', 'config', 'gui', 'docs', 'vendor/LDN/ldn')
 result = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', *packages],
                         check=True, capture_output=True)
 for filename in result.stdout.decode().split('\0'):
