@@ -18,12 +18,17 @@ libs = HERE / 'jniLibs' / 'arm64-v8a'
 libs.mkdir(parents=True, exist_ok=True)
 
 out = HERE / 'build' / 'pkhex'
+# ILC probes the linker and the stripper with `where /Q "<path>"` on Windows, which refuses an absolute
+# path ("path:pattern"); the bare names are found through PATH, the NDK's bin. A NativeAOT build on
+# Linux and macOS uses command -v, where the full paths work, so this is harmless there.
+alt = ['-p:CppCompilerAndLinkerAlternative=clang', '-p:ObjCopyName=llvm-objcopy'] if os.name == 'nt' else []
+objcopy = [] if os.name == 'nt' else [f'-p:ObjCopyName={toolchain}/bin/llvm-objcopy']
 subprocess.run(['dotnet', 'publish', str(ROOT / 'services/pkhex/pkhex.csproj'), '-c', 'Release',
                 '-r', 'linux-bionic-arm64', '-o', str(out),
                 '-p:PublishAot=true', '-p:PublishSingleFile=false', '-p:EnableCompressionInSingleFile=false',
                 '-p:DisableUnsupportedError=true', '-p:PublishAotUsingRuntimePack=true',
                 f'-p:CppCompilerAndLinker={toolchain}/bin/clang', f'-p:SysRoot={toolchain}/sysroot',
-                f'-p:ObjCopyName={toolchain}/bin/llvm-objcopy', '-p:LinkerFlavor=lld'], check=True)
+                *objcopy, *alt, '-p:LinkerFlavor=lld'], check=True)
 shutil.copy2(out / 'pokeldn-pkhex', libs / 'libpokeldn_pkhex.so')
 
 # The desktop's Unicorn source (scripts/build_unicorn.py downloads it); its Python package is staged.
