@@ -192,6 +192,17 @@ class Service:
                                                  "version": version})["encounters"]
         return self.species_cache[key]
 
+    def can_egg(self, game: str, species: int, trainer: dict, version: str = "", form: int = 0,
+                level: int = 0) -> bool:
+        """Whether an egg-born build of the species exists for this trainer and level: the form's 蛋生
+        switch asks before offering it. -> True when PKHeX builds one legally, False otherwise."""
+        key = f"{game}:can_egg:{species}:{form}:{version}:{level}:{self.allow_illegal}"
+        if key not in self.species_cache:
+            self.species_cache[key] = self._ask({"cmd": "can_egg", "game": game, "species": species,
+                                                 "form": form, "trainer": trainer, "version": version,
+                                                 "level": level})["possible"]
+        return self.species_cache[key]
+
     def gender_ratio(self, game: str, species: int, form: int = 0) -> int:
         """The species' personal gender byte: 0 male only, 254 female only, 255 genderless."""
         return self._ask({"cmd": "gender_ratio", "game": game, "species": species, "form": form})["ratio"]
@@ -331,6 +342,24 @@ class Service:
             request.update(version=version, only_version=True)
         reply = self._ask(request)
         if keep and not reply["refused"]:
+            reply["file"] = self.keep(game, reply)
+        return reply
+
+    def raid_events(self, game: str, trainer: dict) -> list[dict]:
+        """Scarlet/Violet's event Tera Raids as PKHeX keeps them, the 7-star "mightiest" ones first: key,
+        kind (dist or might), species, form, form_id, level, stars, shiny (never, random or always), tera,
+        moves and legal. The list does not depend on `trainer`; a copy is made by `raid_event`."""
+        key = f"{game}:raid_events"
+        if key not in self.species_cache:
+            self.species_cache[key] = self._ask({"cmd": "sv_raid_events", "game": game,
+                                                 "trainer": trainer})["events"]
+        return self.species_cache[key]
+
+    def raid_event(self, game: str, key: str, trainer: dict, keep: bool = True) -> dict:
+        """A fresh caught copy of one of `raid_events`, carrying `trainer` as its OT, kept like a built
+        Pokemon: check's reply with its key, its title, stars and the file."""
+        reply = self._ask({"cmd": "sv_raid_event", "game": game, "key": key, "trainer": trainer})
+        if keep and reply.get("legal"):
             reply["file"] = self.keep(game, reply)
         return reply
 

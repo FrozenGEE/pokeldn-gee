@@ -636,10 +636,10 @@ def test_a_source_lists_plugins_that_install_update_and_stay_when_the_source_goe
                                    "--download", base + "/{file}"]) == 0
     try:
         publish(KIT_VERSION)
-        assert plugin_sources.followed() == [plugin_sources.BUILT_IN]
+        assert plugin_sources.followed() == [plugin_sources.BUILT_IN, plugin_sources.ZH_SOURCE]
         added = plugin_sources.add(base + "/")
         assert (added.url, added.name, [e.id for e in added.entries]) == (f"{base}/{plugin_sources.FILE}", "Local", ["test-kit"])
-        assert plugin_sources.followed() == [plugin_sources.BUILT_IN, added.url]
+        assert plugin_sources.followed() == [plugin_sources.BUILT_IN, plugin_sources.ZH_SOURCE, added.url]
         with pytest.raises(plugin_sources.SourceError, match="already"):
             plugin_sources.add(added.url)
         entry = added.entry("test-kit")
@@ -667,10 +667,12 @@ def test_a_source_lists_plugins_that_install_update_and_stay_when_the_source_goe
         offline = plugin_sources.fetch(added.url)       # the cached listing still shows
         assert offline.error and [e.version for e in offline.entries] == ["5.3.0"]
         plugin_sources.remove(added.url)
-        assert plugin_sources.followed() == [plugin_sources.BUILT_IN]
+        assert plugin_sources.followed() == [plugin_sources.BUILT_IN, plugin_sources.ZH_SOURCE]
         assert plugin_store.installed("test-kit") is not None
         with pytest.raises(plugin_sources.SourceError):
             plugin_sources.remove(plugin_sources.BUILT_IN)
+        with pytest.raises(plugin_sources.SourceError):
+            plugin_sources.remove(plugin_sources.ZH_SOURCE)
     finally:
         server.shutdown()
         server.server_close()

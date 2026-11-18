@@ -1129,7 +1129,7 @@ def test_an_emulated_guests_catch_of_a_hosted_boss_keeps_the_roll_and_passes_pkh
 def test_every_listed_ribbon_stays_legal_through_the_launcher_and_an_unlisted_one_is_refused(service, game):
     built = service.make(game, 25, TRAINER, level=100)
     listed = service.ribbons(game, built["file"])
-    assert all(not r["id"].startswith("RibbonMark") and r["legal"] for r in listed)
+    assert all(r["legal"] for r in listed)     # marks included: the size marks follow the record's scale
     for ribbon in listed:
         worn = service.check(game, built["file"], {"ribbons": {ribbon["id"]: ribbon["legal"]}})
         assert worn["legal"], (ribbon["id"], worn["report"])

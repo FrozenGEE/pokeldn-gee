@@ -29,6 +29,16 @@ VERSION_GAME = {key: game for game, versions in VERSIONS.items() for key, _ in v
 class Settings:
     keys: str = str(Path.home() / ".switch" / "prod.keys")
     received: str = str(RECEIVED)
+    # Settings, WebDAV cloud backup (pokeldn_mod/settings_ext.py): the folder and account. The password
+    # is deliberately not here; it stays in memory for the session.
+    webdav_url: str = ""
+    webdav_user: str = ""
+    # This fork's bundled language pack (pokeldn_mod/bundled.py): it is turned on and selected once.
+    bundled_zh_seeded: bool = False
+    # A GitHub accelerator prefix (pokeldn_mod/github_mirror.py); empty is a direct connection.
+    github_mirror: str = ""
+    # Pages hidden from the rail and the phone's tab bar (pokeldn_mod/navigation_ext.py).
+    hidden_pages: list = field(default_factory=list)
     radio_port: str = ""
     radio: str = ""         # external radio scheme (pokeldn.ldn.radios); empty: the board
     plugins: list = field(default_factory=list)   # plugin ids turned on
@@ -40,7 +50,7 @@ class Settings:
     board_trace: bool = False
     board_screen: bool = False   # draw the board's screen in the Session panel (pokeldn.app.screen_render)
     larger_text: bool = False    # every text 15 % larger (gui/theme.py text_scale); read at launch
-    retry_trades: bool = False   # a trade run that failed starts again on the trades left (gui/views/games.py)
+    retry_trades: bool = True    # a trade run that failed starts again on the trades left (gui/views/games.py)
     sprites: bool = True    # download Pokemon sprites from PokeAPI; the cache is read either way
     check_updates: bool = True   # ask GitHub for a newer release at launch
     # "empty" or "made": what the bank and the builder put in a HOME tracker HOME never issued (docs/gui.md,
@@ -60,7 +70,7 @@ class Settings:
     gender: int = 0
     # With per_game_trainer, game -> the fields of the trainer above it replaces for that game: ot, gender, language,
     # and tid and sid as that game shows them (docs/gui.md, A trainer per game).
-    per_game_trainer: bool = False
+    per_game_trainer: bool = True
     game_trainers: dict = field(default_factory=dict)
     # "gba" or "switch" -> the newest console trainer a run reported (pokeldn.console_trainer), for Find mine.
     found_trainers: dict = field(default_factory=dict)
@@ -153,6 +163,20 @@ class Settings:
         if version:
             self.found_trainers[version] = self.found_trainers[row]
         self.save()
+
+    def adopt(self, message: dict) -> dict | None:
+        """Settings takes a trainer a run just reported, so no Find mine tap is needed: a different one
+        overwrites what is there (even a trainer typed over by hand), the same one read again leaves it
+        alone. -> what take_found took, None when it was the same trainer or none was found."""
+        row = "gba" if message["game"] in GEN3 else "switch"
+        previous = self.found_trainers.get(row)
+        self.found(message)
+        if previous and (previous.get("ot"), previous.get("tid"), previous.get("sid")) == (
+                message["ot"], message["tid"], message["sid"]):
+            return None
+        # A trainer per game takes that game's own row; otherwise the shared one.
+        version = next((key for key, number in VERSIONS.get(message["game"], ()) if number == message.get("version")), None)
+        return self.take_found(version if self.per_game_trainer and version else row)
 
     def take_found(self, row: str) -> dict | None:
         """Takes the newest found trainer of `row` ("gba", "switch", or a game for a trainer per game) as this

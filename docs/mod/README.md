@@ -1,0 +1,112 @@
+---
+title: This fork's additions
+nav_order: 90
+---
+# This fork's additions
+
+Features that cannot be plugins live here, in `pokeldn_mod/`, with a small seam in the official file
+that shows them. The official packages keep their own behaviour when a seam is removed.
+
+[upstream.md](upstream.md) records the official baseline (`v0.66.3`), every file this fork changes and the
+recipe for comparing against the next release.
+
+## Seams
+
+| official file | this fork adds | what it is |
+|---|---|---|
+| `gui/views/settings.py` | `from pokeldn_mod.settings_ext import controls` in `render()`, and `*_fork_controls(self)` after the local backup card | three Settings cards, each a `(search text, control)` pair |
+| `gui/main.py` | `bundled.ensure()`, `github_mirror.select()` before the first window; `mod_navigation.visible()` in the rail, shortcuts and the first page | the bundled pack, the accelerator, the hidden pages |
+| `pokeldn/app/settings.py` | `webdav_url`, `webdav_user`, `bundled_zh_seeded`, `github_mirror`, `hidden_pages` | empty defaults |
+| `pokeldn/app/update.py` | `github_mirror.apply(url)` in `_open` | updates, plugins and sprites use the picked mirror |
+| `pokeldn/app/plugin_sources.py` | `ZH_SOURCE` in `followed()` | the Chinese pack's source is built in and cannot be removed |
+| `gui/views/pokemon.py` | `from pokeldn_mod import ev_sets`, and `_auto` behind the effort line's **Template** pill | the published spreads Template offers |
+| `services/pkhex/Program.cs` | `name_en` and `form_en` in `options`; `sv_raid_events` and `sv_raid_event` | the English spellings the sets are keyed by, and PKHeX's event raid tables |
+| `gui/main.py` | `raid_gallery.ensure()` after `bundled.ensure()` | the bundled raid event galleries |
+| `pokeldn/app/catalog.py` | `with_raid(SV, ...)` and the `raids` field flag | the Event Raids tool |
+| `gui/views/games.py` | `EventRaidPicker` for a `raids` field | the Event Raids card |
+| `scripts/pack_app.py` | `pokeldn_mod/` in `runtime_files()` | the module and its bundled pack in a built app |
+
+## What is here
+
+| module | feature |
+|---|---|
+| `pokeldn_mod/settings_ext.py` | Settings, **WebDAV cloud backup** card |
+| `pokeldn_mod/webdav.py` | PROPFIND / PUT / GET transport for one `pokeldn-backup.zip` |
+| `pokeldn_mod/github_ext.py` | Settings, **GitHub accelerator** card |
+| `pokeldn_mod/github_mirror.py` | the mirror list, URL rewrite and latency probe |
+| `pokeldn_mod/proxy_ext.py` | Settings, **Network proxy** card |
+| `pokeldn_mod/proxy.py` | the proxy address, its urllib handlers and the SOCKS5 tunnel |
+| `pokeldn_mod/navigation_ext.py` | Settings, **Navigation bar** card |
+| `pokeldn_mod/navigation.py` | which pages the rail and tab bar show |
+| `pokeldn_mod/ev_sets.py` | the competitive spreads behind the build form's **Template** |
+| `pokeldn_mod/raid_gallery.py` | the bundled EventsGallery copies, unpacked on the first launch |
+| `gui/views/event_raids.py` | the **Event Raids** card (Scarlet/Violet) |
+| `pokeldn_mod/bundled.py` | seeds the bundled pack and its source, selects it once |
+| `pokeldn_mod/bundled/community-zh-hans/` | the Simplified Chinese pack (MIT, from `ZsyzLahz/pokeldn-zh-hans` 1.0.6.1) |
+| `pokeldn_mod/bundled/community-zh-hant/` | the Traditional Chinese pack (MIT, converted from the Simplified one with `zhconv`; **Settings -> App language -> 繁體中文**) |
+| `pokeldn_mod/bundled/pokeldn-source.json` | the pack's source listing, cached for offline Browse |
+
+## Rules
+
+- The archive is always `pokeldn.app.backup.create`'s. The cloud holds exactly what the local
+  **Back up** makes; console keys and plugin code are never in it (issue #55).
+- Restoring uses `pokeldn.app.backup.restore`, so the safety copy and the next-launch settings
+  staging are the official ones.
+- The WebDAV address and account **are** settings, saved when a field loses focus and by every
+  button. A restore replaces them with the backup's, because `settings.json` is restored too.
+- The WebDAV password is **not** a setting. It lives in the card object for the session and is never
+  written to `settings.json` (issue #55: the maintainer refused a plaintext password in settings).
+- The transport uses HTTPS; plain HTTP is accepted only for `127.0.0.1`, `localhost` and `::1`.
+- The Chinese packs are data only and are copied into the plugins folder on launch. A newer copy
+  the player installed is kept. The first launch turns Simplified Chinese on and selects it;
+  choosing English later is not undone (`bundled_zh_seeded`). Traditional Chinese is installed,
+  listed under **App language**, and left unselected.
+- A GitHub mirror is a third-party service: it sees the address and can alter what it returns.
+  Direct is the default, and the card says so.
+- The network proxy is one address, `http://`, `https://`, `socks5://` or `socks5h://host:port`
+  (a bare `host:port` reads as HTTP), saved as `network_proxy` when the field is left; empty is a
+  direct connection. It carries every download the app makes — update checks, GitHub downloads,
+  plugin sources, sprites and icons (`pokeldn.app.update._open`), the accelerator probe and the
+  WebDAV backup — because each of those openers adds `proxy.opener()`'s handlers, and
+  `proxy.install()` also sets urllib's global opener. HTTP and HTTPS go through `ProxyHandler`;
+  SOCKS5 has no such handler, so `proxy.py` opens the tunnel itself (no authentication) and TLS
+  wraps the tunnelled socket. A bad address is refused with red text and changes nothing; a
+  password in the address is refused outright rather than written to `settings.json`.
+- **Template** (模板) on the effort line opens the spreads pkmn/smogon publishes (data.pkmn.cc,
+  reached through the proxy above), one file per generation: Scarlet/Violet `gen9`, Sword/Shield
+  `gen8`, BDSP `gen8bdspou`, FireRed/LeafGreen and Ruby/Sapphire/Emerald `gen3`. The file is cached
+  under the app's data folder and refreshed when it is a month old; an offline refresh keeps the old
+  file. Let's Go, Legends Arceus and Z-A have no competitive sets and keep the local rule, as does a
+  species the files do not list. A click writes the set's nature and effort values into the form —
+  never its item or moves, which the game at hand may not have — and PKHeX still checks the build.
+  The lookup uses the English species and form names the helper returns (`name_en`, `form_en`), and
+  the item and ability are shown in the record's own language (`en` on the option lists). Set names
+  are translated word by word where known, left as published otherwise.
+- The two raid event galleries (Scarlet/Violet and Sword/Shield) are **built in**: `raid_gallery.py`
+  unpacks a 5 MB archive cut to the files the app's readers take into the app's data folder on the
+  first launch. A gallery the player downloaded is never touched; **Download** in the card still
+  replaces it with a newer one. The archive's commits are recorded in `raid_gallery.COMMITS`.
+- **Event Raids** (活动坑宝可梦) under Scarlet/Violet trades Pokemon caught in the game's event Tera Raids:
+  PKHeX's `EncounterDist9` and `EncounterMight9` tables, listed by `sv_raid_events` and built by
+  `sv_raid_event`. A copy is a legal catch for the trainer from Settings (Poke Ball, the raid's level,
+  moves, Tera type and mark), queued like a Mystery Gift and traded by the same host. The list needs
+  no download; the gallery above is only for hosting an event raid (docs/event_raids.md).
+- The WebDAV card's actions read **Local to cloud**, **Cloud to local**, **Save and test**: the
+  address and account save themselves when a field loses focus, so the last button is the check.
+- Games, Board and Plugins are pinned: an old settings file that hid one still shows it
+  (`navigation.PINNED`), and the card offers no switch for them. Settings is always shown. The
+  Navigation bar card is only the switches of the hideable pages — Bank, GTS, Control and Docs —
+  plus a description naming the pinned ones; there is no Show all button. A change applies on the
+  next launch.
+- Any new string has an inline English default, so upstream's `strings.en.toml` is not edited. The
+  bundled Chinese pack translates the `mod.*` keys.
+
+## Tests
+
+```sh
+python -m pytest tests/mod/ -q
+```
+
+The tests run a local WebDAV server, do a full `backup.create` → PUT → GET → `backup.restore` round
+trip, check that a backup carries neither `*.keys` nor `plugins/` and that `settings.json` has no
+password field, and cover the bundled pack, the accelerator and the navigation filter.

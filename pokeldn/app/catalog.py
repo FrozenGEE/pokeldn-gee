@@ -41,6 +41,7 @@ class Field:
     hidden: bool = False          # applied with its default, set on the Advanced tab instead of Basic
     shiny: bool = False           # a switch that makes the species field's Pokemon shiny, for its sprite
     events: bool = False          # a pokemon field picked among the game's Mystery Gift Pokemon, not built
+    raids: bool = False           # a pokemon field picked among the game's event Tera Raids, not built
     your_ot: bool = False         # a switch for a gift that names its receiver: off and disabled while
                                   # the one chosen has its own trainer (command.locked)
     length: int = 8               # a code field's digits
@@ -117,6 +118,7 @@ AXES = {
 ACTIVITIES = {    # key -> (name, icon)
     "trade": (tr('catalog.activity_trade', 'Trade'), "arrows-horizontal"),
     "gift": (tr('catalog.mystery_gift_68b50f', 'Mystery Gift'), "gift"),
+    "event-raid": (tr('catalog.activity_event_raid', 'Event Raid Pokemon'), "diamond-gem"),
     "max-raid": (tr('catalog.activity_max_raid', 'Max Raid'), "diamond-gem"),
     "lair": (tr('catalog.activity_lair', 'Dynamax Adventure'), "diamond-gem"),
     "tera-raid": (tr('catalog.activity_tera_raid', 'Tera Raid'), "diamond-gem"),
@@ -802,11 +804,44 @@ def simulated_gift(game: Game, host: Tool, steps: tuple[str, ...]) -> Tool:
                 doc="gift_simulated.md", activity="gift")
 
 
+def simulated_raid(game: Game, host: Tool, steps: tuple[str, str, str]) -> Tool:
+    """The trade host offering up to a party's worth of the Pokemon caught in Scarlet/Violet's event Tera
+    Raids -- the 7-star mightiest series and the distribution raids -- from PKHeX's raid tables
+    (docs/event_raids.md)."""
+    def raid(f: Field) -> tuple[Field, ...]:
+        if f is TRADE_BACK:
+            return ()
+        if f.kind != "pokemon":
+            return f,
+        return (replace(f, identity="#Raid Event Pokemon" if not f.flag else f.identity,
+                        label=tr('catalog.raid_event_pokemon', 'Event Raid Pokemon'), required=True,
+                        events=False, raids=True, random=False, queue=QUEUE,
+                        help=tr('catalog.every_pokemon_an_event_raid_lets_you_catch',
+                                "The Pokemon of {value0}'s event Tera Raids: the 7-star mightiest series and "
+                                "the distribution raids. Add up to {value1}; one session trades them in order, "
+                                "each a fresh legal copy caught by your trainer.",
+                                value0=game.name, value1=QUEUE)),
+                FOR_RECEIVER)
+    return Tool(host.key.replace("-host", "-event-raid-host"), tr('catalog.raid_event', 'Event Raid Pokemon'), host.script,
+                tr('catalog.trade_a_pokemon_caught_in_an_event_raid',
+                   'Trade a Pokemon caught in an event Tera Raid: a fresh legal copy, caught by your trainer.'),
+                steps, tuple(g for f in host.fields for g in raid(f)), fixed=host.fixed,
+                doc="event_raids.md", activity="event-raid")
+
+
 def trade_keys(game: Game) -> tuple[str, str]:
     """The keys of `game`'s trade host and joiner."""
     if any(t.key == f"{game.key}-trade-host" for t in game.tools):
         return f"{game.key}-trade-host", f"{game.key}-trade-join"
     return f"{game.key}-host", f"{game.key}-join"
+
+
+def with_raid(game: Game, steps: tuple[str, ...]) -> Game:
+    """`game` with its Event Raids after its Mystery Gift card, made from its trade host."""
+    host = next(t for t in game.tools if t.key == trade_keys(game)[0])
+    gift = next(t for t in game.tools if t.key.endswith("-gift-host"))
+    at = game.tools.index(gift) + 1
+    return replace(game, tools=game.tools[:at] + (simulated_raid(game, host, steps),) + game.tools[at:])
 
 
 def with_gift(game: Game, steps: tuple[str, ...]) -> Game:
@@ -844,8 +879,9 @@ GAMES = (
     with_online(with_gift(PLA, (tr('catalog.choose_the_event_pokemon_then_start_the_host_51919d', 'Choose the event Pokemon, then start the host.'), *PLA_STEPS, GIFT_OFFER_BACK,
                                 tr('catalog.leave_the_host_running_until_the_trade_ends_an_interrup_adc091', 'Leave the host running until the trade ends: an interrupted trade locks trading for a while.'))),
                 (*PLA_STEPS, tr('catalog.offer_a_pokemon_and_confirm_ae970b', 'Offer a Pokemon and confirm.'))),
-    with_online(with_gift(SV, (tr('catalog.choose_the_event_pokemon_then_start_the_host_51919d', 'Choose the event Pokemon, then start the host.'), SV_SEARCH, GIFT_OFFER_BACK)),
+    with_raid(with_online(with_gift(SV, (tr('catalog.choose_the_event_pokemon_then_start_the_host_51919d', 'Choose the event Pokemon, then start the host.'), SV_SEARCH, GIFT_OFFER_BACK)),
                 (SV_SEARCH, tr('catalog.offer_and_confirm_on_the_trade_screen_7d393b', 'Offer and confirm on the trade screen.'))),
+              (tr('catalog.choose_the_raid_pokemon_then_start_the_host', 'Choose the raid Pokemon, then start the host.'), SV_SEARCH, GIFT_OFFER_BACK)),
     with_online(with_gift(ZA, (tr('catalog.choose_the_event_pokemon_then_start_the_host_51919d', 'Choose the event Pokemon, then start the host.'),
                                tr('catalog.x_link_play_link_trade_nearby_players_the_same_code_the_b0f613', 'X, Link Play, Link Trade, Nearby Players, the same code, then search.'),
                                tr('catalog.pick_a_pokemon_you_caught_in_this_save_on_the_trade_box_855d95', 'Pick a Pokemon you caught in this save on the trade box, then trade. The event Pokemon comes over; yours goes to Received. Trade again for each queued gift.'),

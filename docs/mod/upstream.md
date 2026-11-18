@@ -1,0 +1,82 @@
+---
+title: Upstream baseline and the fork's diff
+nav_order: 91
+---
+# Upstream baseline and the fork's diff
+
+What this branch changes against the official release, file by file, and the recipe for the next release.
+Behaviour is described in [README](README.md); this page is the map to compare against when upstream moves.
+
+## The baseline
+
+| what | value |
+|---|---|
+| upstream tag | `v0.66.3` (commit `c6d735c4`, "pokeldn 0.66.3") |
+| our branch | `gee-0.66.3`, cut from that tag (`git worktree add -b gee-0.66.3 <path> v0.66.3`) |
+| how it was fetched | GitHub is blocked here: remote `mirror` = `https://gh-proxy.com/https://github.com/Decryptu/pokeldn.git`, then `git fetch mirror --tags` |
+| previous fork | `D:\vs-code\FrozenGEE-pokeldn-0.60.2` (branch `gee`, based on v0.65.3) — kept as the reference for every feature below |
+| service | PKHeX.Core 26.10.18; `dotnet build -c Release` in `services/pkhex` (the app uses `bin/Release/net10.0/win-x64/pokeldn-pkhex.exe`; `dist/` wins if present) |
+| tests | `python -m pytest tests -q`; `POKELDN_DATA` isolates settings/plugins/bank/saves for a run |
+
+## Pulling the next official release
+
+1. `git fetch mirror --tags` (or the current accelerator mirror) and note the new tag, e.g. `v0.67.0`.
+2. `git worktree add -b gee-<ver> ..\FrozenGEE-pokeldn-<ver> v<ver>`; bring the fork's files over from
+   the previous fork tree (this repository), never by copying the whole tree blindly.
+3. For each upstream file we touch, prefer `git diff v<old> v<new> -- <file> | git apply` on our tree when
+   the hunk is outside our changes; hand-merge only the files listed below. `git merge-file` with CRLF
+   normalised helps for `gui/views/pokemon.py` and `pokeldn/app/settings.py`.
+4. `pokeldn_mod/` is **not tracked by upstream's `.gitignore`** (`/*/` ignores every top-level folder), so
+   copy it by hand and `git add -f pokeldn_mod` before committing.
+5. Copy `tests/mod/` from the previous fork, rerun `scripts/extract_strings.py`, then the full suite, then
+   launch the app, then build the APK (see [android build](../../docs/android.md)).
+
+## Files we change, and what to check when upstream touches them
+
+| file | fork change | when merging upstream, check |
+|---|---|---|
+| `pokeldn_mod/**` | the whole fork package: WebDAV, GitHub accelerator, navigation, bundled Chinese packs, raid galleries, `ev_sets` | new folder — copy over; `git add -f` |
+| `gui/main.py` | `bundled.ensure()`, `raid_gallery.ensure()`, `github_mirror.select()` before the first window; `mod_navigation.visible(PAGES, app.settings.hidden_pages)` in the rail, shortcuts and the first `navigate` | upstream reworks the rail/page switching often — re-apply the three seams around their new code |
+| `gui/views/settings.py` | `from pokeldn_mod.settings_ext import controls` in `render()`; `*_fork_controls(self)` before the Bug reports card | the card list and `render()` change often; keep the splice |
+| `gui/views/games.py` | `EventRaidPicker` for a `raids` field; `field.events or field.raids`; `settings.adopt(found)` after a trade | the picker choice and the `adopt` call are the two hunks |
+| `gui/views/pokemon.py` | the build form (below) — our biggest divergence, ~300 lines | merge hunk by hunk: `0攻/0速`, egg switch, friendship default, effort **Clear**/**Template**, `RibbonPanel._offered/egg_changed` |
+| `pokeldn/app/settings.py` | `webdav_url`, `webdav_user`, `bundled_zh_seeded`, `github_mirror`, `hidden_pages`; `retry_trades=True`, `per_game_trainer=True`; `adopt(message)` | keep the fields and the two defaults; `adopt` compares the previous OT/TID/SID |
+| `pokeldn/app/update.py` | `github_mirror.apply(url)` in `_open` | one line, re-apply wherever `_open` moved |
+| `pokeldn/app/plugin_sources.py` | `ZH_SOURCE`/`ZH_NAME` built in; `followed()` returns `[BUILT_IN, ZH_SOURCE, ...]`; `_write`/`remove` skip both | the source list logic |
+| `pokeldn/app/catalog.py` | `Field.raids`, the `event-raid` activity, `with_raid(SV, ...)` and its simulated raid | keep the SV activity and the ordering test |
+| `pokeldn/pokemon.py` | `Service.raid_events`, `raid_event`, `can_egg` (and the `can_egg` request) | service wrapper only |
+| `pokeldn/app/created.py` | favourites and the created-Pokemon history | new file, copy over |
+| `gui/views/bank.py` | **收藏** and **交换历史** views, the star on bank tiles | bank is heavily rewritten by upstream; port the views onto their new listing code |
+| `gui/views/event_raids.py` | the **活动坑宝可梦** card | new file |
+| `services/pkhex/Program.cs` | `WearAll` (all legal ribbons/marks), `RibbonList`'s `random_mark` flag, `Options`' `name_en`/`form_en`, `can_egg`, `Wish.Egg` + the Egg encounter filter, `sv_raid_events`/`sv_raid_event`, PP-Ups cleanup on emptied slots | the file is upstream's biggest; take their diff first, then re-apply our hunks: dispatch table, `Make`, `Options`, `RibbonList`, `Wish` |
+| `pokeldn/app/data/strings.en.toml` | regenerated with `scripts/extract_strings.py` (our `tr()` keys) | regenerate, never hand-edit |
+| `tests/mod/**` | tests for every `pokeldn_mod` feature (WebDAV round trip, accelerator, navigation, packs, raids, `ev_sets`) | copy from the previous fork and fix counts (cards 3, `followed()` includes `ZH_SOURCE`) |
+| `tests/test_created.py`, `tests/test_gui_*`, `tests/test_plugins.py`, `tests/test_pokemon_service.py` | expectations that follow our behaviour | the four known edits: `event-raid` activity order, `per_game_trainer=False` in the trainer test, `followed() == [BUILT_IN, ZH_SOURCE]`, marks allowed in the ribbon legal test |
+
+## The fork features, and where each one lives
+
+| feature | entry points |
+|---|---|
+| 简繁语言包内置、默认简体中文 | `pokeldn_mod/bundled.py`, `pokeldn_mod/bundled/community-zh-hans|hant/`, `gui/main.py` |
+| WebDAV 云备份（本地↔云端，密码只在本次会话） | `pokeldn_mod/webdav.py`, `pokeldn_mod/settings_ext.py`, `pokeldn/app/settings.py`, `docs/mod/webdav.md` |
+| GitHub 加速源 | `pokeldn_mod/github_mirror.py`, `github_ext.py`, `pokeldn/app/update.py`, `settings.github_mirror` |
+| 设置里的 ID 自动改成手里的训练家 | `pokeldn/app/settings.py` `adopt()`, `gui/views/games.py` |
+| 部分设置默认开启（每个游戏不同训练家、重试失败交换） | `pokeldn/app/settings.py` |
+| 可选隐藏底栏/侧边栏（银行/GTS/控制/文档） | `pokeldn_mod/navigation.py`, `navigation_ext.py`, `settings.hidden_pages`, `gui/main.py` |
+| 收藏与交换历史 | `pokeldn/app/created.py`, `gui/views/bank.py` |
+| 缎带默认选全部合法的；随机之证默认不选、蛋生时不显示、只能选一个 | `services/pkhex/Program.cs` `WearAll`/`RibbonList`, `gui/views/pokemon.py` `RibbonPanel` |
+| 朱紫活动坑宝可梦 | `pokeldn/app/catalog.py`, `pokeldn/pokemon.py`, `services/pkhex` `sv_raid_*`, `gui/views/event_raids.py`, `gui/views/games.py`, `pokeldn_mod/raid_gallery.py`, `docs/event_raids.md` |
+| 个体值 **0攻 / 0速** 一键 | `gui/views/pokemon.py` `_zero_iv`, `_stats` |
+| **蛋生** 开关（没有蛋的游戏/物种不显示） | `gui/views/pokemon.py` `_egg`, `_probe_egg`, `_set_egg`; `services/pkhex` `can_egg`, `Wish.Egg` |
+| 友好度默认 255 | `gui/views/pokemon.py` `OfferOptions._form`（`defaults_applied`） |
+| 努力值 **清除** + **模板**（Smogon 配点） | `gui/views/pokemon.py` `_min/_min_pill/_auto/_suggestions/_apply_spread`; `pokeldn_mod/ev_sets.py`; `services/pkhex` `Options` 的 `name_en`/`form_en` |
+
+## Known traps
+
+- **`theme.fill()` changed in 0.66** (it now fills a lazy dropdown, returns `None`). The fork's cards use a
+  local `_full()` in `pokeldn_mod/settings_ext.py`; a bad call renders a grey Flet error box.
+- `DynamicDependency`'s third argument is an **assembly name** (`"PKHeX.Core"`), or trim/AOT warns IL2035.
+- The mobile build is NativeAOT/trimmed: reflection needs the dependencies declared (`RaidTable`).
+- The bundled packs are 0.65.x-based (1.0.6.1); new 0.66.3 strings fall back to English until the pack is
+  updated (upstream is at 1.0.7 — see README's pack table).
+- `pokeldn_mod/` and the fork's docs are invisible to `git status` without `-f` because of `/*/`.

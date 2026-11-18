@@ -71,6 +71,7 @@ static partial class Program
                     "names" => Names(game, (string)request["list"]!),
                     "options" => Options(game, request),
                     "encounters" => EncounterList(game, request),
+                    "can_egg" => CanEgg(game, request),
                     "gender_ratio" => GenderRatio(game, request),
                     "make" => Make(game, request),
                     "paste" => Paste(game, request),
@@ -82,6 +83,8 @@ static partial class Program
                     "event" => Event(game, request),
                     "gift_events" => GiftEventList(game, request),
                     "gift_event" => GiftEvent(game, request),
+                    "sv_raid_events" => SvRaidEvents(game, request),
+                    "sv_raid_event" => SvRaidEvent(game, request),
                     "sav_read" => SaveRead(game, request),
                     "sav_box" => SaveBox(game, request),
                     "sav_edit" => SaveEdit(game, request),
@@ -293,6 +296,7 @@ static partial class Program
                 form = first;
             var detail = game.Table.GetFormEntry(species, form);
             var (versions, trainer) = Trainer(game, request);
+            var English = GameInfo.GetStrings("en");
             // A ball is listed when PKHeX permits it for at least one encounter of the species.
             var blank = game.Blank();
             blank.Species = species;
@@ -388,6 +392,9 @@ static partial class Program
                 ["abilities"] = allowIllegal && game.Context != EntityContext.Gen9a && blank.Format >= 6
                     ? Names(game, "abilities")["names"]!.DeepClone() : abilities,
                 ["gendered"] = !detail.Genderless && !detail.OnlyFemale && !detail.OnlyMale,
+                // How the Smogon sets spell the species and form ("Rotom", "Wash"), for ev_sets.py's lookup.
+                ["name_en"] = English.specieslist[species],
+                ["form_en"] = form == 0 ? "" : ShowdownParsing.GetStringFromForm(form, English, species, game.Context),
                 ["effort"] = effort,
                 ["held"] = Names(game, "held")["names"]!.DeepClone(),
                 ["balls"] = allowIllegal ? Names(game, "balls")["names"]!.DeepClone() : balls,
@@ -416,6 +423,46 @@ static partial class Program
             var location = place.GetLocation();
             return location == 0 ? "" : strings.GetLocationName(location != place.Location, location,
                 e.Generation, e.Generation, e.Version);
+        }
+
+        // Whether an egg-born build of the species exists here: the form's 蛋生 switch asks before offering it,
+        // so a species that cannot hatch (or one PKHeX refuses from an egg, like Hisui's evolutions in
+        // Scarlet/Violet) hides instead of failing at Build. The probe's record is thrown away.
+        JsonObject CanEgg(Game game, JsonObject request)
+        {
+            // No Egg encounter at all (a legendary, a game without breeding): nothing to offer.
+            var listed = EncounterList(game, request);
+            if (listed["encounters"] is not JsonArray groups || !groups.Any(e => (bool?)e?["egg"] == true))
+                return new JsonObject { ["possible"] = false };
+            var probe = request.DeepClone().AsObject();
+            if (probe["options"] is not JsonObject options)
+                probe["options"] = options = [];
+            options["egg"] = true;
+            bool possible;
+            try
+            {
+                possible = (bool?)Make(game, probe)["legal"] ?? false;
+            }
+            catch (Exception)
+            {
+                possible = false;
+            }
+            if (!possible)
+            {
+                // An egg attempt can fail for a reason that has nothing to do with eggs (a trainer name the
+                // game refuses, say). When the plain build fails as well, the egg is not what is wrong.
+                bool plain;
+                try
+                {
+                    plain = (bool?)Make(game, request.DeepClone().AsObject())["legal"] ?? false;
+                }
+                catch (Exception)
+                {
+                    plain = false;
+                }
+                possible = !plain;
+            }
+            return new JsonObject { ["possible"] = possible };
         }
 
         // The encounters a build of the species and form can come from, grouped (EncounterKey), in the build's order.
@@ -547,9 +594,11 @@ static partial class Program
             var lowest = int.MaxValue;
             var shinyLocked = false;
             // An Alpha is one from its encounter: the flag, size, moves and IVs come with it [EncounterSlot8a, EncounterSlot9a].
-            // A chosen encounter keeps only its group (EncounterList).
+            // A chosen encounter keeps only its group (EncounterList); an egg-born build keeps only the Egg encounters.
             var encounters = Encounters(blank, trainer, wish.Moves, versions,
-                e => (wish.Alpha is not { } alpha || IsAlpha(e) == alpha) && (wish.Encounter is null || EncounterKey(e) == wish.Encounter));
+                e => (wish.Alpha is not { } alpha || IsAlpha(e) == alpha)
+                     && (wish.Encounter is null || EncounterKey(e) == wish.Encounter)
+                     && (wish.Egg is not { } egg || e.IsEgg == egg));
             // The first encounter that stays legal with the requested level, shininess and nickname wins.
             // The first pass takes encounters as they come; the second lets an evolved Pokemon climb to its evolution level.
             foreach (var climb in new[] { false, true })
@@ -657,7 +706,9 @@ static partial class Program
                         if (Accepted(pk, la) && unmet is null)
                         {
                             (pk, la) = Handed(pk, trainer, la);
-                            return Describe(game, pk, la);
+                            // Every ribbon and mark the record can legally wear, as a finished catch has.
+                            WearAll(pk);
+                            return Describe(game, pk, new LegalityAnalysis(pk));
                         }
                         if (unmet is null)
                             firstProblem ??= la.Report(displayLanguage);
@@ -1004,10 +1055,11 @@ static partial class Program
                          : "is shiny for you: its encounter fixes its PID";
         }
 
-        // The ribbons a built Pokemon can wear (docs/gui.md, Ribbons). Marks are a wild encounter's roll and stay out.
+        // The ribbons a built Pokemon can wear (docs/gui.md, Ribbons), marks included: a mark is listed only when the
+        // record's own values earn it (the size marks follow the scale), since each listed value is tried for legality.
         // A PK3 lists the Gen 4 memory counts, which no Gen 3 game writes.
-        static IEnumerable<RibbonInfo> Ribbons(PKM pk) => RibbonInfo.GetRibbonInfo(pk).Where(r => !r.Name.StartsWith("RibbonMark")
-            && !(pk is G3PKM && r.Name.StartsWith("RibbonCountMemory")));
+        static IEnumerable<RibbonInfo> Ribbons(PKM pk) => RibbonInfo.GetRibbonInfo(pk)
+            .Where(r => !(pk is G3PKM && r.Name.StartsWith("RibbonCountMemory")));
 
         // A count ribbon's top: Gen 3 contest ranks Normal to Master, the Gen 4 memory ribbons' counts.
         static int RibbonTop(RibbonInfo r) => r.Type == RibbonValueType.Boolean ? 1
@@ -1022,6 +1074,37 @@ static partial class Program
 
         static void SetRibbon(PKM pk, RibbonInfo r, int value) =>
             ReflectUtil.SetValue(pk, r.Name, r.Type == RibbonValueType.Boolean ? value != 0 : (object)(byte)value);
+
+        // Every ribbon and mark the record can carry at once, each at its best value: one that would make the
+        // record illegal (the other size mark, a second Champion ribbon) is skipped and the rest still go on.
+        void WearAll(PKM pk)
+        {
+            foreach (var r in Ribbons(pk).ToArray())
+            {
+                var have = GetRibbon(pk, r);
+                var top = RibbonTop(r);
+                if (have >= top)
+                    continue;
+                // The random marks a catch can roll -- the weather, time and personality marks, of which PKHeX
+                // allows one per record -- are the player's own pick in the ribbons panel: a build carries none
+                // until one is tapped, and never an egg.
+                if (RandomMark(r))
+                    continue;
+                SetRibbon(pk, r, top);
+                pk.RefreshChecksum();
+                if (!Accepted(pk, new LegalityAnalysis(pk)))
+                {
+                    SetRibbon(pk, r, have);
+                    pk.RefreshChecksum();
+                }
+            }
+        }
+
+        // A mark in PKHeX's one-of run: MarkLunchtime (正午之证) to MarkSlump (不振之证).
+        static bool RandomMark(RibbonInfo r) =>
+            r.Name.StartsWith("RibbonMark", StringComparison.Ordinal)
+            && Enum.TryParse<RibbonIndex>(r.Name["Ribbon".Length..], out var index)
+            && index is >= RibbonIndex.MarkLunchtime and <= RibbonIndex.MarkSlump;
 
         // PokeAPI's file for a ribbon at `value`: its generation-iii folder for a FireRed record, generation-ix otherwise.
         static (string Set, string Icon) RibbonIcon(PKM pk, RibbonInfo r, string english, int value)
@@ -1083,6 +1166,9 @@ static partial class Program
                 {
                     ["id"] = r.Name, ["name"] = name, ["icon"] = icon, ["icon_set"] = set,
                     ["value"] = have, ["top"] = top, ["legal"] = Math.Max(legal, have),
+                    // The one-of random marks (weather, time, personality): the panel lets one be picked, none
+                    // on an egg, and hides the rest once one is on.
+                    ["random_mark"] = RandomMark(r),
                     // A ribbon the encounter itself gives (an event's Classic) stays on.
                     ["fixed"] = have > 0 && accepted && !Legal(r, 0),
                 });
@@ -1770,6 +1856,133 @@ static partial class Program
             return reply;
         }
 
+        // Scarlet/Violet's event Tera Raids as PKHeX keeps them: the game's distribution tables (EncounterDist9) and the
+        // 7-star "mightiest" ones (EncounterMight9). The fork's Event Raids page lists them and trades a caught copy.
+        // The Android helper is NativeAOT: the trimmer must keep the internal tables reflection finds, and keeping
+        // the type keeps the static constructor that fills them.
+        [DynamicDependency(DynamicallyAccessedMemberTypes.NonPublicFields, "PKHeX.Core.Encounters9", "PKHeX.Core")]
+        static ITeraRaid9[] RaidTable(bool might)
+        {
+            var type = typeof(PKM).Assembly.GetType("PKHeX.Core.Encounters9")
+                       ?? throw new ArgumentException("This PKHeX has no Tera Raid tables.");
+            var field = type.GetField(might ? "Might" : "Dist", BindingFlags.NonPublic | BindingFlags.Static)
+                        ?? throw new ArgumentException("This PKHeX has no Tera Raid tables.");
+            return (ITeraRaid9[])field.GetValue(null)!;
+        }
+
+        static string ShinyWord(Shiny shiny) => shiny switch
+        {
+            Shiny.Never => "never",
+            Shiny.Random => "random",
+            _ => "always",
+        };
+
+        string TeraName(GemType tera) => tera switch
+        {
+            GemType.Default or GemType.Random => "",
+            GemType.Stellar => strings.types[TeraTypeUtil.StellarTypeDisplayStringIndex],
+            _ => strings.types[(int)tera - 2],     // GemType's Normal is 2; the type list's is 0
+        };
+
+        JsonObject SvRaidEvents(Game game, JsonObject request)
+        {
+            if (game.Blank() is not PK9)
+                throw new ArgumentException("Event raids are Scarlet and Violet's.");
+            var list = new JsonArray();
+            var seen = new HashSet<string>();
+            void Add(bool might, ITeraRaid9 raid, int index)
+            {
+                ushort species; byte form, level; Moveset moves;
+                switch (raid)
+                {
+                    case EncounterMight9 m:
+                        (species, form, level, moves) = (m.Species, m.Form, m.Level, m.Moves);
+                        break;
+                    case EncounterDist9 d:
+                        (species, form, level, moves) = (d.Species, d.Form, d.Level, d.Moves);
+                        break;
+                    default:
+                        return;
+                }
+                // The tables repeat a boss (the same Pikachu twice); one tile each is enough.
+                var signature = $"{species}/{form}/{level}/{raid.Stars}/{moves.Move1}/{moves.Move2}/{moves.Move3}/{moves.Move4}";
+                if (!seen.Add(signature))
+                    return;
+                var moveNames = new JsonArray();
+                foreach (var move in (ushort[])[moves.Move1, moves.Move2, moves.Move3, moves.Move4])
+                    if (move != 0)
+                        moveNames.Add((JsonNode?)strings.movelist[move]);
+                var entry = new JsonObject
+                {
+                    ["key"] = (might ? "might:" : "dist:") + index,
+                    ["kind"] = might ? "might" : "dist",
+                    ["title"] = strings.specieslist[species],
+                    ["species"] = strings.specieslist[species],
+                    ["species_id"] = species,
+                    ["form"] = form == 0 ? "" : ShowdownParsing.GetStringFromForm(form, strings, species, game.Context),
+                    ["form_id"] = form,
+                    ["level"] = level,
+                    ["stars"] = raid.Stars,
+                    ["shiny"] = raid is EncounterMight9 m2 ? ShinyWord(m2.Shiny) : ShinyWord(((EncounterDist9)raid).Shiny),
+                    ["tera"] = raid is EncounterMight9 m3 ? TeraName(m3.TeraType) : TeraName(((EncounterDist9)raid).TeraType),
+                    ["moves"] = moveNames,
+                    ["legal"] = true,
+                };
+                list.Add((JsonNode?)entry);
+            }
+            // The 7-star mightiest series first: it is what the page is mostly opened for.
+            foreach (var (might, table) in new (bool Might, ITeraRaid9[] Table)[]
+                     { (true, RaidTable(true)), (false, RaidTable(false)) })
+                for (var i = 0; i < table.Length; i++)
+                    Add(might, table[i], i);
+            return new JsonObject { ["events"] = list };
+        }
+
+        JsonObject SvRaidEvent(Game game, JsonObject request)
+        {
+            var key = (string)request["key"]!;
+            var parts = key.Split(':');
+            if (parts.Length != 2 || parts[0] is not ("dist" or "might") || !int.TryParse(parts[1], out var index))
+                throw new ArgumentException($"Unknown raid event {key}.");
+            var table = RaidTable(parts[0] == "might");
+            if (index < 0 || index >= table.Length)
+                throw new ArgumentException($"Unknown raid event {key}.");
+            var (_, trainer) = Trainer(game, request);
+            var raid = table[index];
+            var pk = raid.ConvertToPKM(trainer);
+            // Finished like a built Pokemon (docs/architecture.md, the finished record): the three PP Ups and
+            // full PP, every Technical Record the species may hold, the player's maxed friendship, and every
+            // ribbon and mark the record can wear. Each step is checked and dropped when PKHeX would refuse it.
+            int[] ups = [pk.Move1_PPUps, pk.Move2_PPUps, pk.Move3_PPUps, pk.Move4_PPUps];
+            pk.SetMaximumPPUps();
+            if (!new LegalityAnalysis(pk).Valid)
+            {
+                pk.Move1_PPUps = ups[0];
+                pk.Move2_PPUps = ups[1];
+                pk.Move3_PPUps = ups[2];
+                pk.Move4_PPUps = ups[3];
+            }
+            pk.HealPP();
+            if (pk is ITechRecord tech)
+                tech.SetRecordFlags(pk, TechnicalRecordApplicatorOption.LegalAll);
+            var friendship = pk.OriginalTrainerFriendship;
+            pk.OriginalTrainerFriendship = 255;
+            if (!new LegalityAnalysis(pk).Valid)
+                pk.OriginalTrainerFriendship = friendship;
+            WearAll(pk);
+            var la = new LegalityAnalysis(pk);
+            if (!Accepted(pk, la))
+                throw new InvalidDataException($"PKHeX made an illegal {strings.specieslist[pk.Species]}: "
+                                               + Plain(la).Replace("\n", " "));
+            var reply = Describe(game, pk, la);
+            reply["key"] = key;
+            reply["title"] = strings.specieslist[pk.Species];
+            reply["stars"] = raid.Stars;
+            reply["your_ot"] = true;
+            reply["handled"] = pk.CurrentHandler == 1;
+            return reply;
+        }
+
         // A card that gives the receiver's own trainer, not one of its own: the copy carries the trainer it was made for.
         // A save clears the handler of a Pokemon it receives whose original trainer's name, IDs and gender are its own
         // (docs/za.md, What the trade writes into a received record). A build legal only with a handler (a HOME gift)
@@ -2309,7 +2522,7 @@ static partial class Program
 // The offer options a request asks for; a stat array is HP, Atk, Def, SpA, SpD, Spe and -1 leaves a stat alone.
 record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effort, int? Item, byte? Ball,
             byte? Form, byte? Friendship, ushort[] Moves, bool? Alpha, string? Encounter, byte? Sweet,
-            bool? Gigantamax, byte? DynamaxLevel, byte? Tera, byte? Size = null)
+            bool? Gigantamax, byte? DynamaxLevel, byte? Tera, byte? Size = null, bool? Egg = null)
 {
     static readonly string[] Stats = ["hp", "atk", "def", "spa", "spd", "spe"];
     static readonly string[] StatNames = ["HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed"];
@@ -2350,7 +2563,7 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
             Number("form") is { } f ? checked((byte)f) : null, (byte?)Number("friendship"), moves, (bool?)o?["alpha"],
             (string?)o?["encounter"] is { Length: > 0 } encounter ? encounter : null, (byte?)Number("sweet"),
             (bool?)o?["gigantamax"], (byte?)Number("dynamax_level"), (byte?)Number("tera"),
-            (byte?)Number("size"));
+            (byte?)Number("size"), (bool?)o?["egg"]);
     }
 
     // Scarlet/Violet and Legends Z-A show Scale; earlier formats show HeightScalar. Height follows Scale as HOME

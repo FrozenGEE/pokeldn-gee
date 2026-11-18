@@ -16,8 +16,10 @@ from gui.views.widgets import (WAITING, DropZone, PixelActivity, after_frame, dr
                                skeleton_chips, summary_line)
 from gui.localization import SERVICE, error_message, translate
 from pokeldn.app.i18n import t as tr
+from pokeldn_mod import ev_sets
 
 VERSIONS = {"firered": "FR", "leafgreen": "LG", "emerald": "E", "ruby": "R", "sapphire": "S"}   # PKHeX's GameVersion names
+EGGLESS_GAMES = ("lgpe", "pla", "za")   # games with no breeding: the Egg switch has nothing to offer
 WIDE = 560   # a picker this wide fits Level, Shiny, Nickname and Build on one row beside the sprite
 ROW_GAP = SPRITE_SIZE + 2 * EDGE - 2 * t.CONTROL_HEIGHT   # the species and nickname boxes and the gap match the tile
 
@@ -50,6 +52,10 @@ class PokemonPicker:
         self.sprite = Sprite(app, int(self.value.get("species") or 0), bool(self.value.get("shiny")),
                              form=int(self.value.get("options", {}).get("form") or 0))
         self.shiny = t.switch(bool(self.value.get("shiny")), self._shiny)
+        # An egg-born build: the only believable way to have all-31 IVs. A game without eggs hides it.
+        self.eggless = game in EGGLESS_GAMES
+        self.egg = t.switch(bool((self.value.get("options") or {}).get("egg")), self._egg)
+        self.egg.disabled = self.eggless
         self.nickname = t.field(value=self.value.get("nickname", ""), hint=tr('pokemon.nickname_optional_7cbcb9', 'Nickname (optional)'), expand=True,
                                 limit=10 if game in GEN3 else 12,
                                 on_change=lambda e: (ft.context.disable_auto_update(), self._set("nickname", e.control.value)))
@@ -71,9 +77,13 @@ class PokemonPicker:
                                   spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                   visible=bool(self.value.get("source")))
         species = t.labeled_control(tr('pokemon.species_56205e', 'Species'), self.species, expand=True)
+        self.egg_row = t.labeled_control(tr('pokemon.egg_born', 'Egg'), ft.Container(
+            self.egg, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))
+        self.egg_row.visible = not self.eggless
         level_shiny = [t.labeled_control(tr('pokemon.level_170930', 'Level'), self.level),
                        t.labeled_control(tr('pokemon.shiny_039a0a', 'Shiny'), ft.Container(
-                           self.shiny, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))]
+                           self.shiny, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER)),
+                       self.egg_row]
         # Species takes its own line: beside Level and Shiny a long name is cut in a narrow column.
         # Nickname and Build run the card's width: beside the sprite on a phone the hint broke in two.
         # Nickname and Build join Level and Shiny's row once the card is WIDE wide (_fit).
@@ -113,7 +123,7 @@ class PokemonPicker:
             return
         self.name_slot.content = None if wide else self.name_row
         self.name_slot.visible = not wide
-        self.level_row.controls = [*self.level_row.controls[:2], *([self.name_row] if wide else [])]
+        self.level_row.controls = [*self.level_row.controls[:3], *([self.name_row] if wide else [])]
         self.body.update()
 
     def _level(self, e) -> None:
@@ -207,10 +217,11 @@ class PokemonPicker:
         """Back to no Pokemon: the trade offers a random legal one."""
         self.value.clear()
         self.options.chosen.clear()
+        self.options.defaults_applied = False
         self.value["options"] = self.options.chosen
         self.species.value = None
         self.level.value = self.nickname.value = ""
-        self.shiny.value = self.retrain.value = False
+        self.shiny.value = self.retrain.value = self.egg.value = False
         self.variants.visible = False
         self.options._label()
         self.options.species_changed()
@@ -222,6 +233,16 @@ class PokemonPicker:
     def _shiny(self, e) -> None:
         self._set("shiny", e.control.value)
         self.show_sprite()
+
+    def _egg(self, e) -> None:
+        """Egg-born goes with the build's options: PKHeX keeps only the Egg encounters, a hatched record."""
+        options = self.value.setdefault("options", {})
+        if e.control.value:
+            options["egg"] = True
+        else:
+            options.pop("egg", None)
+        self.ribbons.egg_changed(bool(e.control.value))
+        self.on_change(dict(self.value))
 
     def _load_species(self) -> None:
         try:
@@ -718,6 +739,44 @@ class RibbonPanel:
         if open and self.picker.value.get("file") and self.loaded_for != self.picker.value.get("file"):
             self._load()
 
+    def egg_changed(self, egg: bool) -> None:
+        """蛋生 takes no random marks: one already worn comes off the record, and the list drops the rest."""
+        self.loaded_for = None
+        if egg:
+            self._drop_random_marks()
+        elif self.open and self.picker.value.get("file"):
+            self._load()
+
+    def _drop_random_marks(self) -> None:
+        """A random mark the player tapped while 蛋生 was off is taken off once it goes on: PKHeX gives a
+        hatched Pokemon none."""
+        path = self.picker.value.get("file")
+        if not path:
+            return
+        picker, app = self.picker, self.picker.app
+        self.busy = True
+
+        def work():
+            try:
+                worn = [r["id"] for r in SERVICE.ribbons(picker.game, path)
+                        if r.get("random_mark") and r["value"]]
+                if worn:
+                    info = SERVICE.check(picker.game, path, {"ribbons": {name: 0 for name in worn}})
+                    picker.value.update(file=SERVICE.keep(picker.game, info), summary=builder.summary(info),
+                                        legal=info["legal"], report="" if info["legal"] else info["report"])
+                    picker.on_change(dict(picker.value))
+            except Exception:     # the record went away: nothing to take off
+                pass
+
+            def done():
+                self.busy = False
+                picker._show_result()
+                picker.control.update()
+                if self.open and picker.value.get("file"):
+                    self._load()
+            app.ui(done)
+        threading.Thread(target=work, daemon=True).start()
+
     def _load(self) -> None:
         path = self.picker.value.get("file")
         self.loaded_for = path
@@ -744,11 +803,25 @@ class RibbonPanel:
             self.body.controls = [t.text(tr('pokemon.no_legal_ribbons', 'PKHeX allows no ribbon on this Pokemon.'),
                                          12, t.MUTED)]
         else:
-            self.body.controls = [self._chip(r) for r in ribbons]
+            self.body.controls = [self._chip(r) for r in self._offered(ribbons)]
         try:
             self.control.update()
         except RuntimeError:    # the picker left the page
             pass
+
+    def _offered(self, ribbons: list[dict]) -> list[dict]:
+        """The random marks (weather, time, personality) are one per record and none on an egg: an egg hides
+        them, and once one is on the rest are gone -- PKHeX allows one, so there is nothing else to tap."""
+        egg = bool((self.picker.value.get("options") or {}).get("egg"))
+        random = [r for r in ribbons if r.get("random_mark")]
+        if not random:
+            return ribbons
+        if egg:
+            return [r for r in ribbons if not r.get("random_mark")]
+        chosen = next((r for r in random if r["value"]), None)
+        if chosen is None:
+            return ribbons
+        return [r for r in ribbons if not r.get("random_mark") or r is chosen]
 
     def _chip(self, ribbon: dict) -> ft.Control:
         on = ribbon["value"] > 0
@@ -782,7 +855,16 @@ class RibbonPanel:
             except Exception as exc:
                 message = error_message(exc)
                 done = lambda: self._show([], message)   # noqa: E731
-            picker.app.ui(lambda: (setattr(self, "busy", False), done(), picker.control.update()))
+                reload_it = False
+            else:
+                reload_it = True
+            def finished():
+                self.busy = False
+                done()
+                picker.control.update()
+                if reload_it:
+                    self._load()    # a random mark picked: the other marks are gone, so the list is read again
+            picker.app.ui(finished)
         threading.Thread(target=work, daemon=True).start()
 
 
@@ -803,6 +885,8 @@ class OfferOptions:
     def __init__(self, picker: 'PokemonPicker'):
         self.picker = picker
         self.chosen: dict = picker.value.setdefault("options", {})
+        self.defaults_applied = False   # friendship 255 for a fresh build, once
+        self.choices: dict[str, ft.Dropdown] = {}   # the dropdowns on screen, by choice key
         self.open = False
         self.loaded_for = None
         self.total = None    # the game's cap on all six effort values together, once the options are read
@@ -847,6 +931,7 @@ class OfferOptions:
 
     def species_changed(self) -> None:
         self.loaded_for = None
+        self._probe_egg()   # the switch sits outside the fold and follows the species too
         if self.open:
             self._load()
             self.control.update()
@@ -860,6 +945,48 @@ class OfferOptions:
 
     def _ask(self, species: int, form: int) -> tuple:
         return self.picker.game, species, form, self.picker.owner(), VERSIONS.get(self.picker.version, "")
+
+    def _level(self) -> int:
+        raw = str(self.picker.value.get("level") or "").strip()
+        return int(raw) if raw.isdigit() else 0
+
+    def _probe_egg(self) -> None:
+        """Ask the helper whether an egg-born build exists at this level: 蛋生 is hidden for a species that
+        cannot hatch or one PKHeX refuses from an egg."""
+        species = int(self.picker.value.get("species") or 0)
+        app = getattr(self.picker, "app", None)
+        if not species or app is None or getattr(self.picker, "egg", None) is None:
+            return
+        if getattr(self.picker, "eggless", False):
+            return
+        form, level = int(self.chosen.get("form") or 0), self._level()
+
+        def work():
+            try:
+                possible = SERVICE.can_egg(self.picker.game, species, self.picker.owner(),
+                                           VERSIONS.get(self.picker.version, ""), form, level)
+            except Exception:     # an older helper without can_egg, or no service at all
+                return
+
+            def show():
+                if int(self.picker.value.get("species") or 0) == species and self._level() == level:
+                    self._set_egg(possible)
+            app.ui(show)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _set_egg(self, possible: bool) -> None:
+        """蛋生 shown only when an egg-born build exists; hidden, the switch goes back off."""
+        row = getattr(self.picker, "egg_row", None)
+        if row is None:
+            return
+        row.visible = possible
+        if not possible:
+            self.chosen.pop("egg", None)
+            self.picker.egg.value = False
+        try:
+            row.update()
+        except RuntimeError:    # the picker left the page
+            pass
 
     @staticmethod
     def _fetch(game: str, species: int, form: int, owner: dict, version: str) -> dict:
@@ -912,6 +1039,7 @@ class OfferOptions:
                 draw_in_steps(app, self.body, form, 2 if waiting else None, first=0, done=fill,
                               filler=lambda rest: [skeleton(sum(FORM_SHAPE[-rest:], ()), label=LOADING_OPTIONS)])
                 self.control.update()
+                self._probe_egg()   # 蛋生 only when an egg build of this species actually exists
             # A frame after the click: the skeleton reaches the window before the form is built.
             after_frame(app, show)
         threading.Thread(target=work, daemon=True).start()
@@ -919,6 +1047,11 @@ class OfferOptions:
     def _form(self, found: dict) -> list[ft.Control]:
         self.fields = {}
         self.lazy = []     # the dropdowns show() fills after the form
+        self.choices = {}  # the dropdowns on screen, by choice key
+        # A fresh build starts at friendship 255; a file or an import keeps its own.
+        if not self.defaults_applied and not self.picker.value.get("file") and not self.picker.value.get("source"):
+            self.defaults_applied = True
+            self.chosen.setdefault("friendship", 255)
         # A choice the new species cannot have is dropped rather than sent.
         for key, names in (("ability", found["abilities"]), ("ball", found["balls"]), ("held_item", found["held"])):
             if self.chosen.get(key) is not None and all(n["id"] != self.chosen[key] for n in names):
@@ -1005,6 +1138,7 @@ class OfferOptions:
         dropdown = t.dropdown(options, ANY if current is None else str(current), on_select=selected,
                               enable_filter=search, editable=search, menu_height=320)
         icon = icon_choices(getattr(self.picker, "app", None), dropdown, names)
+        self.choices[key] = dropdown
         self.lazy.append(dropdown)
         return dropdown
 
@@ -1044,7 +1178,10 @@ class OfferOptions:
                 values[keys[at]] = give = min(effort["max"], left)
                 left -= give
             self.chosen["effort"] = {k: v for k, v in values.items() if v}
-        # Filled in place: rebuilding the form under the pointer dropped the next tap.
+        self._fill_fields()
+
+    def _fill_fields(self) -> None:
+        """Writes the number boxes from `chosen`: a preset fills them in place, which keeps the next tap close."""
         for group_name, boxes in self.fields.items():
             chosen = self.chosen.get(group_name)
             for stat, box in boxes.items():
@@ -1054,8 +1191,148 @@ class OfferOptions:
         self._label()
         self.control.update()
 
+    def _min(self, group: str) -> None:
+        """Effort goes back to empty ('-', the encounter's own); friendship and size to 0."""
+        if group in ("ivs", "effort"):
+            self.chosen.pop(group, None)
+        else:
+            self.chosen[group] = 0
+        self._fill_fields()
+
     def _max_pill(self, group: str, tip: str = "") -> ft.Control:
+        # Effort gets Template rather than Max: a published spread when the species has one, else the local
+        # rule. It never fills every stat at its top.
+        if group == "effort":
+            return t.pill_button(tr('pokemon.ev_template', 'Template'), lambda e: self._auto(group),
+                                 tr('pokemon.ev_template_tip', 'The spreads competitive players publish'))
         return t.pill_button(tr('pokemon.max_pill', 'Max'), lambda e: self._max(group), tip)
+
+    def _min_pill(self, group: str) -> ft.Control:
+        # Clear empties the boxes back to "-", the effort group's own wording.
+        if group == "effort":
+            return t.pill_button(tr('pokemon.ev_clear', 'Clear'), lambda e: self._min(group))
+        return t.pill_button(tr('pokemon.min_pill', 'Min'), lambda e: self._min(group))
+
+    def _auto(self, group: str) -> None:
+        """Template on effort: ask for the spreads competitive players publish and let the player pick one.
+        Without a file (Let's Go, PLA, Z-A) or without an entry, the local rule fills the boxes."""
+        found = self.found or {}
+        page = getattr(getattr(self.picker, "app", None), "page", None)
+        if group != "effort" or page is None or not ev_sets.available(self.picker.game) or not found.get("name_en"):
+            return self._max(group)
+        name, form = found["name_en"], found.get("form_en", "")
+        species = int(self.picker.value.get("species") or 0)
+        state = {"closed": False}      # the player may close the waiting box before the file arrives
+
+        def close(e):
+            state["closed"] = True
+            page.pop_dialog()
+        dialog = t.dialog(
+            semantics_label=tr('pokemon.ev_suggestions', 'Suggested spreads'),
+            title=t.text(tr('pokemon.ev_suggestions', 'Suggested spreads'), 17, weight=ft.FontWeight.W_600),
+            content=ft.Container(ft.Row([
+                ft.ProgressRing(width=16, height=16, stroke_width=2, color=t.BLUE),
+                t.text(tr('pokemon.ev_fetching', 'Fetching the spreads players use...'), 13, t.MUTED)], spacing=10),
+                width=420),
+            actions=[t.secondary_button(tr('pokemon.close_dialog', 'Close'), close)])
+        dialog.on_dismiss = lambda e: state.update(closed=True)
+        page.show_dialog(dialog)
+        page.update()
+        app = self.picker.app
+
+        def work():
+            try:
+                spreads = ev_sets.suggestions(self.picker.game, name, form)
+            except Exception:
+                spreads = []
+
+            def show():
+                if state["closed"]:     # the player closed it, or moved on: leave the boxes alone
+                    return
+                page.pop_dialog()
+                if spreads and int(self.picker.value.get("species") or 0) == species:
+                    self._suggestions(spreads)
+                else:
+                    self._max(group)
+                    page.show_dialog(ft.SnackBar(ft.Text(tr(
+                        'pokemon.ev_no_sets', 'No published spreads for this Pokemon; used the local rule.')), duration=3500))
+                page.update()
+            app.ui(show)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _suggestions(self, spreads: list[dict]) -> None:
+        """The published sets as a pickable list; a click writes its nature and effort values into the form."""
+        page = self.picker.app.page
+        rows = [self._spread_row(spread) for spread in spreads[:8]]
+        note = t.text(tr('pokemon.ev_sets_note', 'Click one to fill in its nature and EVs. These are the sets '
+                                                "competitive players publish, not a promise for this game; PKHeX "
+                                                'still checks the build.'), 12, t.FAINT)
+        dialog = t.dialog(
+            semantics_label=tr('pokemon.ev_suggestions', 'Suggested spreads'),
+            title=t.text(tr('pokemon.ev_suggestions', 'Suggested spreads'), 17, weight=ft.FontWeight.W_600),
+            content=ft.Container(ft.Column([*rows, note], spacing=8, scroll=ft.ScrollMode.AUTO,
+                                           height=min(520, 110 + len(rows) * 84)), width=460),
+            actions=[t.secondary_button(tr('pokemon.close_dialog', 'Close'), lambda e: page.pop_dialog())])
+        page.show_dialog(dialog)
+        page.update()
+
+    def _spread_row(self, spread: dict) -> ft.Control:
+        def pick(e):
+            page = self.picker.app.page
+            page.pop_dialog()
+            self._apply_spread(spread)
+            page.update()
+
+        found = self.found or {}
+        names = {n["id"]: n["name"] for n in found.get("natures", [])}
+        items = {n["en"]: n["name"] for n in found.get("held", []) if n.get("en")}
+        abilities = {n["en"]: n["name"] for n in found.get("abilities", []) if n.get("en")}
+        effort = " / ".join(f"{value} {label}" for stat, label in STATS if (value := spread["evs"].get(stat)))
+        line = " · ".join(part for part in (names.get(spread.get("nature"), ""), effort) if part)
+        extra = " · ".join(part for part in (
+            items.get(spread.get("item"), spread.get("item")),
+            abilities.get(spread.get("ability"), spread.get("ability"))) if part)
+        lines = [t.text(ev_sets.label(spread["name"]), 13, t.TEXT, weight=ft.FontWeight.W_600), t.text(line, 12, t.MUTED)]
+        if extra:
+            lines.append(t.text(extra, 11, t.FAINT))
+        return ft.Container(ft.Column(lines, spacing=2, tight=True), padding=ft.Padding(12, 9, 12, 9),
+                            border_radius=10, bgcolor=t.FIELD, on_click=pick)
+
+    def _apply_spread(self, spread: dict) -> None:
+        """The spread's nature and effort values, kept inside the game's caps; the item and moves are left alone."""
+        found = self.found or {}
+        effort = found.get("effort") or {"max": 252, "total": 510}
+        cap = int(effort.get("max") or 252)
+        values = {stat: min(int(value), cap) for stat, value in spread.get("evs", {}).items()
+                  if stat in {key for key, _ in STATS} and int(value) > 0}
+        total = effort.get("total")
+        over = sum(values.values()) - total if total else 0
+        while over > 0 and values:
+            stat = max(values, key=lambda key: values[key])
+            taken = min(over, values[stat])
+            values[stat] -= taken
+            over -= taken
+            if not values[stat]:
+                values.pop(stat)
+        nature = spread.get("nature")
+        if nature is not None and any(n["id"] == nature for n in found.get("natures", [])):
+            self.chosen["nature"] = nature
+            box = self.choices.get("nature")     # the dropdown is already on screen
+            if box is not None:
+                box.value = str(nature)
+        self.chosen["effort"] = values
+        self._fill_fields()
+
+    def _zero_iv(self, stat: str) -> None:
+        """0 Atk / 0 Spe: one IV to 0 and the other five kept, so the two combine and Max still overrides."""
+        values = self.chosen.setdefault("ivs", {})
+        values[stat] = 0
+        box = self.fields.get("ivs", {}).get(stat)
+        if box is not None:
+            box.value = "0"
+            t.mark_invalid(box, False)
+        self._label()
+        self.control.update()
 
     def _gender(self) -> ft.Control:
         def picked(value):
@@ -1150,9 +1427,21 @@ class OfferOptions:
             boxes.append(t.labeled_control(name, box, expand=True))
         if not values:
             self.chosen.pop(group, None)
-        head = ft.Row([t.text(tr('pokemon._e11f55', '{value0} ({value1})', value0=title, value1=limit), 12, t.MUTED,
-                              expand=True), self._max_pill(group, tip)],
-                      spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        head_items: list[ft.Control] = [
+            t.text(tr('pokemon._e11f55', '{value0} ({value1})', value0=title, value1=limit), 12, t.MUTED,
+                   expand=True)]
+        if group == "ivs":
+            # 0 Atk and 0 Spe zero one stat each and combine; Max sets every stat to 31, so tapping it last
+            # replaces them, as the label reads.
+            head_items += [
+                t.pill_button(tr('pokemon.ivs_0_atk', '0 Atk'), lambda e: self._zero_iv("atk"),
+                              tr('pokemon.ivs_0_atk_tip', 'Attack IV 0.')),
+                t.pill_button(tr('pokemon.ivs_0_spe', '0 Spe'), lambda e: self._zero_iv("spe"),
+                              tr('pokemon.ivs_0_spe_tip', 'Speed IV 0.'))]
+        if group == "effort":
+            head_items.append(self._min_pill(group))     # Clear, beside the Template
+        head_items.append(self._max_pill(group, tip))
+        head = ft.Row(head_items, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         return ft.Column([head, ft.Row(boxes, spacing=6)], spacing=6)
 
     def _clear(self, e) -> None:

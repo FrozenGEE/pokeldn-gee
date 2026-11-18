@@ -3,8 +3,10 @@
 from pokeldn.app.i18n import t as tr
 import dataclasses
 import os
+import re
 import shutil
 import threading
+from dataclasses import replace
 
 import flet as ft
 
@@ -14,7 +16,7 @@ from gui.views.sprites import MINI, SIZE, Sprite
 from gui.views.widgets import draw_in_steps, open_folder, shiny_icon, skeleton_tiles, summary_line
 from gui.localization import SERVICE, date_time, summary_parts, summary_text, translate
 from pokeldn import pokemon
-from pokeldn.app import bank
+from pokeldn.app import bank, created
 from pokeldn.app.settings import GEN3
 from pokeldn.app.catalog import GAMES
 
@@ -23,6 +25,8 @@ GRID_STEP = 40   # bank tiles a frame while the page arrives
 NAMES = {game.key: game.name for game in GAMES}
 ALL = "all"
 DEX = "dex"   # the Pokedex: every species a bank game holds, and whether the bank has one
+CREATED = "created"   # Pokemon the program made, from the offer queue's folder
+FAVORITES = "favorites"   # starred bank or created records
 STATS = ["HP", "Atk", "Def", "SpA", "SpD", "Spe"]
 SORTS = {"newest": lambda e: (-e.created, e.id), "oldest": lambda e: (e.created, e.id),
          "dex": lambda e: (e.species_id, -e.created), "name": lambda e: (e.summary.split(" · ")[0].casefold(), -e.created)}
@@ -42,17 +46,25 @@ def game_icon(key: str, size: int = 20) -> ft.Control:
                     filter_quality=ft.FilterQuality.NONE, semantics_label=NAMES.get(key, key))
 
 
+def _species_name(name: str) -> str:
+    """The name Service.keep puts in a file name: letters and digits only."""
+    return re.sub(r"[^A-Za-z0-9]+", "", name).casefold()
+
+
 class Tile:
     """One banked Pokemon in the grid, built once and repainted in place: a click redraws one tile, not the box."""
 
-    def __init__(self, view, entry: bank.Entry, queued: bool):
-        self.entry, self.queued = entry, queued
+    def __init__(self, view, entry: bank.Entry, queued: bool, favorite: bool = False):
+        self.entry, self.queued, self.favorite = entry, queued, favorite
         self.check = ft.Container(left=2, top=2, bgcolor=t.BG, border_radius=4, visible=False)
+        self.star = ft.Container(t.pixel_icon("star-filled", size=12, color=t.AMBER), left=2, bottom=2,
+                                 visible=favorite)
         self.control = ft.Container(ft.Stack([
             Sprite(view.app, entry.species_id, entry.shiny, size=MINI).control,
             ft.Container(game_icon(entry.game, 16), right=0, bottom=0),
             ft.Container(t.pixel_icon("arrows-horizontal", size=12, color=t.BLUE), right=2, top=2, visible=queued),
             self.check,
+            self.star,
         ]), padding=4, border_radius=14, tooltip=summary_text(entry.summary),
             on_click=lambda e: view.click(entry.id), on_long_press=lambda e: view.pick(entry.id))
 
@@ -73,6 +85,9 @@ class BankView:
         self.visible = False
         self.shown = ALL                  # the game whose Pokemon the grid shows
         self.items: list[bank.Entry] = []
+        self.created_items: list[created.Entry] = []   # programs' creations, newest first
+        self.created_named = False        # records without a species id are looked up once
+        self.favorites: set[str] = created.favorites()
         self.selected: str = ""           # an Entry.id
         self.target: str = ""             # the game chosen to send the selected Pokemon to
         self.routes: dict[str, dict] = {}   # Entry.id -> pokemon.Service.destinations
@@ -98,6 +113,8 @@ class BankView:
         self.search = t.field(hint=tr('bank.search_by_name', 'Search'), on_change=self._search, expand=True)
         self.pick_button = t.secondary_button(tr('bank.select_several', 'Select'), lambda e: self._picking(not self.picking),
                                               "checkbox")
+        self.clear_history = t.secondary_button(tr('bank.clear_history', 'Clear records'), self._confirm_clear_history,
+                                                "trash", color=t.RED, visible=False)
         self.actions = ft.Row(spacing=8, run_spacing=8, wrap=True, visible=False)
         self.detail = ft.Column(spacing=24, scroll=ft.ScrollMode.AUTO, expand=True)
         self.note = t.text("", 12, t.MUTED)
@@ -156,7 +173,7 @@ class BankView:
         self.arriving = not self.entered
         self.entered = True
         self.refresh(update=False)
-        if entry := self._entry():
+        if (entry := self._entry()) and not isinstance(entry, created.Entry):
             threading.Thread(target=self._find_routes, args=(entry,), daemon=True).start()
 
     def leave(self) -> None:
@@ -174,17 +191,23 @@ class BankView:
         """Side by side, or on a phone each menu on its own row with Select under them: two menus and a
         button in a phone's width cut the menus' text."""
         if t.compact:
-            self.box_tools.controls = [ft.Row([self.sort_menu]), ft.Row([self.only_menu]), ft.Row([self.pick_button])]
+            self.box_tools.controls = [ft.Row([self.sort_menu]), ft.Row([self.only_menu]),
+                                       ft.Row([self.pick_button, self.clear_history])]
         else:
-            self.box_tools.controls = [ft.Row([self.sort_menu, self.only_menu, self.pick_button], spacing=8)]
+            self.box_tools.controls = [ft.Row([self.sort_menu, self.only_menu, self.pick_button, self.clear_history],
+                                              spacing=8)]
 
     def refresh(self, update: bool = True) -> None:
         self.items = bank.entries()
-        held = {e.id for e in self.items}
-        bank.prune(self.app.settings, held)
+        self.created_items = created.entries()
+        self.created_named = False
+        self.favorites = created.favorites()
+        banked = {e.id for e in self.items}
+        held = banked | {e.id for e in self.created_items}
+        bank.prune(self.app.settings, banked)
         if self.selected not in held:
             self.selected, self.target = "", ""
-        self.picked &= held
+        self.picked &= banked
         self.tiles = {key: tile for key, tile in self.tiles.items() if key in held}
         self.render_boxes()
         self.render_grid()
@@ -200,6 +223,11 @@ class BankView:
                               f"{held} / {len(self.dex_names)}" if self.dex_names else held,
                               t.pixel_icon("book-open", color=t.MUTED)))
         rows += [self._box(key, NAMES[key], counts[key], game_icon(key, 28)) for key in NAMES if counts[key]]
+        rows.append(self._box(CREATED, tr('bank.created_history', 'Exchange history'), len(self.created_items),
+                              t.pixel_icon("clock", color=t.MUTED)))
+        favorited = sum(1 for e in (*self.items, *self.created_items) if e.id in self.favorites)
+        rows.append(self._box(FAVORITES, tr('bank.favorites', 'Favorites'), favorited,
+                              t.pixel_icon("star-filled", color=t.MUTED)))
         self.boxes.controls = rows
 
     def _box(self, key: str, label: str, count: int | str, icon: ft.Control) -> ft.Control:
@@ -214,13 +242,15 @@ class BankView:
     def _show(self, key: str) -> None:
         self.shown = key
         self.arriving = key == DEX     # the Pokedex grid is drawn anew each time it opens
-        if key == DEX and self.picking:
+        if key in (DEX, CREATED, FAVORITES) and self.picking:
             self._picking(False)
         self.render_boxes()
         self.render_grid()
         self.control.update()
         if key == DEX and not self.dex_names:
             threading.Thread(target=self._load_dex, daemon=True).start()
+        if key in (CREATED, FAVORITES) and not self.created_named:
+            threading.Thread(target=self._load_created_names, daemon=True).start()
 
     def _keep(self, name: str, key: str) -> None:
         setattr(self, name, key)
@@ -242,9 +272,18 @@ class BankView:
         self.render_grid()
         self.control.update()
 
+    def _entries(self) -> list[bank.Entry] | list[created.Entry]:
+        if self.shown == CREATED:
+            return self.created_items
+        if self.shown == FAVORITES:
+            return [e for e in (*self.items, *self.created_items) if e.id in self.favorites]
+        return self.items
+
     def _matches(self, entry: bank.Entry) -> bool:
         if self.only == "shiny" and not entry.shiny or self.only == "illegal" and entry.legal:
             return False
+        if self.shown in (CREATED, FAVORITES):
+            return self.only != "queued" and (not self.query or self.query in self._haystack(entry))
         if self.only == "queued" and entry.id not in self.queued:
             return False
         return self.shown in (ALL, entry.game) and (not self.query or self.query in self._haystack(entry))
@@ -255,7 +294,7 @@ class BankView:
         return " ".join((summary_text(entry.summary), entry.summary, NAMES.get(entry.game, entry.game))).casefold()
 
     def _shown(self) -> list[bank.Entry]:
-        return [e for e in self.items if self._matches(e)]
+        return [e for e in self._entries() if self._matches(e)]
 
     def render_grid(self) -> None:
         """Every tile stays in the grid and a filter only hides some: a hidden tile costs nothing on screen,
@@ -270,13 +309,22 @@ class BankView:
             self.render_actions()
             return
         shown = self._shown()
-        where = tr('bank.in_the_bank_f69744', 'in the bank') if self.shown == ALL else tr('bank.from_7f2df4', 'from {value0}', value0=NAMES[self.shown])
-        self.heading.value = (tr('bank.pokemon_3a4d02', '{value0} Pokemon {value1}', value0=len(shown), value1=where) if shown else
-                              tr('bank.nothing_matches', 'No Pokemon matches this search.') if (self.query or self.only != "any") and self.items else
-                              tr('bank.the_bank_is_empty_every_pokemon_a_trade_brings_in_lands_e05ff4', 'The bank is empty. Every Pokemon a trade brings in lands here, from any game.')
-                              + (tr('bank.drop_a_file_here', ' Drop a Pokemon file, a game save or a PKSM bank here to import what it holds.')
-                                 if drop.AVAILABLE else ""))
-        tiles = [self._tile(e, e.id in self.queued) for e in sorted(self.items, key=SORTS[self.sort])]
+        self.pick_button.visible, self.clear_history.visible = self.shown not in (CREATED, FAVORITES), self.shown == CREATED
+        if self.shown == CREATED:
+            heading = tr('bank.created_heading', 'Exchange history: {value0}', value0=len(shown)) if shown else \
+                tr('bank.no_created_yet', 'No exchange history yet. Pokemon created on the Games page and Mystery Gift copies leave a record here.')
+        elif self.shown == FAVORITES:
+            heading = tr('bank.favorites_heading', 'Favorites: {value0}', value0=len(shown)) if shown else \
+                tr('bank.no_favorites_yet', 'No favorites yet. Open the details of a Pokemon and choose Favorite; it appears here.')
+        else:
+            where = tr('bank.in_the_bank_f69744', 'in the bank') if self.shown == ALL else tr('bank.from_7f2df4', 'from {value0}', value0=NAMES[self.shown])
+            heading = (tr('bank.pokemon_3a4d02', '{value0} Pokemon {value1}', value0=len(shown), value1=where) if shown else
+                       tr('bank.nothing_matches', 'No Pokemon matches this search.') if (self.query or self.only != "any") and self._entries() else
+                       tr('bank.the_bank_is_empty_every_pokemon_a_trade_brings_in_lands_e05ff4', 'The bank is empty. Every Pokemon a trade brings in lands here, from any game.')
+                       + (tr('bank.drop_a_file_here', ' Drop a Pokemon file, a game save or a PKSM bank here to import what it holds.')
+                          if drop.AVAILABLE else ""))
+        self.heading.value = heading
+        tiles = [self._tile(e, e.id in self.queued) for e in sorted(self._entries(), key=SORTS[self.sort])]
         # On arrival a row or two a frame, the rest standing as skeleton cells; after that, at once.
         draw_in_steps(self.app, self.grid, tiles, GRID_STEP if self.arriving else None,
                       filler=lambda rest: [skeleton_tiles(1, 56) for _ in range(min(rest, GRID_STEP))])
@@ -351,9 +399,10 @@ class BankView:
         self._show(ALL)
 
     def _tile(self, entry: bank.Entry, queued: bool) -> ft.Control:
+        favorite = entry.id in self.favorites
         tile = self.tiles.get(entry.id)
-        if tile is None or tile.entry != entry or tile.queued != queued:
-            tile = self.tiles[entry.id] = Tile(self, entry, queued)
+        if tile is None or tile.entry != entry or tile.queued != queued or tile.favorite != favorite:
+            tile = self.tiles[entry.id] = Tile(self, entry, queued, favorite)
         self._paint(entry.id)
         tile.control.visible = self._matches(entry)
         return tile.control
@@ -384,6 +433,8 @@ class BankView:
             self.click(entry_id)
 
     def _picking(self, on: bool) -> None:
+        if on and self.shown in (CREATED, FAVORITES):
+            return
         self.picking = on
         self.picked.clear()
         self.picked_target = ""
@@ -594,11 +645,11 @@ class BankView:
         self.note.update()
         self.panes.show(2)
         entry = self._entry()
-        if entry and entry.id not in self.routes:
+        if entry and not isinstance(entry, created.Entry) and entry.id not in self.routes:
             threading.Thread(target=self._find_routes, args=(entry,), daemon=True).start()
 
     def _entry(self) -> bank.Entry | None:
-        return next((e for e in self.items if e.id == self.selected), None)
+        return next((e for e in self._entries() if e.id == self.selected), None)
 
     def _find_routes(self, entry: bank.Entry) -> None:
         trainer = self.app.settings.trainer(entry.game)
@@ -627,6 +678,9 @@ class BankView:
         entry = self._entry()
         if entry is None:
             self.detail.controls = [t.text(tr('bank.pick_a_pokemon_to_see_where_it_can_go_3b278b', 'Pick a Pokemon to see where it can go.'), 13, t.MUTED)]
+            return
+        if isinstance(entry, created.Entry):
+            self.render_created(entry)
             return
         head, rest = summary_parts(entry.summary)
         about = ft.Column([
@@ -660,7 +714,100 @@ class BankView:
             t.secondary_button(tr('bank.export_366489', 'Export'), lambda e: self.app.page.run_task(self._export, entry), "upload"),
             t.secondary_button(tr('bank.remove_c3812f', 'Remove'), lambda e: self._remove(entry), "trash"),
         ], spacing=8, wrap=True))
+        controls.append(self._favorite_button(entry.id))
         self.detail.controls = controls
+
+    def render_created(self, entry: created.Entry) -> None:
+        """A record the program made: when, from what, and where its file is; no trading tools."""
+        head, rest = summary_lines(entry.summary)
+        source = {"built": tr('bank.source_built', 'Pokemon builder'),
+                  "gift": tr('bank.source_gift', 'Mystery Gift')}.get(
+            entry.source, tr('bank.source_created', 'Created by the program'))
+        about = ft.Column([
+            t.text(head, 15, weight=ft.FontWeight.W_600),
+            t.text(rest, 12, t.MUTED),
+            ft.Row([game_icon(entry.game), t.text(tr('bank.created_in_game', 'Created in {value0}',
+                                                     value0=NAMES.get(entry.game, entry.game)), 12, t.SOFT)], spacing=6),
+            t.text(tr('bank.created_at', 'Created {value0}', value0=date_time(entry.created)), 12, t.FAINT),
+            t.badge(tr('bank.created_source', 'Source: {value0}', value0=source), t.BLUE, "sparkles"),
+            t.text(entry.path, 11, t.FAINT, selectable=True, font_family=t.MONO),
+        ], spacing=4, expand=True)
+        self.detail.controls = [
+            ft.Row([Sprite(self.app, entry.species_id, entry.shiny, size=SIZE).control, about],
+                   spacing=14, vertical_alignment=ft.CrossAxisAlignment.START),
+            ft.Row([self._favorite_button(entry.id),
+                    t.secondary_button(tr('bank.show_in_folder', 'Show in folder'),
+                                       lambda e: open_folder(os.path.dirname(entry.path)), "folder")],
+                   spacing=8, wrap=True),
+        ]
+
+    def _favorite_button(self, entry_id: str) -> ft.Control:
+        favorite = entry_id in self.favorites
+        return t.icon_button("star-filled" if favorite else "star", lambda e: self._favorite(entry_id),
+                             tooltip=tr('bank.unfavorite', 'Remove from favorites') if favorite
+                             else tr('bank.favorite', 'Favorite'),
+                             color=t.AMBER if favorite else t.MUTED)
+
+    def _load_created_names(self) -> None:
+        """Records without a sidecar get their species id from the game's name list."""
+        wanted = {(e.game, _species_name(e.species)) for e in self.created_items if not e.species_id}
+        if not wanted:
+            self.created_named = True
+            return
+        ids: dict[tuple[str, str], int] = {}
+        for game in {game for game, _ in wanted}:
+            try:
+                for item in SERVICE.species(game):
+                    ids[(game, _species_name(item["name"]))] = int(item["id"])
+            except (OSError, pokemon.BuilderError):
+                continue
+        changed = False
+        for index, entry in enumerate(self.created_items):
+            if entry.species_id:
+                continue
+            species_id = ids.get((entry.game, _species_name(entry.species)))
+            if species_id:
+                self.created_items[index] = replace(entry, species_id=species_id)
+                changed = True
+        self.created_named = True
+        if changed:
+            def done():
+                if self.visible and self.shown in (CREATED, FAVORITES):
+                    self.render_grid()
+                    self.control.update()
+            self.app.ui(done)
+
+    def _favorite(self, entry_id: str) -> None:
+        if entry_id in self.favorites:
+            self.favorites.discard(entry_id)
+        else:
+            self.favorites.add(entry_id)
+        created.save_favorites(self.favorites)
+        self.render_boxes()
+        self.render_grid()
+        self.render_detail()
+        self.control.update()
+
+    def _confirm_clear_history(self, e) -> None:
+        if not self.created_items:
+            return
+        count = len(self.created_items)
+
+        def done(e):
+            self.app.page.pop_dialog()
+            removed = created.clear(self.created_items)
+            self.favorites = created.favorites()
+            self.selected = ""
+            self.refresh()
+            self._say(tr('bank.history_cleared', 'Cleared {value0} records.', value0=removed), t.MUTED)
+
+        self.app.page.show_dialog(t.dialog(
+            title=t.text(tr('bank.clear_history_title', 'Clear the exchange history?'), 18),
+            content=t.text(tr('bank.clear_history_detail',
+                              'This deletes {value0} Pokemon files created in the program. If they are still queued for a trade, add them again after clearing.',
+                              value0=count), 13, t.MUTED, width=420),
+            actions=[t.button(tr('bank.cancel_19766e', 'Cancel'), lambda e: self.app.page.pop_dialog(), filled=False),
+                     t.button(tr('bank.clear_history', 'Clear records'), done, color=t.RED)]))
 
     def _battle(self, battle: dict) -> ft.Control:
         effort = {"evs": tr('bank.evs', 'EVs'), "avs": tr('bank.avs', 'AVs'), "gvs": tr('bank.gvs', 'GVs')}

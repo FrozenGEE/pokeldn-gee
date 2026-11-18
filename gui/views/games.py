@@ -22,6 +22,7 @@ from pokeldn.app.paths import SESSION
 from pokeldn.app.settings import VERSIONS as VERSIONS_OF
 from gui.views.settings import TRAINER_GAMES
 from gui.views.event_gifts import EventGiftPicker
+from gui.views.event_raids import EventRaidPicker
 from gui.views.pokemon import NAME_LISTS, VERSIONS, LinkCodePicker, NamePicker, OfferQueue, PokemonPicker
 from gui.views.raid_event import FOLDED, RaidEventPicker
 from gui.views.encounter import EncounterPicker
@@ -495,7 +496,7 @@ class GamesView:
                 out.append(t.card(item.label, note, trailing=control))
             elif kind == "field" and item.kind == "switch":
                 out.append(t.card(item.label, None, item.help, trailing=self.input(item)))
-            elif kind == "field" and item.kind == "pokemon" and item.queue > 1 and not item.events:
+            elif kind == "field" and item.kind == "pokemon" and item.queue > 1 and not (item.events or item.raids):
                 # "Add a trade" sits under the card, outside it.
                 queue = self.offer_queue(item)
                 queue.card = t.card(item.label, queue.control, self.description(item))
@@ -599,7 +600,7 @@ class GamesView:
                     self.sprites[field.key].show(int(v) if str(v).isdigit() else 0, self.shiny())
             return NamePicker(self.app, self.game.key, field.kind, value, picked,
                               optional=not field.default).control
-        if field.kind == "pokemon" and field.events:
+        if field.kind == "pokemon" and (field.events or field.raids):
             values = self.values
 
             def picked(chosen):
@@ -609,8 +610,9 @@ class GamesView:
                     values[field.key] = chosen
                     self.app.settings.save()
 
-            return EventGiftPicker(self.app, self.game.key, value, picked,
-                                   limit=field.queue).control
+            picker = EventRaidPicker if field.raids else EventGiftPicker
+            return picker(self.app, self.game.key, value, picked,
+                          limit=field.queue).control
         if field.kind == "pokemon" and field.queue > 1:
             return self.offer_queue(field).control
         if field.kind == "pokemon":
@@ -1158,9 +1160,9 @@ class SessionPanel:
         if key == self.last_trainer:
             return
         self.last_trainer = key
-        self.app.ui(lambda: self.app.settings.found(found))
+        self.app.ui(lambda: self.app.settings.adopt(found))
         tid, sid = console_trainer.shown(found["game"], found["tid"], found["sid"])
-        self.log.add(f"[app] {tr('games.trainer_found', 'Your trainer in {game}: trainer={name!r}, TID={tid}, SID={sid}. Settings, Your trainer, Find mine takes it.', game=console_trainer.title(found), name=found['ot'], tid=tid, sid=sid)}")
+        self.log.add(f"[app] {tr('games.trainer_found', 'Your trainer in {game}: trainer={name!r}, TID={tid}, SID={sid}. Settings, Your trainer now uses it.', game=console_trainer.title(found), name=found['ot'], tid=tid, sid=sid)}")
 
     def render_received(self, process) -> None:
         if self.run is None or self.run[0] is not process:

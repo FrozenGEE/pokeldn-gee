@@ -321,8 +321,8 @@ def test_the_other_switch_games_simulate_their_mystery_gifts_through_their_trade
 
 
 def test_every_game_lists_its_activities_in_one_order():
-    """Trade, Mystery Gift, then each raid kind, then the Union Circle: one list row each."""
-    order = ["trade", "gift", "max-raid", "lair", "tera-raid", "circle"]
+    """Trade, Mystery Gift, the event raids, then each raid kind, then the Union Circle: one list row each."""
+    order = ["trade", "gift", "event-raid", "max-raid", "lair", "tera-raid", "circle"]
     for game in GAMES:
         rows = [a.key for a in activities(game)]
         assert rows[:2] == ["trade", "gift"] and rows == sorted(rows, key=order.index), (game.key, rows)

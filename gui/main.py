@@ -31,6 +31,10 @@ from pokeldn.app.i18n import select, t as tr  # noqa: E402
 from pokeldn.app.settings import apply_staged, load as load_settings  # noqa: E402
 apply_staged()   # a restore's settings, before anything reads them (pokeldn.app.backup)
 _launch_settings = load_settings()
+from pokeldn_mod import bundled, github_mirror, navigation as mod_navigation, raid_gallery  # noqa: E402
+bundled.ensure(_launch_settings)          # the bundled Simplified pack, on and selected once
+raid_gallery.ensure()                     # the bundled raid event galleries, on the first launch
+github_mirror.select(_launch_settings.github_mirror)
 select(_launch_settings.app_language)
 
 import flet as ft  # noqa: E402
@@ -141,11 +145,13 @@ def main(page: ft.Page) -> None:
 
     def render_rail() -> None:
         fresh = [UPDATE] * bool(app.update and not (ANDROID or IOS))
+        pages = mod_navigation.visible(PAGES, app.settings.hidden_pages)
+        plugins = [PLUGINS] if mod_navigation.show_plugins(app.settings.hidden_pages) else []
         if t.compact:
-            tabs.controls = [item(p) for p in (*PAGES, *fresh, PLUGINS, SETTINGS)]
+            tabs.controls = [item(p) for p in (*pages, *fresh, *plugins, SETTINGS)]
             return
-        rail.controls = [item(p) for p in PAGES]
-        bottom.controls = [item(p) for p in (*fresh, PLUGINS, SETTINGS)]
+        rail.controls = [item(p) for p in pages]
+        bottom.controls = [item(p) for p in (*fresh, *plugins, SETTINGS)]
 
     def navigate(key: str, **kwargs) -> None:
         if key == "update":
@@ -169,8 +175,9 @@ def main(page: ft.Page) -> None:
     def shortcut(key: str) -> bool:
         """Cmd (macOS) or Ctrl with 1 to 6: the rail's pages in order; comma: Settings; Enter: Start; period: Stop
         (docs/gui.md, Keyboard shortcuts)."""
-        if key.isdigit() and 1 <= int(key) <= len(PAGES):
-            navigate(PAGES[int(key) - 1][0])
+        pages = mod_navigation.visible(PAGES, app.settings.hidden_pages)
+        if key.isdigit() and 1 <= int(key) <= len(pages):
+            navigate(pages[int(key) - 1][0])
         elif key in (",", "Comma"):
             navigate("settings")
         elif key in ("Enter", "Numpad Enter", ".", "Period") and current["key"] == "games":
@@ -226,7 +233,7 @@ def main(page: ft.Page) -> None:
     page.on_app_lifecycle_state_change = page.on_platform_brightness_change = \
         lambda e: ft.context.disable_auto_update()
     page.add(shell())
-    navigate("games")
+    navigate(mod_navigation.visible(PAGES, app.settings.hidden_pages)[0][0])
     if phone:
         compact_start(app)
         return

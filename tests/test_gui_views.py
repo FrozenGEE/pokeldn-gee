@@ -48,7 +48,8 @@ def test_options_the_new_species_cannot_have_are_dropped_before_a_build():
                    "forms": [{"id": 0, "name": ""}], "move_names": [],
                    "balls": [{"id": 2, "name": "Ultra Ball"}], "held": [{"id": 236, "name": "Light Ball"}],
                    "effort": {"kind": "evs", "max": 252, "total": 510}})
-    assert picker.value["options"] == {"ball": 2, "held_item": 236, "nature": 3}
+    # A fresh build starts at friendship 255 (the fork's default), so it joins the choices that stay.
+    assert picker.value["options"] == {"ball": 2, "held_item": 236, "nature": 3, "friendship": 255}
     assert shown == [picker.value["options"]]
 
 
@@ -783,8 +784,9 @@ def test_settings_keep_a_six_digit_switch_id_beside_the_five_digit_one(tmp_path,
     from pokeldn.app import settings as settings_module
 
     monkeypatch.setattr(settings_module, "PATH", tmp_path / "settings.json")
-    app = SimpleNamespace(settings=settings_module.Settings(tid=1, sid=2), update=None, update_state="",
-                          update_listeners=[], picker=None, page=None, ui=lambda fn: fn())
+    # The shared trainer card: a trainer per game is the default now and is tested on its own below.
+    app = SimpleNamespace(settings=settings_module.Settings(tid=1, sid=2, per_game_trainer=False), update=None,
+                          update_state="", update_listeners=[], picker=None, page=None, ui=lambda fn: fn())
     view = SettingsView(app)
 
     def walk(control):

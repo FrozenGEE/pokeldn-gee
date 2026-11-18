@@ -1,0 +1,169 @@
+"""The Event Raids card: the Pokemon Scarlet and Violet's event Tera Raids let a player catch --
+the 7-star "mightiest" series and the distribution raids such as the shiny Rayquaza -- from PKHeX's
+own raid tables (pokeldn.pokemon.Service.raid_events). A click adds a fresh legal copy, caught by the
+app's trainer, to the queue the trade host offers (docs/event_raids.md)."""
+from pokeldn.app.i18n import t as tr
+
+import threading
+
+import flet as ft
+
+from gui import theme as t
+from gui.views.event_gifts import BOX, FIT, PAGE, EventGiftPicker
+from gui.views.sprites import MINI, Sprite
+from gui.views.widgets import PixelActivity
+from gui.localization import SERVICE, error_message, summary_text, translate
+from pokeldn import pokemon as builder
+
+
+def facts(event: dict) -> str:
+    """The Pokemon: species, level, stars, Tera type and shininess."""
+    shiny = ("always" if event.get("shiny") == "always" else
+             "random" if event.get("shiny") == "random" else "")
+    parts = [translate(event["species"]), tr('event_gifts.lv_05ae97', 'Lv {value0}', value0=event['level']),
+             tr('event_raids.stars', '{value0}★', value0=event.get("stars", 0)),
+             tr('event_raids.mightiest', 'Mightiest') if event.get("kind") == "might" else "",
+             tr('event_gifts.tera_163a27', 'Tera {value0}', value0=translate(event['tera'])) if event.get("tera") else "",
+             {"always": tr("presentation.shiny", "shiny"),
+              "random": tr('event_gifts.may_be_shiny_5d8e28', 'may be shiny')}.get(shiny, "")]
+    return " · ".join(p for p in parts if p)
+
+
+def origin(event: dict) -> str:
+    """Whose it is, and the ball a caught raid boss goes in."""
+    return " · ".join(p for p in (tr('event_gifts.your_ot_b89e3b', 'Your OT'),
+                                  translate(event.get("ball", ""))) if p)
+
+
+def haystack(event: dict) -> str:
+    return " ".join([event["title"], facts(event), origin(event), *(translate(m) for m in event.get("moves", ())),
+                     str(event.get("stars", "")), str(event.get("kind", ""))]).casefold()
+
+
+class EventRaidPicker(EventGiftPicker):
+    """The gift card's queue and tiles, over PKHeX's event raid tables instead of its Mystery Gifts."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.search.hint_text = tr('event_raids.search_hint',
+                                   'Search: Charizard, Mightiest, Tera Dragon, shiny, 7...')
+
+    def _load(self) -> None:
+        try:
+            events, error = SERVICE.raid_events(self.game, self.app.settings.trainer(self.game)), ""
+        except Exception as exc:
+            events, error = [], error_message(exc) or type(exc).__name__
+
+        def show():
+            if error:
+                self.tiles.set([t.text(tr('event_raids.could_not_read', 'The raid events could not be read: {value0}',
+                                          value0=error), 12, t.RED, selectable=True)], single=True)
+            else:
+                self.events = events
+                self._render()
+            self._refresh()
+        self.app.ui(show)
+
+    def _render(self) -> None:
+        if self.events is None:
+            return
+        words = self.search.value.casefold().split()
+        matches = [e for e in self.events if all(w in haystack(e) for w in words)]
+        self.tiles.set([self._tile(e) for e in matches[:self.shown]])
+        if not matches:
+            self.tiles.set([t.text(tr('event_raids.no_match', 'No raid Pokemon matches.'), 12, t.MUTED)], single=True)
+        self.count.value = tr('event_raids.count', '{value0} of {value1} raid Pokemon',
+                              value0=len(matches), value1=len(self.events))
+        self.more.visible = len(matches) > self.shown
+        few = len(matches) <= FIT
+        self.box.height, self.scroller.scroll = (None, None) if few else (BOX, ft.ScrollMode.AUTO)
+
+    def _tile(self, event: dict) -> ft.Control:
+        chosen = sum(event["key"] == value.get("event") for value in self.values)
+        disabled = self.busy or (self.limit > 1 and len(self.values) >= self.limit)
+        shiny = event.get("shiny") == "always"
+        head = [t.text(translate(event["title"]), 13, weight=ft.FontWeight.W_600, max_lines=1,
+                       overflow=ft.TextOverflow.ELLIPSIS, expand=True)]
+        if shiny:
+            head.append(t.pixel_icon("sparkles", size=12, color=t.AMBER, tooltip=tr('event_gifts.shiny_039a0a', 'Shiny')))
+        if chosen and self.limit > 1:
+            head.append(t.text(tr('event_gifts.queued_3dddf6', '{value0} queued', value0=chosen), 11, t.BLUE))
+        lines = [ft.Row(head, spacing=6),
+                 t.text(facts(event), 12, t.SOFT, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                 t.text(origin(event), 12, t.MUTED, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)]
+        return ft.Container(ft.Row([
+            Sprite(self.app, event["species_id"], shiny, size=MINI, form=event.get("form_id", 0)).control,
+            ft.Column(lines, spacing=0, expand=True),
+        ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            padding=ft.Padding(10, 8, 10, 8), border_radius=10, tooltip=", ".join(event.get("moves", ())) or None,
+            border=ft.Border.all(1, t.BLUE if chosen else t.BORDER),
+            bgcolor=t.SELECTED if chosen else None, disabled=disabled, opacity=0.5 if disabled else 1.0,
+            on_click=lambda e, key=event["key"]: self._pick(key))
+
+    def _show_result(self) -> None:
+        if not self.values:
+            self.result.content = (t.text(tr('event_raids.choose',
+                                             'Choose up to {value0} raid Pokemon; they trade in this order.',
+                                             value0=self.limit), 12, t.MUTED) if self.limit > 1 else None)
+            return
+        if self.limit == 1:
+            self.result.content = self._result_card(self.values[0])
+            return
+        full = len(self.values) >= self.limit
+        note = (tr('event_raids.queued', '{value0} of {value1} raid Pokemon queued, traded in this order',
+                   value0=len(self.values), value1=self.limit)
+                + (tr('event_raids.queue_full_short', ' · queue full') if full else ""))
+        self.result.content = ft.Column([
+            t.text(note, 12, t.MUTED),
+            *[self._result_card(value, n) for n, value in enumerate(self.values, start=1)],
+        ], spacing=6)
+
+    def _pick(self, key: str) -> None:
+        """Makes a fresh caught copy and adds it to the queue, as the gift card does."""
+        if self.busy:
+            return
+        if self.limit > 1 and len(self.values) >= self.limit:
+            self.status.content = t.text(tr('event_raids.queue_full',
+                                            'The queue is full: one session carries at most {value0} Pokemon.',
+                                            value0=self.limit), 12, t.AMBER)
+            self._refresh()
+            return
+        self.busy = True
+        trainer = self.app.settings.trainer(self.game)
+        self.status.content = ft.Row([PixelActivity(tr('event_gifts.making_the_pokemon_3eb53d', 'Making the Pokemon')),
+                                      t.text(tr('event_raids.making_a_copy', 'Catching a fresh copy...'), 12, t.MUTED)],
+                                     spacing=8)
+        self._render()
+        self._refresh()
+
+        def work():
+            try:
+                info = SERVICE.raid_event(self.game, key, trainer)
+                value, error = {"file": info["file"], "event": key, "title": info["title"],
+                                "species": info["species_id"], "shiny": info["shiny"],
+                                "form_id": info.get("form_id", 0),
+                                "summary": builder.summary(info), "legal": info["legal"],
+                                "home_tracker": info.get("home_tracker", ""),
+                                "encounter": info.get("canonical", info)["encounter"],
+                                "moves": info.get("canonical", info)["moves"], "ot": info["ot"],
+                                "your_ot": info.get("your_ot", True)}, ""
+            except Exception as exc:
+                value, error = None, error_message(exc) or type(exc).__name__
+
+            def done():
+                self.busy = False
+                if value is None:
+                    self.status.content = t.text(error, 12, t.RED, selectable=True)
+                else:
+                    self.status.content = None
+                    if self.limit == 1:
+                        self.values = [value]
+                        self.on_change(dict(value))
+                    else:
+                        self.values.append(value)
+                        self.on_change([dict(v) for v in self.values])
+                    self._show_result()
+                self._render()
+                self._refresh()
+            self.app.ui(done)
+        threading.Thread(target=work, daemon=True).start()

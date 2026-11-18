@@ -21,6 +21,9 @@ MAX_BYTES = 1 << 20
 MAX_ENTRIES = 500
 BUILT_IN = "https://raw.githubusercontent.com/Decryptu/pokeldn-decrypt-plugins/main/" + FILE
 BUILT_IN_NAME = "Decrypt's plugins"
+# This fork also follows the community Chinese pack; it can be installed from Browse but not removed.
+ZH_SOURCE = "https://raw.githubusercontent.com/ZsyzLahz/pokeldn-zh-hans/HEAD/" + FILE
+ZH_NAME = "pokeLDN 中文语言包"
 SLUG = re.compile(r"([A-Za-z0-9-]{1,39})/([\w.-]{1,100})")
 GITHUB = re.compile(r"https://github\.com/([A-Za-z0-9-]{1,39})/([\w.-]{1,100}?)(?:\.git)?(?:/.*)?")
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -57,7 +60,7 @@ class Source:
 
     @property
     def built_in(self) -> bool:
-        return self.url == BUILT_IN
+        return self.url in (BUILT_IN, ZH_SOURCE)
 
     def entry(self, plugin_id: str) -> Entry | None:
         return next((e for e in self.entries if e.id == plugin_id), None)
@@ -134,16 +137,16 @@ def followed() -> list[str]:
         added = json.loads(_list_file().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         added = []
-    added = [u for u in added if isinstance(u, str) and allowed(u) and u != BUILT_IN] \
+    added = [u for u in added if isinstance(u, str) and allowed(u) and u not in (BUILT_IN, ZH_SOURCE)] \
         if isinstance(added, list) else []
-    return [BUILT_IN, *dict.fromkeys(added)]
+    return [BUILT_IN, ZH_SOURCE, *dict.fromkeys(added)]
 
 
 def _write(urls: list[str]) -> None:
     path = _list_file()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps([u for u in urls if u != BUILT_IN], indent=1), encoding="utf-8")
+    tmp.write_text(json.dumps([u for u in urls if u not in (BUILT_IN, ZH_SOURCE)], indent=1), encoding="utf-8")
     os.replace(tmp, path)
 
 
@@ -162,7 +165,7 @@ def add(text: str) -> Source:
 
 def remove(url: str) -> None:
     """Stops following a source; the plugins installed from it stay installed."""
-    if url == BUILT_IN:
+    if url in (BUILT_IN, ZH_SOURCE):
         raise SourceError("The built-in source cannot be removed.")
     with _lock:
         _write([u for u in followed() if u != url])
@@ -177,7 +180,7 @@ def cached(url: str) -> Source:
         source.fetched = float(stored.get("fetched", 0))
         return source
     except (OSError, ValueError, KeyError, TypeError, SourceError):
-        return Source(url, BUILT_IN_NAME if url == BUILT_IN else "")
+        return Source(url, BUILT_IN_NAME if url == BUILT_IN else ZH_NAME if url == ZH_SOURCE else "")
 
 
 def fetch(url: str) -> Source:

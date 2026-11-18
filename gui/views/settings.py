@@ -91,6 +91,7 @@ class SettingsView:
         self.app.settings.save()
 
     def render(self) -> None:
+        from pokeldn_mod.settings_ext import controls as _fork_controls
         s = self.app.settings
         home = lambda: os.path.expanduser("~")   # noqa: E731
         keys = PathField(self.app.picker, home, s.keys, "file", ("keys",), self._keys)
@@ -179,6 +180,7 @@ class SettingsView:
                 self.backup_state,
             ], spacing=8),
                    tr('settings.backup_detail', 'One file with your settings, the bank, received and built Pokemon, saves, GTS listings and macros. Your console keys and plugins are never in it.')),
+            *_fork_controls(self),
             section(tr('settings.bug_reports_aa0e58', 'Bug reports')),
             entry(tr('settings.record_every_session_f5f9d8', 'Record every session'), ft.Row([t.button(tr('settings.open_the_records_6fade1', 'Open the records'), lambda e: open_folder(
                 str(SESSION / "captures")), "folder", filled=False)]),

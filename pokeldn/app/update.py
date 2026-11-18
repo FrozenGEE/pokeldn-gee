@@ -210,6 +210,8 @@ def checksums(text: str) -> dict[str, str]:
 
 
 def _open(url: str, timeout: float = 30.0):
+    from pokeldn_mod import github_mirror
+    url = github_mirror.apply(url)
     def allowed(address):
         parts = urllib.parse.urlsplit(address)
         return (parts.scheme == "https" and bool(parts.hostname) and not parts.username and not parts.password
