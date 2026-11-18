@@ -587,15 +587,18 @@ def segmented(options: list[tuple[str, str, str]], value: str, on_change, wrap: 
     is the track. `wrap` lets a long one break onto a second line: each capsule is then sized by its padding,
     since a centred one fills the line."""
     row = ft.Row(spacing=0, tight=True, wrap=wrap, run_spacing=4)
-    size = ({"padding": ft.Padding(12, 8, 14, 8)} if wrap else
+    # A wrapped switcher sits in a card, not the toolbar: on a phone its capsules shrink instead of the label
+    # moving beside them, which keeps the card's own look.
+    tight = compact and wrap
+    size = ({"padding": ft.Padding(9, 6, 10, 6) if tight else ft.Padding(12, 8, 14, 8)} if wrap else
             {"height": TOOLBAR_ITEM, "padding": ft.Padding(12, 0, 14, 0), "alignment": ft.Alignment.CENTER})
 
     def render(selected):
         row.controls = [
             ft.Container(ft.Row([
                 pixel_icon(icon, color=BLUE if key == selected else FAINT),
-                text(label, 12, TEXT if key == selected else MUTED, weight=ft.FontWeight.W_600),
-            ], spacing=6, tight=True), border_radius=TOOLBAR_ITEM / 2, **size,
+                text(label, 11 if tight else 12, TEXT if key == selected else MUTED, weight=ft.FontWeight.W_600),
+            ], spacing=4 if tight else 6, tight=True), border_radius=TOOLBAR_ITEM / 2, **size,
                 bgcolor=ft.Colors.with_opacity(0.14, "#FFFFFF") if key == selected else None,
                 on_click=lambda e, k=key: pick(k))
             for key, label, icon in options]
@@ -609,16 +612,12 @@ def segmented(options: list[tuple[str, str, str]], value: str, on_change, wrap: 
     return ft.Container(row, bgcolor=TRACK, border_radius=TOOLBAR_ITEM / 2 + 3, padding=3) if track else row
 
 
-def choice_row(label: str, options: list[tuple[str, str, str]], value: str, on_change) -> ft.Control:
+def choice_row(label: str, options: list[tuple[str, str, str]], value: str, on_change) -> ft.Column:
     """A labelled capsule switcher on a card: one of a few ways to run the same thing (Hosts / Joins)."""
-    chips = segmented(options, value, on_change, wrap=True)
-    if compact:
-        # A phone stacked the label over the capsules for every choice, which ate the card: the label sits
-        # beside them, and the choices share a line while they fit.
-        return ft.Row([text(label, 11, MUTED), chips], spacing=8, wrap=True,
-                      vertical_alignment=ft.CrossAxisAlignment.CENTER)
-    # No aligned Container around the label: alignment fills the width, and the rows sit side by side.
-    return ft.Column([text(label, 11, MUTED), chips], spacing=4, tight=True)
+    # No aligned Container around the label: alignment fills the width, and the rows sit side by side. On a
+    # phone the capsules themselves shrink (segmented), so the label stays above them.
+    return ft.Column([text(label, 11, MUTED), segmented(options, value, on_change, wrap=True)],
+                     spacing=2 if compact else 4, tight=True)
 
 
 def choice_field(options: list[tuple[str, str]], value: str, on_change) -> ft.Container:
