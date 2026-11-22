@@ -723,6 +723,9 @@ STATS = (("hp", tr('pokemon.hp_9449a7', 'HP')), ("atk", tr('pokemon.atk_f231c4',
 EFFORT = {"evs": tr('pokemon.evs_3f8987', 'EVs'), "avs": tr('pokemon.avs_a495d3', 'AVs'), "gvs": tr('pokemon.effort_levels_9996e7', 'Effort levels')}
 GENDERS = (("0", tr('pokemon.male_03f8c1', 'Male')), ("1", tr('pokemon.female_e8cca8', 'Female')))
 ANY = "-"
+# The two size marks are each other's opposite and follow the scale: Mini only at 0, Jumbo only at 255.
+SIZE_RIBBONS = {"RibbonMarkMini": 0, "RibbonMarkJumbo": 255}
+OPPOSITE_RIBBON = {"RibbonMarkMini": "RibbonMarkJumbo", "RibbonMarkJumbo": "RibbonMarkMini"}
 # Alcremie's sweets, its form argument 0 to 6 (services/pkhex Wish.Sweets).
 SWEETS = (tr('pokemon.sweet_strawberry', 'Strawberry'), tr('pokemon.sweet_berry', 'Berry'), tr('pokemon.sweet_love', 'Love'),
           tr('pokemon.sweet_star', 'Star'), tr('pokemon.sweet_clover', 'Clover'), tr('pokemon.sweet_flower', 'Flower'),
@@ -938,6 +941,9 @@ class RibbonPanel:
         picks = chosen.setdefault("ribbons", {})
         if value:
             picks[ribbon["id"]] = value
+            other = OPPOSITE_RIBBON.get(ribbon["id"])
+            if other:     # the two size marks are exclusive: one is 0, the other 255
+                picks.pop(other, None)
         else:
             picks.pop(ribbon["id"], None)
         if not picks:
@@ -948,6 +954,9 @@ class RibbonPanel:
         picker, path = self.picker, self.picker.value.get("file")
         on = self._on(ribbon, bool(path), self.picks())
         value = 0 if on else (ribbon["legal"] or ribbon["top"])
+        if not path and not on and ribbon["id"] in SIZE_RIBBONS:
+            # Picking a size mark writes its scale into the form: Mini 0, Jumbo 255, the other dropped.
+            picker.options.set_size(SIZE_RIBBONS[ribbon["id"]])
         if not path:
             self._pick(ribbon, value)
             picker.on_change(dict(picker.value))
@@ -1375,6 +1384,7 @@ class OfferOptions:
             self.chosen["friendship"] = 255
         elif group == "size":
             self.chosen["size"] = 255
+            self._size_marks(255)
         else:
             effort = found["effort"]
             left = effort.get("total") or effort["max"] * 6
@@ -1393,36 +1403,62 @@ class OfferOptions:
         if not species:
             return
         known = self.six_ok.get((species, form))
-        if known is True:
-            return self._six_apply()
         if known is False:
             return self._six_refused()
+        before = dict(self.chosen.get("ivs") or {})
+        self._six_apply()     # at once: the probe only takes them back when the encounter fixes them
+        if known is True:
+            return
+
+        def probe():
+            try:
+                return SERVICE.can_six(self.picker.game, species, self.picker.owner(),
+                                       VERSIONS.get(self.picker.version, ""), form)
+            except Exception:     # an older helper without can_six, or no service at all
+                return None
+
+        def refused():
+            self.six_ok[(species, form)] = False
+            if before:
+                self.chosen["ivs"] = before
+            else:
+                self.chosen.pop("ivs", None)
+            self._fill_fields()
+            self._six_refused()
+
+        if getattr(self.picker, "app", None) is None:   # a form shown without an app (a test): plainly
+            possible = probe()
+            if possible is False:
+                refused()
+            elif possible is not None:
+                self.six_ok[(species, form)] = True
+            return
 
         def work():
-            try:
-                possible = SERVICE.can_six(self.picker.game, species, self.picker.owner(),
-                                           VERSIONS.get(self.picker.version, ""), form)
-            except Exception:     # an older helper without can_six, or no service at all
-                possible = None
-
-            def show():
-                if possible is False:
-                    self.six_ok[(species, form)] = False
-                    self._six_refused()
-                else:
-                    if possible is not None:
-                        self.six_ok[(species, form)] = True
-                    self._six_apply()
-            self.picker.app.ui(show)
+            possible = probe()
+            if possible is False:
+                self._ui(refused)
+            elif possible is not None:
+                self.six_ok[(species, form)] = True
         threading.Thread(target=work, daemon=True).start()
+
+    def _ui(self, function) -> None:
+        """Runs on the app's UI loop, or at once where the form is shown without one (a test)."""
+        app = getattr(self.picker, "app", None)
+        if app is not None and hasattr(app, "ui"):
+            app.ui(function)
+        else:
+            function()
 
     def _six_apply(self) -> None:
         self.chosen["ivs"] = dict.fromkeys([stat for stat, _ in STATS], 31)
         self._fill_fields()
 
     def _six_refused(self) -> None:
-        self.picker._message(tr('pokemon.ivs_6v_impossible',
-                                'This Pokemon cannot be 6V: its encounter fixes its IVs.'), t.AMBER)
+        message = getattr(self.picker, "_message", None)
+        if message is not None:
+            message(tr('pokemon.ivs_6v_impossible',
+                       'This Pokemon cannot be 6V: its encounter fixes its IVs.'), t.AMBER)
         try:
             self.control.update()
         except RuntimeError:
@@ -1445,7 +1481,28 @@ class OfferOptions:
             self.chosen.pop(group, None)
         else:
             self.chosen[group] = 0
+        if group == "size":
+            self._size_marks(self.chosen.get("size"))
         self._fill_fields()
+
+    def _size_marks(self, size) -> None:
+        """Mini only at scale 0 and Jumbo only at 255, never both: a picked mark for another size is
+        dropped as the size changes (WearAll takes the scale the build actually has)."""
+        picks = self.chosen.get("ribbons") or {}
+        dropped = [mark for mark, at in SIZE_RIBBONS.items() if mark in picks and size != at]
+        if not dropped:
+            return
+        for mark in dropped:
+            picks.pop(mark, None)
+        if not picks:
+            self.chosen.pop("ribbons", None)
+        self.picker.ribbons.redraw()
+
+    def set_size(self, size: int) -> None:
+        """Fills the size box from a picked size mark: Mini sets 0, Jumbo sets 255."""
+        self.chosen["size"] = size
+        self._fill_fields()
+        self._size_marks(size)
 
     def _max_pill(self, group: str, tip: str = "") -> ft.Control:
         # Effort gets Template rather than Max: a published spread when the species has one, else the local
@@ -1699,6 +1756,8 @@ class OfferOptions:
             else:
                 self.chosen.pop(key, None)
             t.mark_invalid(e.control, bool(raw) and key not in self.chosen)
+            if key == "size":
+                self._size_marks(self.chosen.get("size"))
             self._label()
             self.control.update()
         current = self.chosen.get(key)

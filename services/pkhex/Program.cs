@@ -1137,6 +1137,14 @@ static partial class Program
                 // until one is tapped, and never an egg.
                 if (RandomMark(r))
                     continue;
+                // The two size marks record a wild catch's scale, never both: Mini only at 0, Jumbo only
+                // at 255, and neither at any other scale.
+                if (r.Name is "RibbonMarkMini" or "RibbonMarkJumbo")
+                {
+                    var scale = ScaleOf(pk);
+                    if (scale != (r.Name == "RibbonMarkMini" ? byte.MinValue : byte.MaxValue))
+                        continue;
+                }
                 SetRibbon(pk, r, top);
                 pk.RefreshChecksum();
                 if (!Accepted(pk, new LegalityAnalysis(pk)))
@@ -1146,6 +1154,14 @@ static partial class Program
                 }
             }
         }
+
+        // The scale a record carries: Gen 9's own, or the older height scalar (0 mini, 255 jumbo).
+        static byte? ScaleOf(PKM pk) => pk switch
+        {
+            IScaledSize3 sized => sized.Scale,
+            IScaledSize sized => sized.HeightScalar,
+            _ => null,
+        };
 
         // A mark in PKHeX's one-of run: MarkLunchtime (正午之证) to MarkSlump (不振之证).
         static bool RandomMark(RibbonInfo r) =>

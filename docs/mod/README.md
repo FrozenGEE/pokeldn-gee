@@ -89,6 +89,11 @@ recipe for comparing against the next release.
   Scarlet/Violet the Paldea ribbons and wild marks, Let's Go and Z-A none. **Sword/Shield's wild marks
   are left out on purpose**: PKHeX accepts them on a SwSh record, but they reach that game through
   HOME, and pokeldn trades straight to the console.
+- The **size marks** follow the scale and exclude each other: a build at size 0 wears only
+  **小不点之证**, at 255 only **巨大之证**, and at any other size neither (`WearAll` and the form's
+  `_size_marks`). Tapping one in the ribbon panel writes 0 or 255 into the size box and drops the
+  other; changing the size drops a mark that no longer matches, so a build never carries the illegal
+  one.
 - The **Markings** (标记) row under the effort values writes the summary shapes: four shapes
   (circle, triangle, square, heart) marked or not in FireRed/LeafGreen and Ruby/Sapphire/Emerald,
   and six (adding star and diamond) from Sword/Shield on, where a tap cycles unmarked → blue → pink.

@@ -1545,6 +1545,28 @@ def test_a_raid_card_tells_a_shiny_jumbo_boss_by_its_title_and_tags():
         assert [c.tooltip for c in card if isinstance(c, ft.Image) and c.tooltip] == ["Shiny", "Jumbo mark"]
 
 
+@pytest.mark.parametrize("size, kept", [(0, "RibbonMarkMini"), (255, "RibbonMarkJumbo"), (100, None)])
+def test_size_marks_follow_the_size_and_one_drops_the_other(size, kept):
+    """Mini only at scale 0 and Jumbo only at 255: changing the size drops a mark for another scale,
+    so a build never carries the illegal one."""
+    value = {"options": {"ribbons": {"RibbonMarkMini": 1, "RibbonMarkJumbo": 1}}}
+    picker = SimpleNamespace(value=value)
+    options = pokemon.OfferOptions(picker)
+    picker.ribbons = SimpleNamespace(redraw=lambda: None)
+    options._size_marks(size)
+    assert options.chosen.get("ribbons", {}) == ({kept: 1} if kept else {})
+
+
+def test_picking_one_size_mark_takes_the_other_off():
+    value = {"options": {}}
+    picker = SimpleNamespace(value=value)
+    picker.options = SimpleNamespace(chosen=value["options"], relabel=lambda: None)
+    panel = pokemon.RibbonPanel(picker)
+    panel._pick({"id": "RibbonMarkJumbo"}, 1)
+    panel._pick({"id": "RibbonMarkMini"}, 1)
+    assert value["options"]["ribbons"] == {"RibbonMarkMini": 1}
+
+
 def test_the_random_seed_button_keeps_a_seed_that_gives_a_boss(monkeypatch):
     """A random seed is only taken when the context turns it into a raid with a Pokemon the tables
     name, so the card under it always shows one."""
