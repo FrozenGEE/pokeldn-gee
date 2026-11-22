@@ -94,6 +94,7 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | 标记（Markings）行、全蓝/全红/清除、设置里的默认标记（含自定义） | `gui/views/pokemon.py` `_markings`; `pokeldn_mod/markings_ext.py`; `services/pkhex` `Wish.Markings`; `settings.default_markings`/`custom_markings` |
 | 搜索优先下拉（种类/携带道具/活动坑奖励）：点击不展开、输入才出现，全角折叠匹配（pp → ＰＰ提升剂）；个体值 `清除` 回到 `-` | `gui/views/searchbox.py`, `gui/views/pokemon.py`, `gui/views/rewards.py` |
 | 神兽/幻兽不再自动戴全部缎带 | `services/pkhex` `WearAll`/`LegendarySpecies` |
+| **6V 只在合法时生效**：无法 6V 的神兽/幻兽（固定个体）按钮不改数值并提示 | `services/pkhex` `can_six`, `pokeldn/pokemon.py` `can_six`, `gui/views/pokemon.py` `_six` |
 | 神秘礼物 **一键拉满**（满级、PP、TR、友好度、回忆招式、缎带，PKHeX 拒绝的项跳过；交易时为接收存档重新制作的副本同样拉满） | `gui/views/event_gifts.py`; `services/pkhex` `Finish`; `pokeldn/pokemon.py` `gift_event(maxed=)`; `pokeldn/receiver_gift.py` `--gift-max`; `pokeldn/app/command.py`; `settings.gift_maxed` |
 | **宝可梦/道具/球/缎带图标内置**（普通+异色、各形态；首次启动后台解包到缓存，玩家已有文件不覆盖） | `pokeldn_mod/icons_bundle.py`, `pokeldn_mod/bundled/icons.zip`, `gui/main.py` |
 

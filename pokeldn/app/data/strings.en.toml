@@ -1488,6 +1488,7 @@
 "pokemon.ivs_0_spe_tip" = "Speed IV 0."
 "pokemon.ivs_39e3d6" = "IVs"
 "pokemon.ivs_6v" = "6V"
+"pokemon.ivs_6v_impossible" = "This Pokemon cannot be 6V: its encounter fixes its IVs."
 "pokemon.ivs_6v_tip" = "Every IV at 31"
 "pokemon.ivs_clear_tip" = "Empty: the encounter's own IVs."
 "pokemon.jigglypuff_1bbcc9" = "Jigglypuff"

@@ -2074,3 +2074,4 @@
 "event_gifts.remaking_queued" = "正在重新生成已排队的礼物…"
 "pokemon.ivs_clear_tip" = "清空：使用遭遇本身的个体值。"
 "search.no_match" = "没有匹配项"
+"pokemon.ivs_6v_impossible" = "这只宝可梦不能 6V：它的遭遇固定了个体值。"

@@ -122,6 +122,10 @@ recipe for comparing against the next release.
   they are asked for (a full menu was what made those forms lag). Matching folds character width, so
   `pp` finds PKHeX's full-width `ＰＰ提升剂` and `ＰＰ极限提升剂`. Reward rows pass `typeahead=True`
   to `NamePicker`; every other picker keeps its normal menu.
+- **6V is only set where a legal build has it** (`can_six` in `services/pkhex/Program.cs`): the
+  build form's 6V pill probes that species and form first, and a legendary or mythical whose card
+  fixes its IVs (Jirachi, Celebi, Victini, Genesect, Magearna under Scarlet/Violet, for one) keeps
+  its boxes and the form says why instead of making an impossible build.
 - **Legendary and mythical Pokemon get no automatic ribbons** (`LegendarySpecies` in
   `services/pkhex/Program.cs`): `WearAll` leaves a record of one as it is instead of wearing every
   ribbon PKHeX would accept. An event card's own ribbons stay; the ribbons panel still takes a pick.

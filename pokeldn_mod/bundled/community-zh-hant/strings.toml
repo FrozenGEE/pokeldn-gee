@@ -2074,3 +2074,4 @@
 "event_gifts.remaking_queued" = "正在重新產生已排隊的禮物…"
 "pokemon.ivs_clear_tip" = "清空：使用遭遇本身的個體值。"
 "search.no_match" = "沒有符合的項目"
+"pokemon.ivs_6v_impossible" = "這隻寶可夢不能 6V：牠的遭遇固定了個體值。"
