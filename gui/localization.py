@@ -110,6 +110,24 @@ class DisplayService(pokemon.Service):
         super().__init__()
         self._caches: dict[str, dict] = {}
 
+    # Settings writes the switches to pokemon.SERVICE; the GUI reads them here, so a build's
+    # illegal values are treated alike on both sides (pokeldn.pokemon.Service._ask carries them).
+    @property
+    def allow_illegal(self) -> bool:
+        return pokemon.SERVICE.allow_illegal
+
+    @allow_illegal.setter
+    def allow_illegal(self, value: bool) -> None:
+        pokemon.SERVICE.allow_illegal = value
+
+    @property
+    def bank_illegal(self) -> bool:
+        return pokemon.SERVICE.bank_illegal
+
+    @bank_illegal.setter
+    def bank_illegal(self, value: bool) -> None:
+        pokemon.SERVICE.bank_illegal = value
+
     @property
     def species_cache(self) -> dict:
         return self._caches.setdefault(i18n.locale(), {})

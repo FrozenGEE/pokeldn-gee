@@ -447,6 +447,18 @@ def test_the_max_buttons_build_a_legal_record_with_their_values(service, monkeyp
     assert all(iv == 31 or trained for iv, trained in zip(f["ivs"], f["hyper_trained"]))
 
 
+def test_allow_non_legal_sends_an_effort_value_of_255(service, monkeypatch):
+    """The record stores an effort value in a byte: Allow non-legal passes 255 and a total past 510,
+    which PKHeX marks; with it off the same build is refused."""
+    monkeypatch.setattr(service, "allow_illegal", False)
+    with pytest.raises(pokemon.BuilderError):
+        service.make("sv", 25, TRAINER, options={"effort": {"hp": 255}})
+    monkeypatch.setattr(service, "allow_illegal", True)
+    built = service.make("sv", 25, TRAINER, options={"effort": {"hp": 255}})
+    read = service.import_file("sv", built["file"])
+    assert not built["legal"] and read["battle"]["effort"][0] == 255
+
+
 def test_sword_gigantamax_and_dynamax_level_land_in_the_record(service):
     """PK8 keeps the Gigantamax factor at 0x16 bit 4 and the Dynamax level at 0x90 [PKHeX G8PKM]."""
     listed = service.options("swsh", 6, TRAINER)

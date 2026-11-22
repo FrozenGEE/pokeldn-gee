@@ -2071,3 +2071,5 @@
 "pokemon.ribbons_clear_all_e4d7a2" = "清除"
 "pokemon.ribbons_clear_all_tip_9f3b84" = "清除全部缎带"
 "raid_partners.pick_this_pair_b3c1a7" = "选择这对伙伴"
+"settings.fixed_illegal" = "非法构建使用 POKELDN"
+"settings.fixed_illegal_detail" = "PKHeX 判定非法的宝可梦会改用 POKELDN 和全 5 的 ID（GBA 55555/55555，其他游戏显示 055555），标记全部红色，不使用你自己的训练家 ID。合法构建仍用你的训练家。"

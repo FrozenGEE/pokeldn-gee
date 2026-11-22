@@ -297,6 +297,15 @@ class PokemonPicker:
             self.control.update()
         self.app.ui(show)
 
+    def _fixed_options(self, options: dict) -> dict:
+        """The options of an illegal build: every summary marking red (marked where the game has no
+        colour), which is what the POKELDN identity ships with."""
+        marks = (self.options.found or {}).get("markings")
+        if not marks:
+            return options
+        value = 2 if marks.get("mode") == "color" else 1
+        return {**options, "markings": [value] * int(marks.get("count") or 6)}
+
     def _build(self, e) -> None:
         if not self.value.get("species"):
             self._message(tr('pokemon.pick_a_species_first_48ebb5', 'Pick a species first.'), t.RED)
@@ -325,6 +334,14 @@ class PokemonPicker:
                 ribbons = options.pop("ribbons", None)    # the panel's picks, put back on every build
                 info = SERVICE.make(self.game, self.value["species"], self.owner(), level, bool(self.value.get("shiny")),
                                     self.value.get("nickname", ""), VERSIONS.get(self.version, ""), options)
+                settings = getattr(self.app, "settings", None)
+                if not info["legal"] and getattr(settings, "fixed_illegal", False):
+                    # An illegal build never carries the player's own ID: it is remade as POKELDN with
+                    # IDs of all fives and its summary markings all red (settings.fixed_trainer).
+                    fixed = settings.fixed_trainer(self.game)
+                    info = SERVICE.make(self.game, self.value["species"], fixed, level,
+                                        bool(self.value.get("shiny")), self.value.get("nickname", ""),
+                                        VERSIONS.get(self.version, ""), self._fixed_options(options))
                 dropped = []
                 if ribbons:
                     info, dropped = wear_ribbons(self.game, info, ribbons)
@@ -730,6 +747,7 @@ STATS = (("hp", tr('pokemon.hp_9449a7', 'HP')), ("atk", tr('pokemon.atk_f231c4',
 EFFORT = {"evs": tr('pokemon.evs_3f8987', 'EVs'), "avs": tr('pokemon.avs_a495d3', 'AVs'), "gvs": tr('pokemon.effort_levels_9996e7', 'Effort levels')}
 GENDERS = (("0", tr('pokemon.male_03f8c1', 'Male')), ("1", tr('pokemon.female_e8cca8', 'Female')))
 ANY = "-"
+BYTE_MAX = 255     # what an effort value's byte holds, past the games' 252: Allow non-legal sends it
 # The two size marks are each other's opposite and follow the scale: Mini only at 0, Jumbo only at 255.
 SIZE_RIBBONS = {"RibbonMarkMini": 0, "RibbonMarkJumbo": 255}
 OPPOSITE_RIBBON = {"RibbonMarkMini": "RibbonMarkJumbo", "RibbonMarkJumbo": "RibbonMarkMini"}
@@ -1837,11 +1855,17 @@ class OfferOptions:
         def changed(e, stat):
             values = self.chosen.setdefault(group, {})    # Max puts a new dict here
             raw = e.control.value.strip()
-            if raw.isdigit() and int(raw) <= top:
+            # Allow non-legal sends what the record can store: an EV of 255 past the game's 252/510
+            # rules, which stays red and lets PKHeX mark the build.
+            allowed = SERVICE.allow_illegal
+            ceiling = BYTE_MAX if group == "effort" and allowed else top
+            if raw.isdigit() and int(raw) <= ceiling:
                 values[stat] = int(raw)
             else:
                 values.pop(stat, None)
-            t.mark_invalid(e.control, bool(raw) and stat not in values)
+            over = bool(group == "effort" and allowed and stat in values and (
+                values[stat] > top or (total and sum(values.values()) > total)))
+            t.mark_invalid(e.control, (bool(raw) and stat not in values) or over)
             if not values:
                 self.chosen.pop(group, None)
             else:
@@ -1891,8 +1915,9 @@ class OfferOptions:
         self.control.update()
 
     def problem(self) -> str:
-        """Why the options cannot be sent as they stand, or an empty string."""
-        if self.total and sum(self.chosen.get("effort", {}).values()) > self.total:
+        """Why the options cannot be sent as they stand, or an empty string. Under Allow non-legal a
+        total past the game's cap is sent anyway, red, and PKHeX marks the build."""
+        if not SERVICE.allow_illegal and self.total and sum(self.chosen.get("effort", {}).values()) > self.total:
             return tr('pokemon.evs_add_up_to_at_most_641daf', 'EVs add up to at most {value0}.', value0=self.total)
         return ""
 

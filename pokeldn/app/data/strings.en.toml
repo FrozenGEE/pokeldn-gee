@@ -1940,6 +1940,8 @@
 "settings.find_mine_none_gba" = "No FireRed or LeafGreen trainer read yet. Trade with your game, or open Mystery Gift with it, then press Find mine again."
 "settings.find_mine_none_switch" = "No Switch trainer read yet. Do one trade with your game, offering a Pokemon you caught yourself, then press Find mine again."
 "settings.finish_the_current_run_or_board_check_before_clearing_l_0e8d2c" = "Finish the current run or board check before clearing local files."
+"settings.fixed_illegal" = "Illegal builds use POKELDN"
+"settings.fixed_illegal_detail" = "A Pokemon PKHeX finds illegal is remade as POKELDN with all-fives IDs (55555/55555 on GBA, 055555 elsewhere) and all-red markings instead of your own trainer ID. A legal build keeps your trainer."
 "settings.found_b0ee31" = "Found"
 "settings.free_space_used_by_session_records_logs_temporary_offer_f7ffba" = "Free space used by session records, logs, temporary offers and unused built Pokemon. Your received Pokemon, selected offers, keys, firmware and settings are kept."
 "settings.freed_files_removed_abb414" = "Freed {value0} · {value1} files removed."

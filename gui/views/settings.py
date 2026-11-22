@@ -135,6 +135,8 @@ class SettingsView:
             entry(tr('settings.bank_illegal', 'Import non-legal Pokemon into the bank'), None,
                    tr('settings.bank_illegal_detail', "Keep a Pokemon PKHeX finds illegal when you import a file or a save into your bank, marked Not legal. Moving it to a game or trading it still needs Allow non-legal Pokemon. The GTS takes legal Pokemon only."),
                    trailing=t.switch(s.bank_illegal, lambda e: self._bank_illegal(e.control.value))),
+            switch("fixed_illegal", tr('settings.fixed_illegal', 'Illegal builds use POKELDN'),
+                   tr('settings.fixed_illegal_detail', "A Pokemon PKHeX finds illegal is remade as POKELDN with all-fives IDs (55555/55555 on GBA, 055555 elsewhere) and all-red markings instead of your own trainer ID. A legal build keeps your trainer.")),
             entry(tr('settings.pokemon_sprites_bba928', 'Pokemon sprites'), ft.Row([t.button(tr('settings.clear_the_cache_883bc1', 'Clear the cache'), self._clear_sprites, "refresh",
                                                         filled=False), self.sprite_state], spacing=10),
                    tr('settings.pixel_art_sprites_come_from_pokeapi_and_are_kept_on_thi_a49320', 'Pixel-art sprites come from PokeAPI and are kept on this computer after the first download. The app works without them.'),

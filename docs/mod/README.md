@@ -94,6 +94,10 @@ recipe for comparing against the next release.
   re-reads the list with the picks in the throwaway build, so a mark or ribbon a pick excludes
   disappears. The header's **全部 / All** pill wears every legal ribbon and **清除 / Clear** takes
   every removable one off, on the next build or on the built record in one step.
+- **Allow non-legal** is on by default, and an illegal build never keeps the player's own ID: it is
+  remade as POKELDN with IDs of all fives (55555/55555 on GBA, 055555 elsewhere) in English, its
+  summary markings all red, and an effort value may run to the record's 255 past the 252/510
+  rules -- red in the form, and PKHeX marks the build (Settings' *Illegal builds use POKELDN*).
 - The **size marks** follow the scale and exclude each other: a build at size 0 wears only
   **小不点之证**, at 255 only **巨大之证**, and at any other size neither (`WearAll` and the form's
   `_size_marks`). Tapping one in the ribbon panel writes 0 or 255 into the size box and drops the

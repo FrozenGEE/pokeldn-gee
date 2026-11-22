@@ -2663,8 +2663,10 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
         int? Number(string key) => o?[key] is { } v ? (int)v : null;
         var ivs = Read("ivs");
         var effort = Read("effort");
-        if (ivs.Any(v => v > 31) || effort.Any(v => v > 252))
-            throw new ArgumentException("An IV is at most 31 and an effort value at most 252.");
+        // The record stores an effort value in a byte: 255 is the ceiling here, and whether the game's
+        // 252/510 rules accept it is PKHeX's call (Allow non-legal builds it when they do not).
+        if (ivs.Any(v => v > 31) || effort.Any(v => v > byte.MaxValue))
+            throw new ArgumentException("An IV is at most 31 and an effort value at most 255.");
         if (Number("nature") is < 0 or > 24)
             throw new ArgumentException("Unknown nature.");
         if (Number("friendship") is < 0 or > 255)

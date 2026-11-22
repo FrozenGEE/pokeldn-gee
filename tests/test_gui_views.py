@@ -1363,6 +1363,58 @@ def test_the_raid_partners_card_shows_its_progress_s_pool_and_seats_two_at_most(
     assert (picker.stage, len(picker.pool), picker.pool[16].name) == (4, 18, "Haxorus")
 
 
+def test_an_effort_value_past_the_cap_is_sent_red_under_allow_non_legal(monkeypatch):
+    """Allow non-legal writes what the record can hold, 255 in one stat and a total past 510, keeps
+    the box red, and the form no longer refuses the build."""
+    import flet as ft
+    monkeypatch.setattr(ft.Control, "update", lambda self: None, raising=False)
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", True)
+    options = OfferOptions(SimpleNamespace(value={"options": {}}))
+    options._stats("effort", "EVs", 252, "0-252", 510)
+    field = options.fields["effort"]["hp"]
+    field.value = "255"
+    field.on_change(SimpleNamespace(control=field))
+    assert options.chosen["effort"]["hp"] == 255 and options.problem() == ""
+    assert field.border[ft.ControlState.DEFAULT].side.color == t.RED
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    field.value = "255"
+    field.on_change(SimpleNamespace(control=field))
+    assert "hp" not in options.chosen.get("effort", {})
+
+
+def test_an_illegal_build_is_remade_as_pokeldn_with_all_fives_and_red_markings(monkeypatch):
+    """An illegal build never carries the player's own ID: the second make uses POKELDN, the fixed
+    all-fives IDs and every marking red."""
+    import flet as ft
+    from pokeldn.app.settings import Settings
+    calls = []
+
+    def make(game, species, trainer, level, shiny, nickname, version, options):
+        calls.append((dict(trainer), dict(options)))
+        return {"file": f"f{len(calls)}.pk9", "species": "Pikachu", "level": 5,
+                "legal": len(calls) > 1, "report": "" if len(calls) > 1 else "bad",
+                "encounter": "", "moves": [], "canonical": {"encounter": "", "moves": []}}
+    monkeypatch.setattr(pokemon.SERVICE, "make", make)
+    monkeypatch.setattr(pokemon.SERVICE, "species", lambda game: [{"id": 25, "name": "Pikachu"}])
+    monkeypatch.setattr(pokemon.threading, "Thread",
+                        lambda target, daemon=None, args=None, **_: SimpleNamespace(start=target))
+    monkeypatch.setattr(ft.Control, "update", lambda self: None, raising=False)
+    monkeypatch.setattr(pokemon.Path, "unlink", lambda self, missing_ok=False: None)
+    settings = Settings()
+    app = SimpleNamespace(settings=settings, ui=lambda fn: fn(), page=SimpleNamespace(run_task=lambda fn: None))
+    picker = pokemon.PokemonPicker(app, "sv", {}, lambda v: None)
+    picker.control = SimpleNamespace(update=lambda: None)
+    picker.owner = lambda: {"ot": "GEE", "tid": 46106, "sid": 52525, "language": 9, "gender": 1}
+    picker.show_sprite = picker.load_variants = lambda *a, **k: None
+    picker.ribbons.control.update = picker.options.head.update = lambda: None
+    picker.options.found = {"markings": {"count": 6, "mode": "color"}, "effort": {"kind": "evs", "max": 252}}
+    picker._pick(SimpleNamespace(control=SimpleNamespace(value="25")))
+    picker._build(None)
+    assert len(calls) == 2 and calls[0][0]["ot"] == "GEE"
+    assert calls[1][0] == settings.fixed_trainer("sv") and calls[1][0]["tid"] == 55555
+    assert calls[1][1]["markings"] == [2] * 6
+
+
 def test_a_quick_pair_switches_to_the_pool_that_holds_it_and_picks_both():
     """A pair pill (Arcanine + Staraptor here) moves the partners' progress to six stars, the pool
     that holds every species of QUICK_PAIRS, and seats both trainers in the order shown."""

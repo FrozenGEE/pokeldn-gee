@@ -63,8 +63,11 @@ class Settings:
     # "empty" or "made": what the bank and the builder put in a HOME tracker HOME never issued (docs/gui.md,
     # The bank); pokeldn.pokemon.Service sends it with every request.
     home_tracker: str = "empty"
-    allow_illegal: bool = False   # PKHeX-flagged Pokemon may be built, kept and traded, never put on the GTS
-    bank_illegal: bool = False    # an import keeps a PKHeX-flagged Pokemon in the bank (docs/gui.md, Non-legal Pokemon)
+    allow_illegal: bool = True    # PKHeX-flagged Pokemon may be built, kept and traded, never put on the GTS
+    bank_illegal: bool = True     # an import keeps a PKHeX-flagged Pokemon in the bank (docs/gui.md, Non-legal Pokemon)
+    # An illegal build is remade under this trainer instead of the player's own: POKELDN, IDs of all
+    # fives (GBA 55555/55555, the Switch titles 055555), English so the name fits, markings all red.
+    fixed_illegal: bool = True
     # Trainer used for generated encounters.
     ot: str = "POKELDN"
     tid: int = field(default_factory=lambda: random.randint(1, 65535))   # FireRed/LeafGreen, as shown
@@ -219,6 +222,14 @@ class Settings:
         shown = self.own(game)
         return {"ot": self.name(game), "tid": tid, "sid": sid, "language": shown["language"],
                 "gender": shown["gender"]}
+
+    def fixed_trainer(self, game: str) -> dict:
+        """The trainer an illegal build is remade under: POKELDN with IDs of all fives -- the 16-bit
+        pair on a GBA game, the Switch titles' 055555 (raw 55555) -- in English, seven characters,
+        which the Japanese Gen 3 table cannot hold."""
+        key = VERSION_GAME.get(game, game)
+        tid, sid = (55555, 55555) if key in GEN3 else (55555 & 0xFFFF, 55555 >> 16)
+        return {"ot": "POKELDN", "tid": tid, "sid": sid, "language": 2, "gender": 0}
 
 
 def switch_ids_valid(tid: int, sid: int) -> bool:
