@@ -446,6 +446,11 @@ def test_a_search_box_lists_nothing_until_typed_and_folds_full_width_letters():
     assert len(box.rows.controls) == 1
     box.pick("1")
     assert got == ["1"] and box.value == "1" and not box.panel.visible
+    # A tap empties the field: an Android IME appends to the label instead of replacing a selection.
+    box._focused(None)
+    assert box.input.value == "" and not box.panel.visible
+    box._blurred(None)
+    assert box.input.value == "ＰＰ提升剂"
 
 
 def test_a_raid_build_form_has_no_egg_and_our_pokemon_starts_at_level_100():

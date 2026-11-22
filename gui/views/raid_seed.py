@@ -176,19 +176,23 @@ def boss_card(app, seed, stars, boss, context, *, compact=False, rewards=None, a
     ivs = ft.Row([iv_tile(label, iv, stat, compact)
                   for label, iv, stat in zip(STATS, boss["ivs"], boss["stats"])], spacing=6, wrap=compact)
     # The stars wrap under the name in a narrow card rather than run past its edge.
-    column = [ft.Row(title, spacing=8, run_spacing=4, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-              facts, ivs]
-    if compact:
-        column.append(ft.Row([t.text(f"{seed:08X}", 11, t.SOFT, font_family=t.MONO, selectable=True),
-                              t.text(where, 11, t.FAINT)], spacing=10, wrap=True))
-    else:
-        column.append(ft.Row([t.pixel_icon("map-pin", size=12, color=t.FAINT), t.text(where, 12, t.MUTED, expand=True)],
-                             spacing=6, vertical_alignment=ft.CrossAxisAlignment.START))
     row = [framed_sprite(app, boss["species"], shiny, MINI if compact or t.compact else SIZE, context),
-           ft.Column(column, spacing=8 if compact else 10, expand=True)]
+           ft.Column([ft.Row(title, spacing=8, run_spacing=4, wrap=True,
+                             vertical_alignment=ft.CrossAxisAlignment.CENTER), facts],
+                     spacing=8 if compact else 10, expand=True)]
     if on_use:
         row.append(t.secondary_button(tr('raid_seed.use_c36d81', 'Use'), lambda _e: on_use(seed, context), "check"))
-    body = ft.Row(row, spacing=14 if compact else 18, vertical_alignment=ft.CrossAxisAlignment.START)
+    # The stats take the card's whole width, under the sprite: kept in the right column they left the
+    # sprite's side empty below it.
+    if compact:
+        meta = ft.Row([t.text(f"{seed:08X}", 11, t.SOFT, font_family=t.MONO, selectable=True),
+                       t.text(where, 11, t.FAINT)], spacing=10, wrap=True)
+    else:
+        meta = ft.Row([t.pixel_icon("map-pin", size=12, color=t.FAINT), t.text(where, 12, t.MUTED, expand=True)],
+                      spacing=6, vertical_alignment=ft.CrossAxisAlignment.START)
+    body = ft.Column([ft.Row(row, spacing=14 if compact else 18,
+                             vertical_alignment=ft.CrossAxisAlignment.START), ivs, meta],
+                     spacing=8 if compact else 10, tight=True)
     parts = [body]
     for icon, title, control in (("gift", tr('raid_seed.the_raid_s_own_rewards_6a2d49', "The raid's own rewards"), rewards), ("zap", tr('raid_seed.scripted_actions_c9bea2', 'Scripted actions'), actions)):
         if control is not None:
@@ -209,7 +213,8 @@ class RaidSeedPicker:
         self.app, self.on_change = app, on_change
         self.context, self.on_context_change = context, on_context_change
         self.seed = t.field(value=str(value or ""), mono=True, expand=True, on_change=self._typed)
-        self.roll = t.icon_button("shuffle", self._roll, tr('raid_seed.a_random_seed_with_a_boss_7f0c2d', 'A random seed whose raid has a Pokemon'))
+        self.roll = t.button(tr('raid_seed.random_9a3f01', 'Random'), self._roll, "shuffle",
+                             tooltip=tr('raid_seed.a_random_seed_with_a_boss_7f0c2d', 'A random seed whose raid has a Pokemon'))
         self.preview = ft.Container()
         # A row around it: in the card's column the boss card would shrink to its content.
         self.control = ft.Row([ft.Column([

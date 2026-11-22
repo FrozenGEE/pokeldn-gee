@@ -46,8 +46,8 @@ recipe for comparing against the next release.
 | `pokeldn_mod/bundled/icons.zip` | the icons themselves: 1,541 normal and 1,540 shiny sprites, 2,258 item icons, 69 ribbons (19.7 MB) |
 | `gui/views/event_raids.py` | the **Event Raids** card (Scarlet/Violet) |
 | `pokeldn_mod/bundled.py` | seeds the bundled pack and its source, selects it once |
-| `pokeldn_mod/bundled/community-zh-hans/` | the Simplified Chinese pack (MIT, `ZsyzLahz/pokeldn-zh-hans` 1.0.7, plus this fork's own keys appended) |
-| `pokeldn_mod/bundled/community-zh-hant/` | the Traditional Chinese pack (MIT, `ZsyzLahz/pokeldn-zh-hans` 1.0.7 繁體 edition; **Settings -> App language -> 繁體中文**) |
+| `pokeldn_mod/bundled/community-zh-hans/` | the Simplified Chinese pack (MIT, `ZsyzLahz/pokeldn-zh-hans` 1.0.8, plus this fork's own keys appended) |
+| `pokeldn_mod/bundled/community-zh-hant/` | the Traditional Chinese pack (MIT, `ZsyzLahz/pokeldn-zh-hans` 1.0.8 繁體 edition; **Settings -> App language -> 繁體中文**) |
 | `pokeldn_mod/bundled/pokeldn-source.json` | the pack's source listing, cached for offline Browse |
 
 ## Rules
@@ -65,7 +65,7 @@ recipe for comparing against the next release.
   the player installed is kept. The first launch turns Simplified Chinese on and selects it;
   choosing English later is not undone (`bundled_zh_seeded`). Traditional Chinese is installed,
   listed under **App language**, and left unselected.
-- Upstream 1.0.7 does not translate everything 0.66.x and this fork use (the `mod.*`, `event_raids.*`
+- Upstream 1.0.8 does not translate everything 0.66.x and this fork use (the `mod.*`, `event_raids.*`
   and favourites/created keys, plus a few new app strings such as `pokemon.moves`, `pokemon.size`).
   Those run through `scripts`-style merging: the upstream file is kept verbatim and a
   `# --- fork additions` section appends the missing keys, taken from 1.0.6.1 or translated here.

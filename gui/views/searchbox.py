@@ -36,7 +36,8 @@ class SearchBox:
         self._value = "" if value in (None, "") else str(value)
         self._leading = None
         self.input = t.field(hint=hint, on_change=self._typed, on_submit=self._submitted,
-                             width=width, expand=expand, disabled=disabled, on_focus=self._focused)
+                             width=width, expand=expand, disabled=disabled, on_focus=self._focused,
+                             on_blur=self._blurred)
         self.input.value = self.label(self._value)
         self.icon_slot = ft.Container(width=24, height=24, visible=False, alignment=ft.Alignment.CENTER)
         self.rows = ft.Column([], spacing=0, tight=True)
@@ -127,18 +128,33 @@ class SearchBox:
         self.panel.visible = bool(words)
 
     def _focused(self, _e) -> None:
-        """A tap selects the value's label, so the first key starts a new search rather than appending."""
-        text = self.input.value or ""
-        self.input.selection = ft.TextSelection(base_offset=0, extent_offset=len(text))
-        try:
-            self.input.update()
-        except RuntimeError:
-            pass
+        """A tap empties the field, so the first key starts a new search instead of appending to the
+        value's label (an Android IME appends the composing text rather than replacing a selection)."""
+        if self.input.value:
+            self.input.value = ""
+            self.panel.visible = False
+            try:
+                self.input.update()
+            except RuntimeError:
+                pass
+
+    def _blurred(self, _e) -> None:
+        """Leaving an empty field puts the chosen value's label back; a typed search is left as it is, so
+        a tap on a row is not undone by the field losing focus first."""
+        if not (self.input.value or "").strip():
+            self.input.value = self.label(self._value)
+            self.panel.visible = False
+            try:
+                self.input.update()
+            except RuntimeError:
+                pass
 
     def _typed(self, e) -> None:
+        """Only the list is redrawn: updating the whole box would send the field back mid-composition and
+        an IME repeats the letters it had already typed."""
         self._draw(e.control.value or "")
         try:
-            self.control.update()
+            self.panel.update()
         except RuntimeError:
             pass
 

@@ -124,8 +124,8 @@ and ribbons for a raid build, and the seed card gained its random-seed button.
   local `_full()` in `pokeldn_mod/settings_ext.py`; a bad call renders a grey Flet error box.
 - `DynamicDependency`'s third argument is an **assembly name** (`"PKHeX.Core"`), or trim/AOT warns IL2035.
 - The mobile build is NativeAOT/trimmed: reflection needs the dependencies declared (`RaidTable`).
-- The bundled packs are `pokeldn-zh-hans` **1.0.7** plus a `# --- fork additions` section (100 keys
-  1.0.7 does not translate or this fork adds). After updating the pack, re-check every `tr()` key
+- The bundled packs are `pokeldn-zh-hans` **1.0.8** plus a `# --- fork additions` section (keys
+  1.0.8 does not translate or this fork adds). After updating the pack, re-check every `tr()` key
   against it; a missing key falls back to the inline English (build form labels such as 尺寸 and 招式
   showed English before 1.0.7).
 - `pokeldn_mod/` and the fork's docs are invisible to `git status` without `-f` because of `/*/`.
