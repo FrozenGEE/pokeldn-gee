@@ -3067,7 +3067,8 @@ static class GameRibbons
         EntityContext.Gen8 => Gen8.Contains(name),
         EntityContext.Gen8b => Gen8b.Contains(name),
         EntityContext.Gen8a => Pla.Contains(name),
-        EntityContext.Gen9 or EntityContext.Gen9a => Gen9.Contains(name) || Marks8.Contains(name),
+        EntityContext.Gen9 => Gen9.Contains(name) || Marks8.Contains(name),
+        EntityContext.Gen9a => false,     // Z-A hands out no ribbon of its own
         _ => true,
     };
 }
