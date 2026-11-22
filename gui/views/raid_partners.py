@@ -12,6 +12,9 @@ from gui.localization import translate
 from pokeldn.app import command
 from pokeldn.sv import raid_partners
 
+# The pairs raiders team their NPC partners with, as species ids in pick order (Arcanine, Staraptor,
+# Gardevoir, Tauros, Bellibolt, Arboliva -- all in the six-star pool).
+QUICK_PAIRS = ((59, 398), (59, 282), (398, 282), (128, 59), (59, 939), (930, 939), (930, 59))
 COLUMNS = 3
 # A card narrower than this cuts the trainer's, the Pokemon's and the moves' names, so a narrow window
 # shows two to a row.
@@ -97,9 +100,34 @@ class RaidPartnersPicker:
         cards = ft.Container(ft.Column(self._rows(), spacing=GAP), size_change_interval=100,
                              on_size_change=self._spread)
         return [t.text(self.field.help, 12, t.MUTED),
+                self._quick_pills(),
                 t.labeled_control(tr('raid_partners.partners_progress_b4087b', "Partners' progress"), progress),
                 t.text(note, 12, t.MUTED),
                 cards]
+
+    def _quick_pills(self) -> ft.Control:
+        """One pill per pair raiders team up: a press switches to the pool that holds them and picks
+        both in the order shown (one console joining leaves one slot, so the first alone)."""
+        names: dict[int, str] = {}
+        for partner in raid_partners.pool(raid_partners.SIX_STARS):
+            names.setdefault(partner.species, translate(partner.name))
+        tip = tr('raid_partners.pick_this_pair_b3c1a7', 'Pick this pair')
+        pills = [t.pill_button(f"{names[a]}+{names[b]}", lambda e, pair=(a, b): self._quick(pair), tip)
+                 for a, b in QUICK_PAIRS if a in names and b in names]
+        return ft.Row(pills, spacing=6, run_spacing=6, wrap=True)
+
+    def _quick(self, pair) -> None:
+        """A quick pair: the six-star pool holds every species of QUICK_PAIRS."""
+        stage = raid_partners.SIX_STARS
+        by_species: dict[int, str] = {}
+        for partner in raid_partners.pool(stage):
+            by_species.setdefault(partner.species, partner.trainer)
+        picks = [by_species[species] for species in pair if species in by_species][:self.free]
+        if not picks:
+            return
+        self.value["picks"] = picks
+        self.value["progress"] = "" if stage == self.default else raid_partners.STAGES[stage]
+        self.view.set_value(self.field, self.value, rebuild=True)
 
     def _rows(self) -> list[ft.Control]:
         count = columns(self.view.raid_partners_width)

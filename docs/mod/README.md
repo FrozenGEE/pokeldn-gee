@@ -137,6 +137,9 @@ recipe for comparing against the next release.
   alone: no Egg, no friendship, no markings and no ribbons — the form hides them, the ribbons panel
   never loads, and values kept from a record shown before are stripped before the build. Our Pokemon
   starts at level 100 (a Max Raid's Boss keeps its own level).
+- The Tera raid **NPC partners** card offers the pairs raiders team up (Arcanine+Staraptor,
+  Arcanine+Gardevoir, Staraptor+Gardevoir, Tauros+Arcanine, Arcanine+Bellibolt, Arboliva+Bellibolt,
+  Arboliva+Arcanine) as pills: a press moves the partners' progress to six stars and seats both.
 - The raid seed card's **shuffle** button rolls a random seed and keeps it only when the context turns
   it into a raid with a Pokemon the tables name (`raid_seed.RaidSeedPicker._roll`), so the card under
   it always shows a boss; a context that cannot spawn one (an event with no den at this progress)

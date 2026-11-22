@@ -1363,6 +1363,27 @@ def test_the_raid_partners_card_shows_its_progress_s_pool_and_seats_two_at_most(
     assert (picker.stage, len(picker.pool), picker.pool[16].name) == (4, 18, "Haxorus")
 
 
+def test_a_quick_pair_switches_to_the_pool_that_holds_it_and_picks_both():
+    """A pair pill (Arcanine + Staraptor here) moves the partners' progress to six stars, the pool
+    that holds every species of QUICK_PAIRS, and seats both trainers in the order shown."""
+    from gui.views.raid_partners import RaidPartnersPicker
+    from pokeldn.app.catalog import GAMES
+    tool = next(t for game in GAMES for t in game.tools if t.key == "sv-raid-host")
+    field = next(f for f in tool.fields if f.kind == "raidpartners")
+    values = {"--raid-pokemon": {"file": "/tmp/host.pk9"}, "--raid-partner": {"progress": "", "picks": []}}
+
+    def set_value(f, value, rebuild=False):
+        values[f.key] = value
+    view = SimpleNamespace(tool=tool, raid_partners_open=True, sprite_pool=SpritePool(OFFLINE), raid_partners_width=0,
+                           values=values, set_value=set_value,
+                           raid_context=lambda: {"progress": "3star", "content": "standard"},
+                           app=SimpleNamespace(settings=SimpleNamespace(save=lambda: None, sprites=False),
+                                               ui=lambda work: None))
+    picker = RaidPartnersPicker(view, field)
+    picker._quick((59, 398))
+    assert values["--raid-partner"] == {"progress": "6star", "picks": ["Austin", "Charlotte"]}
+
+
 def test_each_console_joining_takes_a_partner_s_slot():
     """Consoles joining sets how many partners there are to pick: one with two consoles, a second
     pick leaving; none with three, the start refused while a pick stands."""

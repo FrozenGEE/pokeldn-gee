@@ -11,9 +11,9 @@ Behaviour is described in [README](README.md); this page is the map to compare a
 
 | what | value |
 |---|---|
-| upstream baseline | `v0.66.11` (commit `bcd3a3f6`, "pokeldn 0.66.11"), merged 2026-11-22; before that `v0.66.7` (`18aa4503`, merged as `65bdce1a`) and `v0.66.3` (`c6d735c4`) |
+| upstream baseline | `v0.66.12` (the ldnrs session fix), merged 2026-11-22; before that `v0.66.11` (`bcd3a3f6`), `v0.66.7` (`18aa4503`, merged as `65bdce1a`) and `v0.66.3` (`c6d735c4`) |
 | started from | `v0.66.3`; the fork's own work was committed first (`4211d774`), then `git merge v0.66.7`; `gee-0.66.7` then merged `v0.66.11` on 2026-11-22 |
-| our branch | `gee-0.66.11` (was `gee-0.66.7`, `gee-0.66.3`) |
+| our branch | `gee-0.66.12` (was `gee-0.66.11`, `gee-0.66.7`, `gee-0.66.3`) |
 | how it was fetched | direct `git fetch upstream --tags` while the user's proxy is on; the old `mirror` remote (`https://gh-proxy.com/...`) now answers 403 and is only a fallback |
 | previous fork | `D:\vs-code\FrozenGEE-pokeldn-0.60.2` (branch `gee`, based on v0.65.3) — kept as the reference for every feature below |
 | service | PKHeX.Core 26.10.18; `dotnet build -c Release` in `services/pkhex` (the app uses `bin/Release/net10.0/win-x64/pokeldn-pkhex.exe`; `dist/` wins if present) |
@@ -116,6 +116,7 @@ and ribbons for a raid build, and the seed card gained its random-seed button.
 | **小不点之证/巨大之证随体型互斥**：0 只戴小不点、255 只戴巨大、其他体型都不戴；点证书会把体型写成 0/255，改体型会去掉不匹配的证书 | `services/pkhex` `WearAll`/`ScaleOf`, `gui/views/pokemon.py` `SIZE_RIBBONS`, `OfferOptions._size_marks`/`set_size`, `RibbonPanel._pick`/`_flip` |
 | 缎带面板**不显示 PKHeX 不接受的缎带**（允许非合法也只放宽本身非法的记录）；选中一个后，与它互斥/不合法的会隐藏；头部 **全部/清除** 一键戴上全部合法或清除全部可摘的 | `services/pkhex` `RibbonList`, `gui/views/pokemon.py` `RibbonPanel._apply/_wear_all/_clear_all`, `_load` 的预览带 picks |
 | 团体战种子卡的 **随机种子**按钮：只接受能生成真实宝可梦的种子，否则重抽并提示 | `gui/views/raid_seed.py` `_roll` |
+| 太晶团体战 NPC 伙伴的**快捷组合**胶囊：一键切到六星进度并选好一对伙伴 | `gui/views/raid_partners.py` `QUICK_PAIRS`/`_quick_pills`/`_quick` |
 | 剑盾 **极巨大冒险种子按属性排名**（上游 0.66.8，整段合入）；太晶团体战「查找团体战」的 **种类** 框在没有活动时改为搜索优先 | `gui/views/lair_seed.py` 的 `type_pick`/`rank`/`_find_type`, `pokeldn/swsh/lair.py`; `gui/views/raid_seed.py` 的 `found_species` |
 | 神秘礼物 **一键拉满**（满级、PP、TR、友好度、回忆招式、缎带，PKHeX 拒绝的项跳过；交易时为接收存档重新制作的副本同样拉满） | `gui/views/event_gifts.py`; `services/pkhex` `Finish`; `pokeldn/pokemon.py` `gift_event(maxed=)`; `pokeldn/receiver_gift.py` `--gift-max`; `pokeldn/app/command.py`; `settings.gift_maxed` |
 | **宝可梦/道具/球/缎带图标内置**（普通+异色、各形态；首次启动后台解包到缓存，玩家已有文件不覆盖） | `pokeldn_mod/icons_bundle.py`, `pokeldn_mod/bundled/icons.zip`, `gui/main.py` |
