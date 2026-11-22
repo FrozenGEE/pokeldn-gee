@@ -116,12 +116,21 @@ recipe for comparing against the next release.
   The lookup uses the English species and form names the helper returns (`name_en`, `form_en`), and
   the item and ability are shown in the record's own language (`en` on the option lists). Set names
   are translated word by word where known, left as published otherwise.
-- The build form's **species and held item** boxes, and a raid's **reward items**, are search-first
-  (`gui/views/searchbox.py`): a tap lists nothing, typing puts the matches under the field, and
-  clearing the text closes them. That keeps a game's thousand species and items off the phone until
-  they are asked for (a full menu was what made those forms lag). Matching folds character width, so
-  `pp` finds PKHeX's full-width `ＰＰ提升剂` and `ＰＰ极限提升剂`. Reward rows pass `typeahead=True`
-  to `NamePicker`; every other picker keeps its normal menu.
+- The build form's **species and held item** boxes, a raid's **reward items**, the Tera raid finder's
+  **Species** filter (when no event narrows it), event gifts' species/items and a tool field's
+  species/item are search-first (`gui/views/searchbox.py`): a tap lists nothing, typing puts the
+  matches under the field, and clearing the text closes them. That keeps a game's thousand species and
+  items off the phone until they are asked for (a full menu was what made those forms lag). Matching
+  folds character width, so `pp` finds PKHeX's full-width `ＰＰ提升剂` and `ＰＰ极限提升剂`. Those
+  call sites pass `typeahead=True` to `NamePicker`; every other picker keeps its normal menu.
+- A **raid build** (极巨团体战 and 太晶团体战, `PokemonPicker(raid=True)`) is made for the battle
+  alone: no Egg, no friendship, no markings and no ribbons — the form hides them, the ribbons panel
+  never loads, and values kept from a record shown before are stripped before the build. Our Pokemon
+  starts at level 100 (a Max Raid's Boss keeps its own level).
+- The raid seed card's **shuffle** button rolls a random seed and keeps it only when the context turns
+  it into a raid with a Pokemon the tables name (`raid_seed.RaidSeedPicker._roll`), so the card under
+  it always shows a boss; a context that cannot spawn one (an event with no den at this progress)
+  says why instead.
 - **6V is only set where a legal build has it** (`can_six` in `services/pkhex/Program.cs`): the
   build form's 6V pill probes that species and form first, and a legendary or mythical whose card
   fixes its IVs (Jirachi, Celebi, Victini, Genesect, Magearna under Scarlet/Violet, for one) keeps

@@ -261,7 +261,7 @@ class EncounterPicker:
             (str(a["slot"]), a["name"] + (tr('encounter.hidden_b8bab1', ' (hidden)') if a["slot"] == 2 else ""))
             for a in abilities], random=True))
         third = [t.labeled_control(tr('encounter.held_item_6af4a4', 'Held item'), NamePicker(
-                     self.app, "sv", "item", str(self.value.get("item") or ""), self._item).control, expand=True),
+                     self.app, "sv", "item", str(self.value.get("item") or ""), self._item, typeahead=True).control, expand=True),
                  self._choice(tr('encounter.mark', 'Mark'), "mark", [(str(NO_MARK), tr('encounter.no_mark', 'None'))]
                               + [(str(m["id"]), m["name"]) for m in info.get("marks", ())])]
         self.details.controls = [ft.Row(first, spacing=10), ft.Row(second, spacing=10), ft.Row(third, spacing=10),

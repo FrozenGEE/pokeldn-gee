@@ -213,9 +213,9 @@ def _app(port, ident, chip=""):
 
 
 @pytest.mark.parametrize("port, ident, chip, state", [
-    (UART, NO_FIRMWARE, "ESP32-S3", "wrong-port"),   # flashed through the UART socket: it never answers there
-    (UART, NO_FIRMWARE, "ESP32-C3", "wrong-port"),
-    (UART, NO_FIRMWARE, "ESP32-C6", "wrong-port"),
+    (UART, NO_FIRMWARE, "ESP32-S2", "wrong-port"),   # TinyUSB only: it never answers on the UART socket
+    (UART, NO_FIRMWARE, "ESP32-S3", "flash"),        # firmware 1.12.0 answers there; older needs installing
+    (UART, NO_FIRMWARE, "ESP32-C6", "flash"),
     (NATIVE, NO_FIRMWARE, "ESP32-S3", "flash"),      # the right socket: reset or flash, never "move the cable"
     (UART, NO_FIRMWARE, "ESP32", "flash"),           # a classic ESP32 talks over its bridge
     (UART, NO_FIRMWARE, "", "flash"),                # nothing flashed this session: no guess about the socket
@@ -264,12 +264,12 @@ def test_start_waits_for_keys_and_a_built_offer_but_not_for_a_doubtful_board(tmp
 
 
 def test_a_board_that_never_answers_on_a_bridge_is_named_by_its_rom_and_sent_to_the_usb_socket(monkeypatch):
-    """No flash this session: the ROM bootloader still says S3, which never answers on a UART socket."""
+    """No flash this session: the ROM bootloader still says S2, which never answers on a UART socket."""
     import time
     monkeypatch.setattr(board_module, "ports", lambda: [UART])
     monkeypatch.setattr(board_module, "identify", lambda port, blink=False: (_ for _ in ()).throw(
         RuntimeError("no answer")))
-    monkeypatch.setattr(board_module, "detect_chip", lambda port: "ESP32-S3")
+    monkeypatch.setattr(board_module, "detect_chip", lambda port: "ESP32-S2")
     app = _app(UART, None)
     app.process, app.board_busy, app.board_listeners = None, False, []
     app.ui = lambda fn: fn()
@@ -458,6 +458,22 @@ def test_a_raid_build_form_has_no_egg_and_our_pokemon_starts_at_level_100():
     assert boss.raid and boss.eggless and not boss.level.value
     plain = pokemon.PokemonPicker(app, "sv", {}, lambda v: None)
     assert not plain.eggless and plain.egg_row.visible
+
+
+@pytest.mark.parametrize("game", ["sv", "swsh"])
+def test_a_raid_build_form_has_no_friendship_markings_or_ribbons(game):
+    """A raid's Pokemon is built for the battle alone: a record it showed before keeps none of them,
+    and the panel never lists ribbons for it."""
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False, default_markings=1), ui=lambda fn: None)
+    picker = pokemon.PokemonPicker(app, game, {"options": {"friendship": 255, "markings": [1] * 6,
+                                                           "ribbons": {"RibbonEffort": 1}}},
+                                   lambda v: None, raid=True)
+    picker.ribbons.refresh()
+    assert not picker.ribbons.control.visible
+    picker.options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6}})
+    assert "friendship" not in picker.options.chosen
+    assert "markings" not in picker.options.chosen
+    assert "ribbons" not in picker.options.chosen
 
 
 def test_ribbons_marked_before_a_build_are_worn_after_every_build_and_a_refused_one_is_named(monkeypatch):
@@ -1524,6 +1540,26 @@ def test_a_raid_card_tells_a_shiny_jumbo_boss_by_its_title_and_tags():
         assert [c.tooltip for c in card if isinstance(c, ft.Image) and c.tooltip] == ["Shiny", "Jumbo mark"]
 
 
+def test_the_random_seed_button_keeps_a_seed_that_gives_a_boss(monkeypatch):
+    """A random seed is only taken when the context turns it into a raid with a Pokemon the tables
+    name, so the card under it always shows one."""
+    import flet as ft
+    from gui.views import raid_seed
+    from pokeldn.sv import raid_encounter, raid_search
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False), page=None, ui=lambda fn: fn())
+    monkeypatch.setattr(ft.BaseControl, "update", lambda self: None)
+    monkeypatch.setattr(raid_seed.threading, "Thread",
+                        lambda target, args, daemon: SimpleNamespace(start=lambda: None))
+    context = raid_search.contexts("scarlet", "paldea", "5star", "standard")[0]
+    changed = []
+    picker = raid_seed.RaidSeedPicker(app, "", changed.append, lambda: context, lambda _c: None)
+    picker._roll(None)
+    seed = raid_seed.seed_of(picker.seed.value)
+    assert seed is not None and changed == [picker.seed.value]
+    assert str(raid_search.generate(seed, context).species) in raid_encounter.tables()["species_names"]
+    assert picker.preview.content is not None
+
+
 def test_the_raid_card_lists_its_scripted_actions_after_its_rewards(monkeypatch):
     """Under the rewards, the boss's scripted actions: the shield, then each action with the HP or time
     left that brings it, its moves named once the builder answers."""
@@ -1609,8 +1645,8 @@ def gift_picker(monkeypatch, value=None, view=None):
         return None
     monkeypatch.setattr(ft.Column, "scroll_to", scrolled)
     work = []   # the picker's own workers; the sprites' (they take args) never run
-    monkeypatch.setattr(event_gifts.threading, "Thread", lambda target, daemon=None, args=None, **_: SimpleNamespace(
-        start=lambda: args is None and work.append(target)))
+    monkeypatch.setattr(event_gifts, "threading", SimpleNamespace(Thread=lambda target, daemon=None, args=None, **_: SimpleNamespace(
+        start=lambda: args is None and work.append(target))))   # the view's own module: the global Thread stays real
     asked = []
     monkeypatch.setattr(DISPLAY_SERVICE, "gift_events",
                         lambda game, who: asked.append((game, who)) or GIFT_EVENTS)

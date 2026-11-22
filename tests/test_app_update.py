@@ -222,31 +222,74 @@ def test_a_failed_copy_puts_the_old_app_back_and_says_why(files, tmp_path):
     assert "could not copy" in json.loads(outcome.read_text())["error"]
 
 
+def test_a_rename_that_fails_midway_puts_back_what_moved_and_keeps_the_rest(tmp_path, monkeypatch):
+    """Windows still holds the quitting pokeldn.exe after _internal moved: nothing of the old app is lost."""
+    root = packed_app(tmp_path / "Apps", "win32", "0.1.0")
+    (root / "Received").mkdir()
+    (root / "Received" / "0025 PIKACHU.pk8").write_bytes(b"\x01" * 344)
+    new = packed_app(tmp_path / "update/new", "win32", "9.0.0")
+    rename = os.rename
+
+    def locked(source, dest):
+        if Path(source).name == "pokeldn.exe":
+            raise PermissionError("in use")
+        rename(source, dest)
+    monkeypatch.setattr(update.os, "rename", locked)
+    monkeypatch.setattr(update, "RENAME_WAIT", 0.0)
+    outcome, opened = tmp_path / "outcome.json", []
+    assert not update.apply(new, root, exited_pid(), "9.0.0", "win32", outcome, opened.append)
+    assert "could not move" in json.loads(outcome.read_text())["error"]
+    assert opened == [root] and version_file(root).read_text() == "0.1.0"
+    assert "0.1.0" in update.executable_in(root, "win32").read_text()
+    assert (root / "Received" / "0025 PIKACHU.pk8").read_bytes() == b"\x01" * 344
+    assert not (tmp_path / "Apps" / ".pokeldn.old").exists()
+
+
+def test_a_rollback_that_cannot_move_an_entry_back_keeps_it_and_says_where(tmp_path, monkeypatch):
+    """A copy fails and the old _internal cannot go back: it stays in .pokeldn.old, never deleted."""
+    root = packed_app(tmp_path / "Apps", "win32", "0.1.0")
+    new = packed_app(tmp_path / "update/new", "win32", "9.0.0")
+    old = tmp_path / "Apps" / ".pokeldn.old"
+    rename = os.rename
+
+    def stuck(source, dest):
+        if Path(source).parent == old and Path(source).name == "_internal":
+            raise PermissionError("in use")
+        rename(source, dest)
+    monkeypatch.setattr(update.os, "rename", stuck)
+    monkeypatch.setattr(update, "_copy", lambda *a: (_ for _ in ()).throw(OSError("disk full")))
+    outcome, opened = tmp_path / "outcome.json", []
+    assert not update.apply(new, root, exited_pid(), "9.0.0", "win32", outcome, opened.append)
+    error = json.loads(outcome.read_text())["error"]
+    assert "could not copy" in error and str(old) in error
+    assert (old / "_internal" / "VERSION").read_text() == "0.1.0"
+
+
 @pytest.mark.parametrize("system", ["win32", "linux"])
-def test_an_app_left_loose_among_the_users_files_never_replaces_their_folder(tmp_path, system):
-    """pokeldn.exe and _internal dropped straight on a Desktop: the exe's folder is the Desktop."""
-    desktop = tmp_path / "Desktop"
-    exe = update.executable_in(desktop, system)
+@pytest.mark.parametrize("folder", ["Desktop", "pokeldn"])
+def test_an_update_replaces_only_the_apps_own_entries(tmp_path, system, folder):
+    """A Received and Bank folder kept beside the exe, or the app loose on a Desktop: they stay."""
+    root = tmp_path / folder
+    exe = update.executable_in(root, system)
     exe.parent.mkdir(parents=True)
     exe.write_text("0.1.0")
-    (desktop / "_internal").mkdir(exist_ok=True)
-    (desktop / "thesis.docx").write_text("years of work")
-    (desktop / "photos").mkdir()
-    (desktop / "desktop.ini").write_text("")
-    before = sorted(p.relative_to(desktop) for p in desktop.rglob("*"))
-    assert "folder of its own" in update.blocker(desktop, system)
+    (root / "_internal").mkdir()
+    (root / "_internal" / "stale.dll").write_text("old")
+    (root / "Received").mkdir()
+    (root / "Received" / "0025 PIKACHU.pk8").write_bytes(b"\x01" * 344)
+    (root / "Bank").mkdir()
+    (root / "thesis.docx").write_text("years of work")
+    assert update.blocker(root, system) == ""
 
     new = packed_app(tmp_path / "update/new", system, "9.0.0")
     outcome, opened = tmp_path / "outcome.json", []
-    # What an older app's start_swap hands the new helper, which must refuse it on its own.
-    assert not update.apply(new, desktop, exited_pid(), "9.0.0", system, outcome, opened.append)
-    assert "not pokeldn" in json.loads(outcome.read_text())["error"]
-    assert opened == [desktop]
-    assert sorted(p.relative_to(desktop) for p in desktop.rglob("*")) == before
-    assert (desktop / "thesis.docx").read_text() == "years of work"
-
-    assert "not pokeldn" in update.finish(desktop, outcome, tmp_path / "update")["error"]
-    assert (desktop / "thesis.docx").exists()
+    assert update.apply(new, root, exited_pid(), "9.0.0", system, outcome, opened.append)
+    assert opened == [root] and version_file(root).read_text() == "9.0.0"
+    assert not (root / "_internal" / "stale.dll").exists()
+    assert (root / "Received" / "0025 PIKACHU.pk8").read_bytes() == b"\x01" * 344
+    assert (root / "Bank").is_dir() and (root / "thesis.docx").read_text() == "years of work"
+    assert update.finish(root, outcome, tmp_path / "update")["error"] == ""
+    assert not (tmp_path / f".{folder}.old").exists()
 
 
 def test_the_helper_waits_for_the_old_app_to_quit(tmp_path, monkeypatch):
@@ -346,7 +389,10 @@ def test_the_administrators_helper_gets_the_folder_behind_a_drive_letter(tmp_pat
     # A subst or mapped letter exists only in the user's logon session, not the elevated one; a
     # symlink stands in for the letter here.
     real = packed_app(tmp_path / "real", "win32", "0.1.0")
-    (tmp_path / "S").symlink_to(tmp_path / "real")
+    try:
+        (tmp_path / "S").symlink_to(tmp_path / "real")
+    except OSError as error:   # Windows without Developer Mode: no SeCreateSymbolicLinkPrivilege
+        pytest.skip(f"cannot create a symlink here: {error}")
     new = packed_app(tmp_path / "data/update/new", "win32", "9.0.0")
     started = []
     monkeypatch.setattr(update, "_run_as_admin", lambda exe, args, cwd, folder: started.append(args))

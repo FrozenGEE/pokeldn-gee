@@ -610,7 +610,8 @@ class GamesView:
                 if field.key in self.sprites:
                     self.sprites[field.key].show(int(v) if str(v).isdigit() else 0, self.shiny())
             return NamePicker(self.app, self.game.key, field.kind, value, picked,
-                              optional=not field.default).control
+                              optional=not field.default,
+                              typeahead=field.kind in ("species", "item", "bag")).control
         if field.kind == "pokemon" and (field.events or field.raids):
             values = self.values
 

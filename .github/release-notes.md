@@ -1,14 +1,13 @@
-# pokeldn 0.66.7
+# pokeldn 0.66.11
 
 This desktop app trades with seven Pokemon game families on a Switch or Switch 2
 through an ESP32 radio connected by USB. Nothing is installed on the console.
 
 ## What is new
 
-- More options' Clear sits on the More options line and shows only once something in it is set, instead of next to the card's own clear button.
-- Level has a Max button, like Friendship, IVs and EVs.
+- Sword/Shield Dynamax Adventure: the type search on the adventure seed card shows its two choices instead of a grey box.
 
-The radio firmware stays at 1.11.0; the controller firmware stays at 1.3.0.
+The radio firmware stays at 1.12.0; the controller firmware stays at 1.3.0.
 
 pokeldn is an unofficial fan project, not affiliated with Nintendo or The Pokemon Company. It is not
 meant for commercial or promotional use; see the License section of the README.

@@ -170,8 +170,8 @@ def server_record(station, client_id, version=SERVER_VERSION):
 
 
 class Master:
-    """The station that publishes the framework objects, here a battle client: object k is console
-    k's record, so `consoles[0]` serves and we answer as the last client. The steps follow the
+    """The station that publishes the framework objects, here a battle client: object 0 is ours,
+    object k + 1 console k's, so `consoles[0]` serves and we answer as the last client. The steps follow the
     recorded host's framework; the battle itself is answered by a `Guest`. `receive` returns
     (port, payload, destination), destination None for every console."""
 
@@ -202,15 +202,17 @@ class Master:
         return (1, framework(BATTLE, None, self.t_clock(), struct.pack("<H", step)), None)
 
     def _setup(self):
+        # A console files a ServerVersion in the sender's Pia station slot, ours (the session host)
+        # in 0; the objects must match or our record overwrites a console's (docs/swsh_raid.md).
         c = self.t_clock()
         out = [self._anon(0), (1, framework(SEAT, self.station, c, bytes(4)), None),
-               self._ours(bytes.fromhex("000018fc"))]
+               self._ours(bytes.fromhex("000018fc")),
+               (1, framework(0, None, c, server_record(self.station, self.slot, CLIENT_VERSION)), None)]
         for k, console in enumerate(self.consoles):
-            out.append((1, framework(k, None, c, server_record(console, k)), None))
+            out.append((1, framework(k + 1, None, c, server_record(console, k)), None))
         out += [self._ours(bytes.fromhex("00000100")),
-                (1, framework(self.slot, None, c, server_record(self.station, self.slot, CLIENT_VERSION)), None),
                 (0, seat(self.station, self.slot, CLIENT_VERSION), None)]
-        self.log(f"[raid] -> framework objects 0..{self.slot - 1} (the consoles) and {self.slot} (us)")
+        self.log(f"[raid] -> framework objects 0 (us) and 1..{self.slot} (the consoles)")
         return out
 
     def receive(self, port, payload, src=None):

@@ -11,10 +11,10 @@ Behaviour is described in [README](README.md); this page is the map to compare a
 
 | what | value |
 |---|---|
-| upstream baseline | `v0.66.7` (commit `18aa4503`, "pokeldn 0.66.7"), merged 2026-11-18 as `65bdce1a` |
-| started from | `v0.66.3` (commit `c6d735c4`); the fork's own work was committed first (`4211d774`), then `git merge v0.66.7` |
-| our branch | `gee-0.66.7` (was `gee-0.66.3`) |
-| how it was fetched | GitHub is blocked here: remote `mirror` = `https://gh-proxy.com/https://github.com/Decryptu/pokeldn.git`, then `git fetch mirror --tags` |
+| upstream baseline | `v0.66.11` (commit `bcd3a3f6`, "pokeldn 0.66.11"), merged 2026-11-22; before that `v0.66.7` (`18aa4503`, merged as `65bdce1a`) and `v0.66.3` (`c6d735c4`) |
+| started from | `v0.66.3`; the fork's own work was committed first (`4211d774`), then `git merge v0.66.7`; `gee-0.66.7` then merged `v0.66.11` on 2026-11-22 |
+| our branch | `gee-0.66.11` (was `gee-0.66.7`, `gee-0.66.3`) |
+| how it was fetched | direct `git fetch upstream --tags` while the user's proxy is on; the old `mirror` remote (`https://gh-proxy.com/...`) now answers 403 and is only a fallback |
 | previous fork | `D:\vs-code\FrozenGEE-pokeldn-0.60.2` (branch `gee`, based on v0.65.3) — kept as the reference for every feature below |
 | service | PKHeX.Core 26.10.18; `dotnet build -c Release` in `services/pkhex` (the app uses `bin/Release/net10.0/win-x64/pokeldn-pkhex.exe`; `dist/` wins if present) |
 | tests | `python -m pytest tests -q`; `POKELDN_DATA` isolates settings/plugins/bank/saves for a run |
@@ -31,6 +31,22 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 - `_offered` reads "chosen" through upstream's `_on(ribbon, built, picks)` (worn or picked);
 - `egg_changed` now also calls `_forget_random_picks()`, which strips random-mark ids from
   `options["ribbons"]`, or upstream's re-apply would put a mark back on an egg build.
+
+## How the 0.66.11 merge was resolved
+
+`v0.66.8` to `v0.66.11` brought the Dynamax Adventure seed search by type, the Size **Max** pill, the
+update that keeps the player's files beside the app, the Max Raid host's ServerVersion slots, the
+S32/C3/C6 firmware on both USB sockets (radio 1.12.0) and the Wayland fallback. Two files conflicted:
+
+- `gui/views/pokemon.py` — upstream's Size `Max` pill against our row's own **最小/最大** pills: ours
+  kept, and upstream's `_max_number` helper dropped with the hunk that used it;
+- `tests/test_gui_views.py` — the gift picker's thread stub: upstream's per-module patch kept, with
+  `**_` so a `name=` keyword is tolerated.
+
+`pokeldn/app/update.py` rewrote the update in place and auto-merged with our `github_mirror.apply(url)`
+line still in `_open`; `strings.en.toml` merged both sides and was regenerated; `lair_seed.py` and the
+new `lair.type_score` search came in whole. The fork's raid form now also hides friendship, markings
+and ribbons for a raid build, and the seed card gained its random-seed button.
 
 ## Pulling the next official release
 
@@ -59,7 +75,8 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | `pokeldn/receiver_gift.py` | `--gift-max` on every gift host, `maker(..., maxed=)` | the trade-time remake must finish the copy too |
 | `pokeldn/app/command.py` | `GIFT_MAX` after the cards when a chosen gift says `maxed` | one hunk in `_args` |
 | `gui/views/searchbox.py` | the search-first choice box (species, held items, reward items) | new file, copy over |
-| `gui/views/pokemon.py` | the build form (below) — our biggest divergence, ~300 lines | merge hunk by hunk: `0攻/0速`, egg switch, friendship default, effort **Clear**/**Template**, `RibbonPanel._offered/egg_changed/_forget_random_picks`; upstream's ribbon picks, Level **Max** and header **Clear** live in the same file |
+| `gui/views/pokemon.py` | the build form (below) — our biggest divergence, ~300 lines; a raid build (`raid=True`, both extreme and Tera) hides friendship, markings and ribbons and strips them from the options; `NamePicker` gains `typeahead` | merge hunk by hunk: `0攻/0速`, egg switch, friendship default, effort **Clear**/**Template**, `RibbonPanel._offered/egg_changed/_forget_random_picks`; upstream's ribbon picks, Level **Max**, header **Clear** and the Size **Max** pill live in the same file (Size keeps our 最小/最大) |
+| `gui/views/raid_seed.py` | the seed card's random-seed button (`_roll`) and a search-first Species box when no event narrows it | upstream rewrites this card often; keep `_roll`, `found_species` and the `found_species.dropdown.value` filter reads |
 | `pokeldn/app/settings.py` | `webdav_url`, `webdav_user`, `bundled_zh_seeded`, `github_mirror`, `hidden_pages`, `default_markings`, `custom_markings`, `gift_maxed`; `retry_trades=True`, `per_game_trainer=True`; `adopt(message)` | keep the fields and the two defaults; `adopt` compares the previous OT/TID/SID |
 | `pokeldn/app/update.py` | `github_mirror.apply(url)` in `_open` | one line, re-apply wherever `_open` moved |
 | `pokeldn/app/plugin_sources.py` | `ZH_SOURCE`/`ZH_NAME` built in; `followed()` returns `[BUILT_IN, ZH_SOURCE, ...]`; `_write`/`remove` skip both | the source list logic |
@@ -95,6 +112,9 @@ Upstream's three UI commits (`4b03a783` ribbon picks surviving a rebuild, `f3432
 | 搜索优先下拉（种类/携带道具/活动坑奖励）：点击不展开、输入才出现，全角折叠匹配（pp → ＰＰ提升剂）；个体值 `清除` 回到 `-` | `gui/views/searchbox.py`, `gui/views/pokemon.py`, `gui/views/rewards.py` |
 | 神兽/幻兽不再自动戴全部缎带 | `services/pkhex` `WearAll`/`LegendarySpecies` |
 | **6V 只在合法时生效**：无法 6V 的神兽/幻兽（固定个体）按钮不改数值并提示 | `services/pkhex` `can_six`, `pokeldn/pokemon.py` `can_six`, `gui/views/pokemon.py` `_six` |
+| **团体战宝可梦不带**友好度、标记、缎带、蛋生（极巨团体战与太晶团体战相同，等级默认 100） | `gui/views/pokemon.py` `PokemonPicker(raid=True)`, `OfferOptions._form`, `RibbonPanel.refresh`, `gui/views/games.py` |
+| 团体战种子卡的 **随机种子**按钮：只接受能生成真实宝可梦的种子，否则重抽并提示 | `gui/views/raid_seed.py` `_roll` |
+| 剑盾 **极巨大冒险种子按属性排名**（上游 0.66.8，整段合入）；太晶团体战「查找团体战」的 **种类** 框在没有活动时改为搜索优先 | `gui/views/lair_seed.py` 的 `type_pick`/`rank`/`_find_type`, `pokeldn/swsh/lair.py`; `gui/views/raid_seed.py` 的 `found_species` |
 | 神秘礼物 **一键拉满**（满级、PP、TR、友好度、回忆招式、缎带，PKHeX 拒绝的项跳过；交易时为接收存档重新制作的副本同样拉满） | `gui/views/event_gifts.py`; `services/pkhex` `Finish`; `pokeldn/pokemon.py` `gift_event(maxed=)`; `pokeldn/receiver_gift.py` `--gift-max`; `pokeldn/app/command.py`; `settings.gift_maxed` |
 | **宝可梦/道具/球/缎带图标内置**（普通+异色、各形态；首次启动后台解包到缓存，玩家已有文件不覆盖） | `pokeldn_mod/icons_bundle.py`, `pokeldn_mod/bundled/icons.zip`, `gui/main.py` |
 

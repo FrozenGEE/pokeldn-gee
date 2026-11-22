@@ -209,10 +209,11 @@ class RaidSeedPicker:
         self.app, self.on_change = app, on_change
         self.context, self.on_context_change = context, on_context_change
         self.seed = t.field(value=str(value or ""), mono=True, expand=True, on_change=self._typed)
+        self.roll = t.icon_button("shuffle", self._roll, tr('raid_seed.a_random_seed_with_a_boss_7f0c2d', 'A random seed whose raid has a Pokemon'))
         self.preview = ft.Container()
         # A row around it: in the card's column the boss card would shrink to its content.
         self.control = ft.Row([ft.Column([
-            ft.Row([self.seed, t.secondary_button(tr('raid_seed.find_a_raid_493258', 'Find a raid'), self._open, "search")], spacing=8),
+            ft.Row([self.seed, self.roll, t.secondary_button(tr('raid_seed.find_a_raid_493258', 'Find a raid'), self._open, "search")], spacing=8),
             self.preview], spacing=8, tight=True, expand=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)])
         self._show(str(value or ""), update=False)
 
@@ -259,6 +260,27 @@ class RaidSeedPicker:
         self.on_change(event.control.value)
         self._show(event.control.value)
 
+    def _roll(self, _event) -> None:
+        """A random seed this context turns into a raid with a real boss: a seed that gives none (or a
+        species the tables do not name) is drawn again. A context that cannot spawn a raid at all -- an
+        event with no den at this progress -- says why instead."""
+        context, names, error = self.context(), raid_encounter.tables()["species_names"], None
+        for _ in range(64):
+            seed = random.getrandbits(32)
+            try:
+                raid = raid_search.generate(seed, context)
+            except ValueError as exc:
+                error = exc
+                break
+            if raid is not None and str(raid.species) in names:
+                self.seed.value = f"{seed:08X}"
+                self.on_change(self.seed.value)
+                self._show(self.seed.value)
+                return
+        self.seed.error = error_message(error) if error else tr(
+            'raid_seed.no_seed_gives_a_pokemon_in_this_context_c41e7a', 'No seed here gives a Pokemon.')
+        self.control.update()
+
     def _use(self, seed: int, context: dict) -> None:
         self.app.page.pop_dialog()
         self.seed.value = f"{seed:08X}"
@@ -277,7 +299,7 @@ class RaidSeedPicker:
             if not scope:
                 raise ValueError(tr('raid_seed.no_den_of_the_event_spawns_in_that_game_at_that_progres_a94b84', 'No den of the event spawns in that game at that progress.'))
             return scope, dict(stars=pick(stars) and int(stars.value),
-                               species_id=pick(species) and int(species.value),
+                               species_id=pick(found_species.dropdown) and int(found_species.dropdown.value),
                                tera_type=pick(tera) and int(tera.value))
         wants = RewardFilter(self.app, reward_scope)
 
@@ -309,8 +331,10 @@ class RaidSeedPicker:
             crystal = choose(([("any", tr('raid_seed.any_den_110e59', 'Any den'))] if len(dens) > 1 else [])
                              + [(str(d.group), translate(d.label)) for d in dens], str(current["group"]))
             star_levels = sorted({s for d in dens for s in d.stars})
-        species = NamePicker(self.app, "sv", "species", "", lambda _v: changed(),
-                             names=[{"id": s, "name": translate(n)} for s, n in raid_search.species(event)]).control
+        found_species = NamePicker(self.app, "sv", "species", "", lambda _v: changed(),
+                                   names=[{"id": s, "name": translate(n)} for s, n in raid_search.species(event)],
+                                   typeahead=event is None)   # every species is a list only a search should open
+        species = found_species.control       # what the form shows; found_species.dropdown holds the value
         stars = choose([("any", tr('raid_seed.any_stars_c3a446', 'Any stars')), *((str(n), tr('raid_seed.stars_0dc50f', '{value0} stars', value0=n)) for n in star_levels)], "any")
         tera = choose([("any", tr('raid_seed.any_tera_type_b8f9f7', 'Any Tera type')), *((str(i), n) for i, n in enumerate(TERA_TYPES))], "any")
         nature = choose([("any", tr('raid_seed.any_nature_c9ac32', 'Any nature')), *((str(i), n) for i, n in enumerate(NATURES))], "any")
@@ -401,7 +425,7 @@ class RaidSeedPicker:
                                          + (tr('raid_seed.in_this_scope_20cead', ' in this scope.') if most < ALL_SEEDS else "."))
                 ranges = tuple(iv_range(field.value) for field in ivs)
                 filters = dict(stars=pick(stars) and int(stars.value),
-                               species_id=pick(species) and int(species.value),
+                               species_id=pick(found_species.dropdown) and int(found_species.dropdown.value),
                                tera_type=pick(tera) and int(tera.value),
                                nature=pick(nature) and int(nature.value),
                                gender=pick(gender) and int(gender.value),

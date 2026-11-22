@@ -320,7 +320,7 @@ class GiftBuilder:
                     path.control]
         if self.game == "frlg":
             icon = NamePicker(self.app, self.game, "species", str(self.value.get("icon") or ""),
-                              self._icon, optional=True, names=species_frlg)
+                              self._icon, optional=True, names=species_frlg, typeahead=True)
             controls.append(t.labeled_control(tr('gifts.card_icon_ff0491', 'Card icon'), icon.control))
             controls.append(t.text(tr('gifts.leave_empty_to_keep_the_file_s_own_icon_ada4a7', "Leave empty to keep the file's own icon."), 12, t.MUTED))
         return ft.Column(controls, spacing=8)
@@ -370,7 +370,8 @@ class GiftBuilder:
                 self.edit(key, _number(value), target=target)
 
         picker = NamePicker(self.app, self.game, kind, str(target.get(key) or ""),
-                            changed, optional=optional, names=names)
+                            changed, optional=optional, names=names,
+                            typeahead=kind in ("species", "item", "bag"))   # thousand-name lists: search only
         field = t.labeled_control(label, picker.control, expand=True)
         if kind != "species" or not preview:
             return field
@@ -700,7 +701,7 @@ class GiftBuilder:
                 del items[n]
                 self.commit(rebuild=True)
             return ft.Row([t.labeled_control(tr('gifts.item_652bcc', 'Item'), NamePicker(self.app, "swsh", "bag", str(items[n][0] or ""),
-                                                                item, optional=False).control, expand=True),
+                                                                item, optional=False, typeahead=True).control, expand=True),
                            t.labeled_control(tr('gifts.how_many_e2a6ff', 'How many'), t.field(value=str(items[n][1]), mono=True, width=72, digits=True,
                                                                  on_change=quantity)),
                            t.field_line(t.icon_button("close", remove, tr('gifts.remove_c3812f', 'Remove')))],

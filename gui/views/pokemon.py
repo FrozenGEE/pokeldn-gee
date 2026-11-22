@@ -782,6 +782,9 @@ class RibbonPanel:
 
     def refresh(self) -> None:
         """Follows the picker: hidden with no species, reloaded when the record or the species changed."""
+        if getattr(self.picker, "raid", False):    # a raid's Pokemon is built for the battle alone
+            self.control.visible = False
+            return
         self.control.visible = bool(self.picker.value.get("file") or self.picker.value.get("species"))
         if self.key() != self.loaded_for:
             self.loaded_for = None
@@ -1217,16 +1220,18 @@ class OfferOptions:
         self.choices = {}  # the dropdowns on screen, by choice key
         # A fresh build starts at friendship 255 and, in Sword/Shield, Dynamax level 10; a file or an import
         # keeps its own.
+        raid = getattr(self.picker, "raid", False)
         if not self.defaults_applied and not self.picker.value.get("file") and not self.picker.value.get("source"):
             self.defaults_applied = True
-            self.chosen.setdefault("friendship", 255)
+            if not raid:      # a raid's Pokemon needs no friendship, markings or ribbons
+                self.chosen.setdefault("friendship", 255)
             if found.get("dynamax"):
                 self.chosen.setdefault("dynamax_level", 10)
             # Settings -> Default markings (pokeldn_mod/markings_ext.py): every shape blue or red, or the
             # player's own pattern (3).
             settings = getattr(getattr(self.picker, "app", None), "settings", None)
             default_marks = int(getattr(settings, "default_markings", 0) or 0)
-            if default_marks and found.get("markings"):
+            if default_marks and found.get("markings") and not raid:
                 count = int(found["markings"].get("count") or 6)
                 if default_marks == 3:
                     pattern = list(getattr(settings, "custom_markings", []) or [])
@@ -1234,6 +1239,9 @@ class OfferOptions:
                     self.chosen.setdefault("markings", pattern[:count])
                 else:
                     self.chosen.setdefault("markings", [default_marks] * count)
+        if raid:              # nor one kept from a record this picker showed before
+            for key in ("friendship", "markings", "ribbons"):
+                self.chosen.pop(key, None)
         # A choice the new species cannot have is dropped rather than sent.
         for key, names in (("ability", found["abilities"]), ("ball", found["balls"]), ("held_item", found["held"])):
             if self.chosen.get(key) is not None and all(n["id"] != self.chosen[key] for n in names):
@@ -1293,16 +1301,16 @@ class OfferOptions:
         limit = f"0-{effort['max']}" + (tr('pokemon.in_all_09ffde', ', {value0} in all', value0=effort['total']) if effort.get("total") else "")
         effort_tip = tr('pokemon.max_evs_tip', '252 in the two highest base stats, the rest in the third') \
             if effort.get("total") else ""
+        grids = [t.field_grid(first + second, 150)] + ([] if raid else [t.field_grid([friendship_cell], 150)])
         parts = [
             self._encounter(encounters),
-            ft.Column([t.field_grid(first + second, 150), t.field_grid([friendship_cell], 150)],
-                      spacing=10, tight=True),
+            ft.Column(grids, spacing=10, tight=True),
             self._moves(found["move_names"]),
             ft.Container(height=2),
             self._stats("ivs", tr('pokemon.ivs_39e3d6', 'IVs'), 31, "0-31"),
             self._stats("effort", EFFORT[effort["kind"]], effort["max"], limit, effort.get("total"), effort_tip),
         ]
-        if found.get("markings"):
+        if found.get("markings") and not raid:   # a raid's Pokemon shows no markings
             parts.append(self._markings(found["markings"]))
         return parts
 
