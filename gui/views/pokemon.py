@@ -57,9 +57,8 @@ class PokemonPicker:
         self.species = SearchBox(on_pick=self._pick,
                                  hint=tr('pokemon.loading_species_ef998d', 'Loading species...'), disabled=True)
         self.species.trailing_icon = PixelActivity(tr('pokemon.loading_species_90a6a5', 'Loading species'))
-        # The field fills its cell: a 90 px box left a strip of the Level cell empty beside the pill.
-        self.level = t.field(value=str(self.value.get("level") or ""), hint=tr("pokemon.level_auto", "auto"), mono=True,
-                             expand=True, digits=True, limit=3,
+        self.level = t.field(value=str(self.value.get("level") or ""), hint=tr("pokemon.level_auto", "auto"), mono=True, width=90,
+                             digits=True, limit=3,
                              on_change=self._level)
         self.sprite = Sprite(app, int(self.value.get("species") or 0), bool(self.value.get("shiny")),
                              form=int(self.value.get("options", {}).get("form") or 0))
@@ -92,11 +91,13 @@ class PokemonPicker:
         self.egg_row = t.labeled_control(tr('pokemon.egg_born', 'Egg'), ft.Container(
             self.egg, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))
         self.egg_row.visible = not self.eggless
-        # Max sits beside the field, not at the far end of the label line: on a desktop the Level cell is
-        # wide, and a trailing pill drifted away from the label it belongs to.
-        level_cell = t.labeled_control(tr('pokemon.level_170930', 'Level'), ft.Row([
-            self.level, t.pill_button(tr('pokemon.max_pill', 'Max'), self._max_level)],
-            spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER))
+        # Max follows the label instead of sitting at the cell's far end: on a desktop the trailing pill
+        # drifted off its label, and expanded beside a narrow field it squeezed the field out.
+        level_cell = ft.Column([
+            ft.Row([t.text(tr('pokemon.level_170930', 'Level'), 11, t.MUTED),
+                    t.pill_button(tr('pokemon.max_pill', 'Max'), self._max_level)],
+                   spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            self.level], spacing=4, tight=True)
         shiny_cell = t.labeled_control(tr('pokemon.shiny_039a0a', 'Shiny'), ft.Container(
             self.shiny, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))
         # A phone has to hold Level (with Max), Shiny and Egg on one line: a plain Row overflowed and cut

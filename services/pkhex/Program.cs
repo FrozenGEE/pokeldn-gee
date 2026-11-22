@@ -567,10 +567,12 @@ static partial class Program
                 // "only_version": the trainer's own game alone, as a gift made for a receiving player (docs/gift_simulated.md).
                 versions = (bool?)request["only_version"] ?? false ? [chosen] : [chosen, .. versions.Where(x => x != chosen)];
             }
+            var language = (int)t["language"]!;
             return (versions, new SimpleTrainerInfo(versions[0])
             {
-                OT = (string)t["ot"]!, TID16 = checked((ushort)(int)t["tid"]!), SID16 = checked((ushort)(int)t["sid"]!),
-                Language = (int)t["language"]!, Gender = (byte)(int)t["gender"]!,
+                OT = OtName(game.Context, language, (string)t["ot"]!),
+                TID16 = checked((ushort)(int)t["tid"]!), SID16 = checked((ushort)(int)t["sid"]!),
+                Language = language, Gender = (byte)(int)t["gender"]!,
             });
         }
 
@@ -1071,6 +1073,24 @@ static partial class Program
             return Describe(game, made, new LegalityAnalysis(made));
         }
 
+        // A Japanese Gen 3 record reads only the Japanese table: half-width A-Z and 0-9 are dropped there,
+        // leaving the name empty ("OT Name too short") and the build illegal. They are widened first.
+        static string OtName(EntityContext context, int language, string name)
+        {
+            if (context != EntityContext.Gen3 || language != (int)LanguageID.Japanese)
+                return name;
+            var chars = name.ToCharArray();
+            for (var i = 0; i < chars.Length; i++)
+                chars[i] = chars[i] switch
+                {
+                    >= 'A' and <= 'Z' => (char)('Ａ' + chars[i] - 'A'),
+                    >= 'a' and <= 'z' => (char)('ａ' + chars[i] - 'a'),
+                    >= '0' and <= '9' => (char)('０' + chars[i] - '0'),
+                    _ => chars[i],
+                };
+            return new string(chars);
+        }
+
         // Shininess is the PID against the trainer's IDs. From Gen 7 the PID fixes nothing else, so its high half moves
         // to keep square, star or none, unless the encounter fixes the PID (an overworld or raid seed, a Gen 3 PID's
         // nature, ability and gender): then the PID stays and the shine follows the IDs. -> a note when it was lost.
@@ -1078,7 +1098,7 @@ static partial class Program
         {
             var (shiny, xor, pid) = (pk.IsShiny, (uint)pk.ShinyXor, pk.PID);
             pk.OriginalTrainerTrash.Clear();
-            pk.OriginalTrainerName = (string)trainer["ot"]!;
+            pk.OriginalTrainerName = OtName(pk.Context, pk.Language, (string)trainer["ot"]!);
             pk.TID16 = checked((ushort)(int)trainer["tid"]!);
             pk.SID16 = checked((ushort)(int)trainer["sid"]!);
             pk.OriginalTrainerGender = (byte)(int)trainer["gender"]!;
