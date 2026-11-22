@@ -147,12 +147,14 @@ class PokemonPicker:
         self.value["level"] = self.level.value = "100"
         t.mark_invalid(self.level, False)
         self.level.update()
+        self.options._probe_egg()    # whether an egg build exists depends on the level shown
 
     def _level(self, e) -> None:
         raw = e.control.value.strip()
         self.value["level"] = raw
         t.mark_invalid(e.control, bool(raw) and not 1 <= int(raw) <= 100)
         e.control.update()
+        self.options._probe_egg()
 
     def owner(self) -> dict:
         return self.trainer or self.app.settings.trainer(self.game)
