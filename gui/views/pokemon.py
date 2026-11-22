@@ -934,11 +934,12 @@ class RibbonPanel:
 
     def _chip(self, ribbon: dict, built: bool, picks: dict) -> ft.Control:
         on = self._on(ribbon, built, picks)
-        illegal = not on and not ribbon["legal"]
+        # Not worn is not illegal: a ribbon PKHeX refuses is no longer listed at all, so a red name
+        # only made the rest look wrong.
         tip = ribbon["name"] + ("" if not ribbon["fixed"] else " · " + tr('pokemon.ribbon_fixed', 'its encounter gives it'))
         return ft.Container(ft.Row([
             Icon(self.picker.app, ribbon["icon"], ribbon["icon_set"], size=20).control,
-            t.text(ribbon["name"], 12, t.TEXT if on else (t.RED if illegal else t.SOFT), weight=ft.FontWeight.W_500),
+            t.text(ribbon["name"], 12, t.TEXT if on else t.SOFT, weight=ft.FontWeight.W_500),
         ], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
             padding=ft.Padding(6, 3, 10, 3), border_radius=999, tooltip=tip,
             bgcolor=ft.Colors.with_opacity(0.18, t.BLUE) if on else ft.Colors.with_opacity(0.06, "#FFFFFF"),
