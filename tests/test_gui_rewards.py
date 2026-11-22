@@ -88,18 +88,32 @@ def test_invalid_bulk_quantity_blocks_launch_and_keeps_the_item_controls(picker,
     assert all(f.border[ft.ControlState.DEFAULT].side.color != t.RED for f in picker.quantities)
 
 
+def test_a_bulk_quantity_also_sets_a_custom_list(picker):
+    """The bulk box stays visible once a row is edited by hand: it sets every row at once, not only
+    a template's items."""
+    select(picker, "herba")
+    field = picker.quantities[0]
+    field.value = "7"
+    field.on_change(SimpleNamespace(control=field))
+    assert picker.templates.value == "custom" and picker.template_quantity_control.visible
+    quantity(picker, "30")
+    assert all(row["quantity"] == "30" for row in picker.value)
+    assert all(field.value == "30" for field in picker.quantities)
+    assert picker.saved[-1] and all(row["quantity"] == "30" for row in picker.saved[-1])
+
+
 def test_individual_edits_and_removal_keep_template_controls_in_sync(picker):
     select(picker, "herba")
     field = picker.quantities[0]
     field.value = "7"
     field.on_change(SimpleNamespace(control=field))
-    assert picker.templates.value == "custom" and not picker.template_quantity_control.visible
+    assert picker.templates.value == "custom" and picker.template_quantity_control.visible
     restored = rewards.RewardPicker(None, "sv", picker.saved[-1], lambda rows: None)
     assert restored.templates.value == "custom"
     picker._add(None)
     assert picker.templates.value == "custom"
     picker._remove(len(picker.value) - 1)
-    assert picker.templates.value == "custom" and not picker.template_quantity_control.visible
+    assert picker.templates.value == "custom" and picker.template_quantity_control.visible
     for _ in range(len(picker.value)):
         picker._remove(0)
     assert picker.templates.value == "seed" and picker.saved[-1] == []

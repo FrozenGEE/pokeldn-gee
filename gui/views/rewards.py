@@ -152,14 +152,21 @@ class RewardPicker:
         self._render()
 
     def _set_template_quantity(self, event) -> None:
+        """The quantity for every row at once: a template's items too, or a custom list's own (the
+        "Quantity each" box stays visible for both)."""
         text = event.control.value
         self.template_quantity = text
         if self.template in self.template_items:
             self._apply_template()
-            for field in self.quantities:
-                if not field.disabled:
-                    field.value = text
-                    t.mark_invalid(field, bool(quantity_error(text)))
+        elif self.value:      # an invalid text is written too, so the launch check sees it
+            for row in self.value:
+                if self._fixed(row.get("item_id", "")) is None:
+                    row["quantity"] = text
+            self.on_change([dict(row) for row in self.value])
+        for field in self.quantities:
+            if not field.disabled:
+                field.value = text
+                t.mark_invalid(field, bool(quantity_error(text)))
         self._show_template()
         self.control.update()
 
@@ -230,7 +237,8 @@ class RewardPicker:
         self.templates.value = self.template
         self.quantity.value = self.template_quantity
         t.mark_invalid(self.quantity, bool(quantity_error(self.template_quantity)))
-        self.template_quantity_control.visible = self.template in self.template_items
+        # A custom list wants the bulk quantity too: that box is how every row is set at once.
+        self.template_quantity_control.visible = self.template in self.template_items or bool(self.value)
         self.problem.value = self._problem()
         self.problem.visible = bool(self.problem.value)
 
