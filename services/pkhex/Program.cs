@@ -1226,7 +1226,10 @@ static partial class Program
                             legal = v;
                             break;
                         }
-                if (have == 0 && legal == 0 && !allowIllegal)
+                // A ribbon PKHeX refuses on this record is not offered at all: Allow non-legal only
+                // widens the list of a record that is itself illegal (every legal reads 0 there), so a
+                // legal build no longer shows the red ones it could never wear.
+                if (have == 0 && legal == 0 && (accepted || !allowIllegal))
                     continue;
                 var (set, icon) = RibbonIcon(pk, r, englishName, Math.Max(Math.Max(have, legal), 1));
                 list.Add((JsonNode?)new JsonObject

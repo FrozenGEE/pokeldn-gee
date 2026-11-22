@@ -2066,3 +2066,7 @@
 "raid_seed.no_seed_gives_a_pokemon_in_this_context_c41e7a" = "這個範圍裡沒有能產生寶可夢的種子。"
 "search.no_match" = "沒有符合的項目"
 "raid_seed.random_9a3f01" = "隨機"
+"pokemon.ribbons_wear_all_d3a1f0" = "全部"
+"pokemon.ribbons_wear_all_tip_6b2c11" = "戴上 PKHeX 允許的全部緞帶"
+"pokemon.ribbons_clear_all_e4d7a2" = "清除"
+"pokemon.ribbons_clear_all_tip_9f3b84" = "清除全部緞帶"

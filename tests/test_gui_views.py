@@ -491,7 +491,7 @@ def test_ribbons_marked_before_a_build_are_worn_after_every_build_and_a_refused_
     worn: dict[str, dict] = {}
 
     def make(game, species, owner, level, shiny, nickname, version, options):
-        assert "ribbons" not in options
+        # The picker's preview carries the panel's picks now, so what a pick makes illegal drops out.
         worn["built.pk8"] = {}
         return {"file": "built.pk8", "species": "Pikachu", "level": 5, "legal": True, "report": "",
                 "encounter": "", "moves": []}

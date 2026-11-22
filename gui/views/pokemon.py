@@ -769,8 +769,14 @@ class RibbonPanel:
         self.shown: list[dict] = []
         self.marks: set[str] = set()   # the random-mark ids of the last list, for 蛋生's pick cleanup
         self.title = t.text(tr('pokemon.ribbons', 'Ribbons'), 11, t.MUTED)
+        self.wear_all = t.pill_button(tr('pokemon.ribbons_wear_all_d3a1f0', 'All'), self._wear_all,
+                                      tr('pokemon.ribbons_wear_all_tip_6b2c11', 'Wear every ribbon PKHeX allows on this Pokemon'))
+        self.clear_all = t.pill_button(tr('pokemon.ribbons_clear_all_e4d7a2', 'Clear'), self._clear_all,
+                                       tr('pokemon.ribbons_clear_all_tip_9f3b84', 'Take every ribbon off'))
+        head = ft.Row([self.title, ft.Container(expand=True), self.wear_all, self.clear_all], spacing=6,
+                      vertical_alignment=ft.CrossAxisAlignment.CENTER)
         self.body = ft.Row([], spacing=6, run_spacing=6, wrap=True)
-        self.control = ft.Column([self.title, self.body], spacing=6, visible=False)
+        self.control = ft.Column([head, self.body], spacing=6, visible=False)
 
     def redraw(self) -> None:
         """The chips again after the picks changed outside the panel."""
@@ -869,7 +875,9 @@ class RibbonPanel:
         token = self.token
         self.body.controls = reloading(self.body.controls, skeleton_chips(label=tr('pokemon.reading_ribbons', 'Reading ribbons')))
         game, app = picker.game, picker.app
-        options = {k: v for k, v in picker.options.chosen.items() if k != "ribbons"}
+        # The picks go into the throwaway build too, so a ribbon a pick makes illegal (the other size
+        # mark, a second random mark) reads legal 0 and drops out of the list.
+        options = dict(picker.options.chosen)
 
         def work():
             try:
@@ -891,6 +899,7 @@ class RibbonPanel:
         worn = sum(1 for r in ribbons if self._on(r, built, picks))
         self.title.value = tr('pokemon.ribbons', 'Ribbons') + (
             " · " + tr('pokemon.ribbons_worn', '{value0} worn', value0=worn) if worn else "")
+        self.wear_all.visible = self.clear_all.visible = bool(ribbons) and not error
         if error:
             self.body.controls = [notice(error, t.RED, selectable=True)]
         elif not ribbons:
@@ -957,10 +966,42 @@ class RibbonPanel:
         if not path and not on and ribbon["id"] in SIZE_RIBBONS:
             # Picking a size mark writes its scale into the form: Mini 0, Jumbo 255, the other dropped.
             picker.options.set_size(SIZE_RIBBONS[ribbon["id"]])
+        self._apply({ribbon["id"]: value})
+
+    def _wear_all(self, _e=None) -> None:
+        """Every ribbon PKHeX allows on this Pokemon, in one press."""
+        self._apply({r["id"]: r["legal"] for r in self.shown if r["legal"]})
+
+    def _clear_all(self, _e=None) -> None:
+        """Every ribbon that can come off, in one press: a fixed one (an event's own) stays."""
+        built = bool(self.picker.value.get("file"))
+        picked = self.picks()
+        self._apply({r["id"]: 0 for r in self.shown if not r["fixed"] and self._on(r, built, picked)})
+
+    def _apply(self, values: dict) -> None:
+        """Sets ribbons together: on the next build, or on the built record as one new file."""
+        if not values:
+            return
+        picker, path = self.picker, self.picker.value.get("file")
         if not path:
-            self._pick(ribbon, value)
+            chosen = picker.options.chosen
+            picks = dict(chosen.get("ribbons") or {})
+            for ribbon, value in values.items():
+                if value:
+                    picks[ribbon] = value
+                    other = OPPOSITE_RIBBON.get(ribbon)
+                    if other:
+                        picks.pop(other, None)
+                else:
+                    picks.pop(ribbon, None)
+            if picks:
+                chosen["ribbons"] = picks
+            else:
+                chosen.pop("ribbons", None)
+            picker.options.relabel()
             picker.on_change(dict(picker.value))
             self._show(self.shown, "")
+            self._load()     # a ribbon the picks make illegal (or exclusive) is dropped from the list
             return
         if self.busy:
             return
@@ -968,14 +1009,28 @@ class RibbonPanel:
 
         def work():
             try:
-                info = SERVICE.check(picker.game, path, {"ribbons": {ribbon["id"]: value}})
+                info = SERVICE.check(picker.game, path, {"ribbons": values})
                 if not info["legal"] and not SERVICE.allow_illegal:
                     raise builder.BuilderError(info.get("problems") or info["report"])
-                self._pick(ribbon, value)
+                chosen = picker.options.chosen
+                picks = dict(chosen.get("ribbons") or {})
+                for ribbon, value in values.items():
+                    if value:
+                        picks[ribbon] = value
+                        other = OPPOSITE_RIBBON.get(ribbon)
+                        if other:
+                            picks.pop(other, None)
+                    else:
+                        picks.pop(ribbon, None)
+                if picks:
+                    chosen["ribbons"] = picks
+                else:
+                    chosen.pop("ribbons", None)
                 file = SERVICE.keep(picker.game, info)
                 picker.value.update(file=file, summary=builder.summary(info), legal=info["legal"],
                                     report="" if info["legal"] else info["report"],
                                     ribbon_names=worn_names(picker.game, file))
+                picker.options.relabel()
                 picker.on_change(dict(picker.value))
                 done = picker._show_result
             except Exception as exc:
@@ -989,7 +1044,7 @@ class RibbonPanel:
                 done()
                 picker.control.update()
                 if reload_it:
-                    self._load()    # a random mark picked: the other marks are gone, so the list is read again
+                    self._load()    # what the change makes illegal is hidden, so the list is read again
             picker.app.ui(finished)
         threading.Thread(target=work, daemon=True).start()
 

@@ -89,6 +89,11 @@ recipe for comparing against the next release.
   Scarlet/Violet the Paldea ribbons and wild marks, Let's Go and Z-A none. **Sword/Shield's wild marks
   are left out on purpose**: PKHeX accepts them on a SwSh record, but they reach that game through
   HOME, and pokeldn trades straight to the console.
+- The ribbon list shows only what PKHeX accepts on the record: a ribbon it refuses is not listed, even
+  under **Allow non-legal** (that setting only widens a record that is itself illegal). Picking one
+  re-reads the list with the picks in the throwaway build, so a mark or ribbon a pick excludes
+  disappears. The header's **全部 / All** pill wears every legal ribbon and **清除 / Clear** takes
+  every removable one off, on the next build or on the built record in one step.
 - The **size marks** follow the scale and exclude each other: a build at size 0 wears only
   **小不点之证**, at 255 only **巨大之证**, and at any other size neither (`WearAll` and the form's
   `_size_marks`). Tapping one in the ribbon panel writes 0 or 255 into the size box and drops the

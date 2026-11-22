@@ -2066,3 +2066,7 @@
 "raid_seed.no_seed_gives_a_pokemon_in_this_context_c41e7a" = "这个范围里没有能生成宝可梦的种子。"
 "search.no_match" = "没有匹配项"
 "raid_seed.random_9a3f01" = "随机"
+"pokemon.ribbons_wear_all_d3a1f0" = "全部"
+"pokemon.ribbons_wear_all_tip_6b2c11" = "戴上 PKHeX 允许的全部缎带"
+"pokemon.ribbons_clear_all_e4d7a2" = "清除"
+"pokemon.ribbons_clear_all_tip_9f3b84" = "清除全部缎带"

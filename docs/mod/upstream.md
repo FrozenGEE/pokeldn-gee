@@ -114,6 +114,7 @@ and ribbons for a raid build, and the seed card gained its random-seed button.
 | **6V 只在合法时生效**：无法 6V 的神兽/幻兽（固定个体）按钮不改数值并提示 | `services/pkhex` `can_six`, `pokeldn/pokemon.py` `can_six`, `gui/views/pokemon.py` `_six` |
 | **团体战宝可梦不带**友好度、标记、缎带、蛋生（极巨团体战与太晶团体战相同，等级默认 100） | `gui/views/pokemon.py` `PokemonPicker(raid=True)`, `OfferOptions._form`, `RibbonPanel.refresh`, `gui/views/games.py` |
 | **小不点之证/巨大之证随体型互斥**：0 只戴小不点、255 只戴巨大、其他体型都不戴；点证书会把体型写成 0/255，改体型会去掉不匹配的证书 | `services/pkhex` `WearAll`/`ScaleOf`, `gui/views/pokemon.py` `SIZE_RIBBONS`, `OfferOptions._size_marks`/`set_size`, `RibbonPanel._pick`/`_flip` |
+| 缎带面板**不显示 PKHeX 不接受的缎带**（允许非合法也只放宽本身非法的记录）；选中一个后，与它互斥/不合法的会隐藏；头部 **全部/清除** 一键戴上全部合法或清除全部可摘的 | `services/pkhex` `RibbonList`, `gui/views/pokemon.py` `RibbonPanel._apply/_wear_all/_clear_all`, `_load` 的预览带 picks |
 | 团体战种子卡的 **随机种子**按钮：只接受能生成真实宝可梦的种子，否则重抽并提示 | `gui/views/raid_seed.py` `_roll` |
 | 剑盾 **极巨大冒险种子按属性排名**（上游 0.66.8，整段合入）；太晶团体战「查找团体战」的 **种类** 框在没有活动时改为搜索优先 | `gui/views/lair_seed.py` 的 `type_pick`/`rank`/`_find_type`, `pokeldn/swsh/lair.py`; `gui/views/raid_seed.py` 的 `found_species` |
 | 神秘礼物 **一键拉满**（满级、PP、TR、友好度、回忆招式、缎带，PKHeX 拒绝的项跳过；交易时为接收存档重新制作的副本同样拉满） | `gui/views/event_gifts.py`; `services/pkhex` `Finish`; `pokeldn/pokemon.py` `gift_event(maxed=)`; `pokeldn/receiver_gift.py` `--gift-max`; `pokeldn/app/command.py`; `settings.gift_maxed` |

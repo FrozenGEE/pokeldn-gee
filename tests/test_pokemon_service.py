@@ -1140,3 +1140,15 @@ def test_every_listed_ribbon_stays_legal_through_the_launcher_and_an_unlisted_on
     if game not in ("frlg", "lgpe"):
         assert "RibbonClassic" not in {r["id"] for r in listed}
         assert not service.check(game, built["file"], {"ribbons": {"RibbonClassic": 1}})["legal"]
+
+
+@pytest.mark.parametrize("size, mini, jumbo", [(0, True, False), (255, False, True), (100, False, False)])
+def test_a_legal_build_hides_the_ribbons_pkhex_refuses_even_allow_non_legal(service, monkeypatch, size, mini, jumbo):
+    """Only the size mark the scale gives is listed, and Allow non-legal does not bring the others back:
+    a ribbon PKHeX refuses on a legal record is never shown."""
+    monkeypatch.setattr(service, "allow_illegal", True)
+    built = service.make("sv", 25, TRAINER, options={"size": size})
+    listed = service.ribbons("sv", built["file"])
+    ids = {r["id"] for r in listed}
+    assert ("RibbonMarkMini" in ids) is mini and ("RibbonMarkJumbo" in ids) is jumbo
+    assert all(r["legal"] or r["value"] for r in listed)
