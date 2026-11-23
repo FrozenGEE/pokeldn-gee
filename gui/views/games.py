@@ -1464,4 +1464,24 @@ class SessionPanel:
                 self._start(None)
                 return
             self.refresh()
+            self._recheck_board_soon()
         self.app.ui(done)
+
+    def _recheck_board_soon(self) -> None:
+        """Closing a session restarts the board: it leaves the serial list and returns a moment later,
+        while the checklist read at exit already says No board plugged in and Start stays grey. It is
+        read again once the board is back and its firmware has answered."""
+        def redraw():
+            ui = getattr(self.app, "ui", None)
+            if callable(ui):
+                ui(self.refresh)
+            else:
+                self.refresh()
+
+        def check():
+            probe = getattr(self.app, "check_if_unknown", None)   # a test's fake app has none
+            if callable(probe):
+                probe()
+            threading.Timer(1.5, redraw).start()
+        for delay in (2.0, 5.0):      # the board's restart can take a few seconds
+            threading.Timer(delay, check).start()
