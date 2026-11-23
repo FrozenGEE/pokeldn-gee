@@ -9,8 +9,9 @@ import flet as ft
 from gui import theme as t
 from gui.localization import SERVICE, error_message
 from gui.views.pokemon import STATS, NamePicker, pokemon_header
+from gui.views.searchbox import SearchBox
 from gui.views.sprites import Sprite
-from gui.views.widgets import PixelActivity, notice, reloading, skeleton_list
+from gui.views.widgets import notice, reloading, skeleton_list
 from pokeldn.app.i18n import t as tr
 from pokeldn.sv import wild
 
@@ -40,17 +41,17 @@ class EncounterPicker:
         self.sprite = Sprite(self.app, int(self.value.get("species") or 0), bool(self.value.get("shiny")),
                              form=int(self.value.get("form") or 0))
         self.legal = t.switch(bool(self.value.get("legal")), self._legal)
-        self.species = t.dropdown([], None, on_select=self._species, enable_filter=True, editable=True,
-                                  menu_height=320, hint_text=tr('encounter.loading_species_ef998d', 'Loading species...'),
-                                  disabled=True)
-        self.species.trailing_icon = PixelActivity(tr('encounter.loading_species_90a6a5', 'Loading species'))
+        # Search-first, like the build form: every Scarlet/Violet species is a list only a search opens.
+        self.species = SearchBox(on_pick=self._species,
+                                 hint=tr('encounter.loading_species_ef998d', 'Loading species...'), disabled=True)
         self.shiny = t.switch(bool(self.value.get("shiny")), self._shiny)
         self.details = ft.Column(spacing=10)
         self.places = ft.Column(spacing=4)
-        top = ft.Row([t.labeled_control(tr('encounter.species_56205e', 'Species'), self.species, expand=True),
-                      t.labeled_control(tr('encounter.shiny_039a0a', 'Shiny'), ft.Container(
-                          self.shiny, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))],
-                     spacing=10, vertical_alignment=ft.CrossAxisAlignment.START)
+        # The build form's phone layout: the species takes its own line above the fields, and the
+        # fields sit two to a row in a grid (labels above, a switch in its cell).
+        top = ft.Row([t.labeled_control(tr('encounter.species_56205e', 'Species'), self.species.control, expand=True)])
+        self.shiny_cell = t.labeled_control(tr('encounter.shiny_039a0a', 'Shiny'), ft.Container(
+            self.shiny, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))
         self.control = ft.Column([
             ft.Row([t.text(tr('encounter.legal_encounters_only_6d37c0', 'Legal encounters only'), 13, expand=True), self.legal],
                    vertical_alignment=ft.CrossAxisAlignment.CENTER),
@@ -124,7 +125,6 @@ class EncounterPicker:
             error = error_message(exc)
 
         def show():
-            self.species.trailing_icon = t.pixel_icon("chevron-down", color=t.MUTED)
             if error:
                 self.species.hint_text = tr('encounter.unavailable_ca1844', 'Unavailable')
                 self.places.controls = [notice(error, t.RED)]
@@ -240,33 +240,34 @@ class EncounterPicker:
             self.details.controls = [t.text(tr('encounter.no_wild_slot_gives_this_species_pick_another_or_turn_of_06cce5', 'No wild slot gives this species: pick another, or '
                                                                        'turn off Legal encounters only.'), 12, t.RED)]
             return
-        first = []
+        fields = []
         if len(self.forms()) > 1:
-            first.append(self._choice(tr('encounter.form_2e0e96', 'Form'), "form",
-                                      [(str(f["id"]), f["name"]) for f in self.forms()], reload=True))
+            fields.append(self._choice(tr('encounter.form_2e0e96', 'Form'), "form",
+                                       [(str(f["id"]), f["name"]) for f in self.forms()], reload=True))
         if legal:
             levels = self.table.levels(species, form)
-            first.append(self._choice(tr('encounter.level_170930', 'Level'), "level", [(str(n), str(n)) for n in levels]))
+            fields.append(self._choice(tr('encounter.level_170930', 'Level'), "level", [(str(n), str(n)) for n in levels]))
         else:
-            first.append(self._entry(tr('encounter.level_170930', 'Level'), "level", 1, 100, width=90))
+            fields.append(self._entry(tr('encounter.level_170930', 'Level'), "level", 1, 100, width=90))
+        fields.append(self.shiny_cell)
         teras = self.teras()
-        first.append(self._choice(tr('encounter.tera_type_f65f71', 'Tera Type'), "tera", [(str(n), self.table.types[n]) for n in teras]))
-        second = [self._choice(tr('encounter.nature_c71ce8', 'Nature'), "nature",
-                               [(str(n["id"]), n["name"]) for n in info["natures"]], random=True)]
+        fields.append(self._choice(tr('encounter.tera_type_f65f71', 'Tera Type'), "tera", [(str(n), self.table.types[n]) for n in teras]))
+        fields.append(self._choice(tr('encounter.nature_c71ce8', 'Nature'), "nature",
+                                   [(str(n["id"]), n["name"]) for n in info["natures"]], random=True))
         if len(genders(info["gender"])) > 1:
-            second.append(self._flip(tr('encounter.gender_a04630', 'Gender'), "gender",
+            fields.append(self._flip(tr('encounter.gender_a04630', 'Gender'), "gender",
                                      [(str(MALE), tr('encounter.male_03f8c1', 'Male')), (str(FEMALE), tr('encounter.female_e8cca8', 'Female'))]))
         abilities = info["abilities"]
-        second.append(self._choice(tr('encounter.ability_9c40ae', 'Ability'), "ability", [
+        fields.append(self._choice(tr('encounter.ability_9c40ae', 'Ability'), "ability", [
             (str(a["slot"]), a["name"] + (tr('encounter.hidden_b8bab1', ' (hidden)') if a["slot"] == 2 else ""))
             for a in abilities], random=True))
-        third = [t.labeled_control(tr('encounter.held_item_6af4a4', 'Held item'), NamePicker(
-                     self.app, "sv", "item", str(self.value.get("item") or ""), self._item, typeahead=True).control, expand=True),
-                 self._choice(tr('encounter.mark', 'Mark'), "mark", [(str(NO_MARK), tr('encounter.no_mark', 'None'))]
-                              + [(str(m["id"]), m["name"]) for m in info.get("marks", ())])]
-        self.details.controls = [ft.Row(first, spacing=10), ft.Row(second, spacing=10), ft.Row(third, spacing=10),
-                                 self._entry(tr('encounter.scale_0_255_e4b57a', 'Scale (0-255)'), "scale", 0, 255,
-                                             width=130, empty=True),
+        fields.append(t.labeled_control(tr('encounter.held_item_6af4a4', 'Held item'), NamePicker(
+            self.app, "sv", "item", str(self.value.get("item") or ""), self._item, typeahead=True).control, expand=True))
+        fields.append(self._choice(tr('encounter.mark', 'Mark'), "mark", [(str(NO_MARK), tr('encounter.no_mark', 'None'))]
+                                   + [(str(m["id"]), m["name"]) for m in info.get("marks", ())]))
+        fields.append(self._entry(tr('encounter.scale_0_255_e4b57a', 'Scale (0-255)'), "scale", 0, 255,
+                                  width=130, empty=True))
+        self.details.controls = [t.field_grid(fields, 150),
                                  self._ivs(),
                                  t.text(tr('encounter.empty_means_random_each_iv_0_to_31_as_the_game_draws_a__3e6ed1', 'Empty means random: each IV 0 to 31, as the '
                                                                      'game draws a wild one.'), 12, t.FAINT)]
