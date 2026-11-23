@@ -8,7 +8,7 @@ import flet as ft
 
 from gui import theme as t
 from gui.localization import SERVICE, error_message
-from gui.views.pokemon import STATS, NamePicker, pokemon_header
+from gui.views.pokemon import STATS, NamePicker
 from gui.views.searchbox import SearchBox
 from gui.views.sprites import Sprite
 from gui.views.widgets import notice, reloading, skeleton_list
@@ -49,16 +49,21 @@ class EncounterPicker:
         self.places = ft.Column(spacing=4)
         # The build form's phone layout: the species takes its own line above the fields, and the
         # fields sit two to a row in a grid (labels above, a switch in its cell).
-        top = ft.Row([t.labeled_control(tr('encounter.species_56205e', 'Species'), self.species.control, expand=True)])
         self.shiny_cell = t.labeled_control(tr('encounter.shiny_039a0a', 'Shiny'), ft.Container(
             self.shiny, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))
+        # The sprite sits beside the species only; the rest of the form runs the card's whole width.
+        # Beside the sprite, the fields left the strip under it empty on a phone.
+        top = ft.Row([self.sprite.control,
+                      t.labeled_control(tr('encounter.species_56205e', 'Species'), self.species.control, expand=True)],
+                     spacing=10, vertical_alignment=ft.CrossAxisAlignment.START)
         self.control = ft.Column([
             ft.Row([t.text(tr('encounter.legal_encounters_only_6d37c0', 'Legal encounters only'), 13, expand=True), self.legal],
                    vertical_alignment=ft.CrossAxisAlignment.CENTER),
             t.text(tr('encounter.offers_only_what_the_game_s_own_wild_pokemon_can_be_and_456583',
                       "Offers only what the game's own wild Pokemon can be, and spawns it only while you stand "
                       "where PKHeX finds it legal once caught."), 12, t.MUTED),
-            pokemon_header(self.sprite.control, [top, self.details]),
+            top,
+            self.details,
             self.places,
         ], spacing=10)
         threading.Thread(target=self._load, daemon=True).start()
