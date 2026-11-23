@@ -29,8 +29,10 @@ from pokeldn.app.paths import DATA
 from pokeldn.app.sprites import _context
 from pokeldn.app import archives
 
+# The fork's update channel: the owner's OpenList serves a GitHub-shaped latest.json beside the
+# archives (scripts/make_update_manifest.py writes it). POKELDN_UPDATE_URL overrides it.
 LATEST = os.environ.get("POKELDN_UPDATE_URL",
-                        "https://api.github.com/repos/Decryptu/pokeldn/releases/latest")
+                        "http://8.138.185.87:5244/d/pokeldn/latest.json")
 TIMEOUT = 5.0
 MAX_BYTES = 1_000_000
 # A custom source (Settings -> Updates) may be plain HTTP, e.g. an OpenList on a LAN/VPS. Only the

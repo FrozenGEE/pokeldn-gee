@@ -1808,7 +1808,7 @@
 "settings.allow_illegal_detail" = "构建、导入、保留和交换 PKHeX 判定为非法的宝可梦：任意等级、招式、特性、精灵球或异色状态。没有合法宝可梦能满足你的要求时，构建器仍会照做，并将其标记为不合法。非法宝可梦在被绘制时可能导致对方的游戏崩溃，因此请备份存档。GTS 仍然只接收合法宝可梦。"
 "settings.app_language_b8352b" = "应用语言"
 "settings.app_section" = "应用"
-"settings.asks_github_for_a_newer_pokeldn_when_the_app_starts_and_b07880" = "应用启动时向 GitHub 查询更新的 pokeldn，并向每个已安装插件各自的地址查询其新版本。不会发送任何关于你或你的游戏的信息。"
+"settings.asks_github_for_a_newer_pokeldn_when_the_app_starts_and_b07880" = "应用启动时向更新源查询更新的 pokeldn，并向每个已安装插件各自的地址查询其新版本。不会发送任何关于你或你的游戏的信息。"
 "settings.automatic_default" = "自动（默认）"
 "settings.backup" = "备份与恢复"
 "settings.backup_detail" = "单个文件，包含你的设置、银行、已接收与构建的宝可梦、存档、GTS 挂单和宏。其中绝不含你的主机密钥与插件。"

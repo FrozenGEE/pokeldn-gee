@@ -1808,7 +1808,7 @@
 "settings.allow_illegal_detail" = "建構、匯入、保留和交換 PKHeX 判定為非法的寶可夢：任意等級、招式、特性、精靈球或異色狀態。沒有合法寶可夢能滿足你的要求時，建構器仍會照做，並將其標記為不合法。非法寶可夢在被繪製時可能導致對方的遊戲崩潰，因此請備份存檔。GTS 仍然只接收合法寶可夢。"
 "settings.app_language_b8352b" = "應用語言"
 "settings.app_section" = "應用程式"
-"settings.asks_github_for_a_newer_pokeldn_when_the_app_starts_and_b07880" = "應用啟動時向 GitHub 查詢更新的 pokeldn，並向每個已安裝外掛各自的地址查詢其新版本。不會發送任何關於你或你的遊戲的資訊。"
+"settings.asks_github_for_a_newer_pokeldn_when_the_app_starts_and_b07880" = "應用啟動時向更新來源查詢更新的 pokeldn，並向每個已安裝插件各自的位址查詢其新版本。不會傳送任何關於你或你的遊戲的資訊。"
 "settings.automatic_default" = "自動（預設）"
 "settings.backup" = "備份與還原"
 "settings.backup_detail" = "單一檔案，包含你的設定、銀行、已接收與建構的寶可夢、存檔、GTS 掛單和巨集。其中絕不含你的主機金鑰與外掛。"
