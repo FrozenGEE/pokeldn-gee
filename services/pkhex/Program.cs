@@ -961,7 +961,12 @@ static partial class Program
             if (pk is ITechRecord record)
                 record.SetRecordFlags(pk, TechnicalRecordApplicatorOption.LegalCurrent);
             if (pk is IPlusRecord plus && pk.PersonalInfo is IPermitPlus permit)
-                PlusRecordApplicator.SetPlusFlags(plus, pk, permit, PlusRecordApplicatorOption.LegalCurrent);
+            {
+                // Z-A's "enhanced" (Plus) moves are its progress: natural ones and the move shop's TMs.
+                var option = pk.Context == EntityContext.Gen9a
+                    ? PlusRecordApplicatorOption.LegalCurrentTM : PlusRecordApplicatorOption.LegalCurrent;
+                PlusRecordApplicator.SetPlusFlags(plus, pk, permit, option);
+            }
             if (pk is IMoveShop8Mastery shop)
                 shop.SetMoveShopFlags(pk);
         }
@@ -1977,6 +1982,16 @@ static partial class Program
                 p.SetRelearnMoves(reminder);
             });
             pk = Step(Permit);      // the TM/TR, Z-A Plus and move-shop flags the moves need
+            if (pk is IPlusRecord)
+            {
+                // A maxed Z-A Pokemon has every Plus move its species can hold, which is what the game
+                // shows in place of PP; PKHeX takes the step only when it stays legal.
+                pk = Step(p =>
+                {
+                    if (p is IPlusRecord plus && p.PersonalInfo is IPermitPlus permit)
+                        plus.SetPlusFlags(permit, PlusRecordApplicatorOption.ForceAll, new LegalityAnalysis(p));
+                });
+            }
             pk = Step(p => p.SetMaximumPPUps());
             pk.HealPP();
             pk = Step(p =>
@@ -2521,6 +2536,19 @@ static partial class Program
             return reply;
         }
 
+        // Z-A's Plus (enhanced) moves, by name: what the max-out fills in place of PP.
+        JsonArray PlusNames(PKM pk)
+        {
+            var list = new JsonArray();
+            if (pk is not IPlusRecord plus || pk.PersonalInfo is not IPermitPlus permit)
+                return list;
+            var indexes = permit.PlusMoveIndexes;
+            for (var i = 0; i < indexes.Length; i++)
+                if (plus.GetMovePlusFlag(i) && indexes[i] != 0)
+                    list.Add((JsonNode?)strings.movelist[indexes[i]]);
+            return list;
+        }
+
         JsonObject Describe(Game game, PKM pk, LegalityAnalysis la)
         {
             var accepted = Accepted(pk, la);
@@ -2555,6 +2583,7 @@ static partial class Program
                 ["markings"] = Wish.MarkingsOf(pk),
                 ["moves"] = moves,
                 ["move_ids"] = new JsonArray(pk.Moves.Where(m => m != 0).Select(m => (JsonNode?)(int)m).ToArray()),
+                ["plus_moves"] = PlusNames(pk),
                 ["pid"] = pk.PID,
                 ["encryption_constant"] = pk.EncryptionConstant,
                 ["tracker"] = (pk is IHomeTrack home ? home.Tracker : 0).ToString(),
