@@ -101,6 +101,15 @@ FORM_SPRITES = {
        for n, name in enumerate(("summer", "autumn", "winter"), start=1)},
     # The gift builder leaves Alcremie's decoration at its default Strawberry Sweet.
     **{(869, n): f"869-{name}-strawberry-sweet" for n, name in enumerate(ALCREMIE_CREAMS[1:], start=1)},
+    # Vivillon's twenty patterns in PKHeX's order (0 Icy Snow ... 19 Poke Ball); PokeAPI keeps
+    # Meadow, form 6, as the base 666.png. Spewpa shows the same patterns, and PokeAPI has only one
+    # Spewpa sprite, which every form stands in for.
+    **{(666, n): name for n, name in enumerate((
+        "666-icy-snow", "666-polar", "666-tundra", "666-continental", "666-garden", "666-elegant",
+        666, "666-modern", "666-marine", "666-archipelago", "666-high-plains", "666-sandstorm",
+        "666-river", "666-monsoon", "666-savanna", "666-sun", "666-ocean", "666-jungle",
+        "666-fancy", "666-poke-ball"))},
+    **{(664, n): 664 for n in range(20)},
 }
 
 
@@ -110,4 +119,6 @@ def sprite_key(species: int, form: int = 0, gigantamax: bool = False, sweet: int
         return key
     if species == 869 and sweet is not None and 0 <= sweet < len(ALCREMIE_SWEETS) and form < len(ALCREMIE_CREAMS):
         return f"869-{ALCREMIE_CREAMS[form]}-{ALCREMIE_SWEETS[sweet]}-sweet"
-    return FORM_SPRITES.get((species, form), None if form else species)
+    # A form PokeAPI has no file for falls back to the species' own sprite: an icon from the bundle
+    # beats a placeholder that waits for a download that will never come.
+    return FORM_SPRITES.get((species, form), species)

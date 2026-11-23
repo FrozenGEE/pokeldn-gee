@@ -199,7 +199,7 @@ def test_clear_empties_the_cache(host, tmp_path):
 @pytest.mark.parametrize("species,form,key", [
     (146, 0, 146), (146, 1, 10171), (52, 1, 10107), (52, 2, 10161),
     (25, 1, 10094), (25, 6, 10099), (25, 7, 10148), (25, 9, 10160),
-    (423, 1, "423-east"), (854, 1, "854-antique"), (25, 99, None),
+    (423, 1, "423-east"), (854, 1, "854-antique"), (25, 99, 25),   # no file: the species' own
 ])
 def test_game_forms_resolve_to_their_own_sprite(species, form, key):
     from pokeldn.app.sprite_forms import sprite_key
