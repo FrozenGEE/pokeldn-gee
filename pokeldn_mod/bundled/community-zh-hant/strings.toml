@@ -2073,8 +2073,4 @@
 "raid_partners.pick_this_pair_b3c1a7" = "選擇這對夥伴"
 "settings.fixed_illegal" = "非法建構使用 POKELDN"
 "settings.fixed_illegal_detail" = "PKHeX 判定非法的寶可夢會改用 POKELDN 和全 5 的 ID（GBA 55555/55555，其他遊戲顯示 055555），標記全部紅色，不使用你自己的訓練家 ID。合法建構仍用你的訓練家。"
-"settings.update_source" = "更新來源"
-"settings.update_source_help" = "你自己伺服器上的 latest.json（GitHub 格式），例如 OpenList 資料夾；更新檢查和下載都走它。留空則用 GitHub。"
-"settings.update_apk" = "安卓 APK 位址"
-"settings.update_apk_help" = "安卓發現新版本時開啟的 APK 位址。留空則開啟發佈頁。"
 "settings.build_target" = "編譯版本：{value0}。"

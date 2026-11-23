@@ -212,12 +212,6 @@ class SettingsView:
                                       self.update_state], spacing=10),
                    tr('settings.asks_github_for_a_newer_pokeldn_when_the_app_starts_and_b07880', "Asks GitHub for a newer pokeldn when the app starts, and each installed plugin's own address for a newer version of it. Nothing about you or your games is sent."),
                    trailing=t.switch(s.check_updates, lambda e: self.save("check_updates", e.control.value))),
-            entry(tr('settings.update_source', 'Update source'), t.field(value=s.update_source, hint="https://…/latest.json",
-                                                                         on_change=lambda e: self.save("update_source", e.control.value.strip())),
-                   tr('settings.update_source_help', "A GitHub-shaped latest.json on your own server, such as an OpenList folder: the update check and its download use it. Empty: GitHub.")),
-            entry(tr('settings.update_apk', 'Android APK address'), t.field(value=s.update_apk, hint="https://…/pokeldn-android.apk",
-                                                                            on_change=lambda e: self.save("update_apk", e.control.value.strip())),
-                   tr('settings.update_apk_help', "The APK a newer version opens on Android. Empty: the release page.")),
             entry(tr('settings.about_pokeldn_7bfa4b', 'About pokeldn {value0}', value0=__version__), ft.Row([link(label, url) for label, url in LINKS], spacing=4),
                    tr('settings.pokeldn_is_agplv3_pokemon_are_checked_with_pkhex_core_g_689838', 'pokeldn is AGPLv3. Pokemon are checked with PKHeX.Core (GPLv3).')
                    + " " + tr('settings.build_target', 'Build: {value0}.', value0=build_target())),

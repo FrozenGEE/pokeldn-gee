@@ -68,10 +68,6 @@ class Settings:
     # An illegal build is remade under this trainer instead of the player's own: POKELDN, IDs of all
     # fives (GBA 55555/55555, the Switch titles 055555), English so the name fits, markings all red.
     fixed_illegal: bool = True
-    # A custom update source: a GitHub-shaped latest.json on the player's own server (an OpenList
-    # folder), and the Android APK opened when a newer version is found there. Empty: GitHub.
-    update_source: str = "http://8.138.185.87:5244/d/pokeldn/latest.json"
-    update_apk: str = "http://8.138.185.87:5244/d/pokeldn/pokeldn-android.apk"
     # Trainer used for generated encounters.
     ot: str = "POKELDN"
     tid: int = field(default_factory=lambda: random.randint(1, 65535))   # FireRed/LeafGreen, as shown

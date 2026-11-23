@@ -259,8 +259,7 @@ class App:
 
         def work():
             try:
-                source = (self.settings.update_source or "").strip()
-                found, state = update.check(source or update.LATEST), "current"
+                found, state = update.check(), "current"
             except OSError:
                 found, state = None, "offline"
             self.ui(lambda: self._update_done(found, state))
