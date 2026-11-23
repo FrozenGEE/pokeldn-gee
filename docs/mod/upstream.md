@@ -16,7 +16,7 @@ Behaviour is described in [README](README.md); this page is the map to compare a
 | our branch | `gee-0.66.12` (was `gee-0.66.11`, `gee-0.66.7`, `gee-0.66.3`) |
 | how it was fetched | direct `git fetch upstream --tags` while the user's proxy is on; the old `mirror` remote (`https://gh-proxy.com/...`) now answers 403 and is only a fallback |
 | previous fork | `D:\vs-code\FrozenGEE-pokeldn-0.60.2` (branch `gee`, based on v0.65.3) — kept as the reference for every feature below |
-| service | PKHeX.Core 26.10.18; `dotnet build -c Release` in `services/pkhex` (the app uses `bin/Release/net10.0/win-x64/pokeldn-pkhex.exe`; `dist/` wins if present) |
+| service | PKHeX.Core **26.11.23**, packed from kwsch/PKHeX master into `services/pkhex/local-packages` (`NuGet.config` feeds it): master's Z-A Mystery Gift database is newer than NuGet's 26.10.18; `dotnet build -c Release` in `services/pkhex` (the app uses `bin/Release/net10.0/win-x64/pokeldn-pkhex.exe`; `dist/` wins if present) |
 | tests | `python -m pytest tests -q`; `POKELDN_DATA` isolates settings/plugins/bank/saves for a run |
 
 ## How the 0.66.7 merge was resolved
