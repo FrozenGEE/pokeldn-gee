@@ -1255,7 +1255,11 @@ class OfferOptions:
         with FETCH_LOCK:
             found = dict(SERVICE.options(game, species, owner, version, form))
             found["encounters"] = SERVICE.encounters(game, species, owner, version, form)
-            found["move_names"] = SERVICE.names(game, "moves")
+            names = SERVICE.names(game, "moves")
+            if learnable := found.get("learnable"):
+                allowed = {int(move) for move in learnable}    # only what this species can learn here
+                names = [name for name in names if int(name["id"]) in allowed]
+            found["move_names"] = names
             return found
 
     def _load(self) -> None:

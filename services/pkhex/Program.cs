@@ -356,6 +356,37 @@ static partial class Program
                     }
                     abilities.Add((JsonNode?)new JsonObject { ["id"] = id, ["name"] = strings.abilitylist[id] });
                 }
+            // The moves this species can actually learn in this game, read from a legal record's learn
+            // group: the form's move boxes list only these, so an Egg or tutor move it cannot hold is gone.
+            var learnable = new JsonArray();
+            try
+            {
+                var wanted = (int?)request["level"] ?? 0;
+                foreach (var encounter in Encounters(blank, trainer, ReadOnlyMemory<ushort>.Empty, versions))
+                {
+                    if (encounter is not IEncounterConvertible convertible)
+                        continue;
+                    var probe = convertible.ConvertToPKM(trainer);
+                    if (probe.Species != species)
+                        continue;
+                    if (wanted > 0)
+                        probe.CurrentLevel = (byte)Math.Clamp(wanted, 1, 100);
+                    var analysis = new LegalityAnalysis(probe);
+                    if (!analysis.Valid)
+                        continue;
+                    var group = LearnGroupUtil.GetCurrentGroup(probe);
+                    var flags = new bool[group.MaxMoveID + 1];
+                    group.GetAllMoves(flags, probe, analysis.Info.EvoChainsAllGens, analysis.EncounterOriginal, MoveSourceType.All);
+                    for (ushort move = 1; move < flags.Length; move++)
+                        if (flags[move])
+                            learnable.Add((JsonNode?)move);
+                    break;
+                }
+            }
+            catch (Exception)
+            {
+                // a species without a legal record lists every move, as before
+            }
             var natures = new JsonArray();
             for (var n = 0; n < 25; n++)
                 natures.Add((JsonNode?)new JsonObject { ["id"] = n, ["name"] = strings.natures[n] });
@@ -409,6 +440,7 @@ static partial class Program
                 ["held"] = Names(game, "held")["names"]!.DeepClone(),
                 ["balls"] = allowIllegal ? Names(game, "balls")["names"]!.DeepClone() : balls,
                 ["alpha"] = alpha,
+                ["learnable"] = learnable,
             };
         }
 
