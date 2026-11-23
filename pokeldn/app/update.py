@@ -33,6 +33,9 @@ LATEST = os.environ.get("POKELDN_UPDATE_URL",
                         "https://api.github.com/repos/Decryptu/pokeldn/releases/latest")
 TIMEOUT = 5.0
 MAX_BYTES = 1_000_000
+# A custom source (Settings -> Updates) may be plain HTTP, e.g. an OpenList on a LAN/VPS. Only the
+# hosts a check actually named are let through; everything else stays HTTPS-only as before.
+_HTTP_HOSTS: set[str] = set()
 # The archive names .github/workflows/release.yml publishes; tests/test_app_update.py pins them.
 ASSETS = {("darwin", "arm64"): "pokeldn-macos-arm64.zip",
           ("darwin", "x64"): "pokeldn-macos-x64.zip",
@@ -95,11 +98,24 @@ def github_json(url: str, timeout: float = TIMEOUT, what: str = "release", limit
 
 
 def check(url: str = LATEST, current: str = __version__) -> Release | None:
-    """A newer release, or None when this app is the latest."""
+    """A newer release, or None when this app is the latest. `url` may be a custom manifest (the
+    Settings' update source) whose host is then the one plain-HTTP downloads are allowed from."""
+    allow_host(url)
     data = github_json(url)
     if not isinstance(data, dict):
         raise OSError("GitHub sent no release")
-    return newer(data, current)
+    found = newer(data, current)
+    if found is not None:
+        for address in (found.download, found.checksums, found.page):
+            allow_host(address)
+    return found
+
+
+def allow_host(url: str) -> None:
+    """Records the host of a source the player chose, so its plain-HTTP files may be read."""
+    parts = urllib.parse.urlsplit(url or "")
+    if parts.scheme == "http" and parts.hostname:
+        _HTTP_HOSTS.add(parts.hostname.lower())
 
 
 # --- Installing in place -----------------------------------------------------------------------------
@@ -208,7 +224,9 @@ def _open(url: str, timeout: float = 30.0):
     def allowed(address):
         parts = urllib.parse.urlsplit(address)
         return (parts.scheme == "https" and bool(parts.hostname) and not parts.username and not parts.password
-                or parts.scheme == "http" and parts.hostname in ("127.0.0.1", "localhost"))
+                or parts.scheme == "http" and parts.hostname in ("127.0.0.1", "localhost")
+                or parts.scheme == "http" and bool(parts.hostname) and (parts.hostname or "").lower() in _HTTP_HOSTS
+                and not parts.username and not parts.password)
 
     class Redirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -217,7 +235,7 @@ def _open(url: str, timeout: float = 30.0):
             return super().redirect_request(req, fp, code, msg, headers, newurl)
 
     if not allowed(url):
-        raise OSError("the download is not an HTTPS address")
+        raise OSError("the download is not an HTTPS address (or a host the update source named)")
     request = urllib.request.Request(url, headers={"User-Agent": "pokeldn-desktop"})
     opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=_context()), Redirect())
     return opener.open(request, timeout=timeout)

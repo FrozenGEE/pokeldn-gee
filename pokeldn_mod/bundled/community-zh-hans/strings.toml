@@ -2073,3 +2073,8 @@
 "raid_partners.pick_this_pair_b3c1a7" = "选择这对伙伴"
 "settings.fixed_illegal" = "非法构建使用 POKELDN"
 "settings.fixed_illegal_detail" = "PKHeX 判定非法的宝可梦会改用 POKELDN 和全 5 的 ID（GBA 55555/55555，其他游戏显示 055555），标记全部红色，不使用你自己的训练家 ID。合法构建仍用你的训练家。"
+"settings.update_source" = "更新源"
+"settings.update_source_help" = "你自己服务器上的 latest.json（GitHub 格式），例如 OpenList 文件夹；更新检查和下载都走它。留空则用 GitHub。"
+"settings.update_apk" = "安卓 APK 地址"
+"settings.update_apk_help" = "安卓发现新版本时打开的 APK 地址。留空则打开发布页。"
+"settings.build_target" = "编译版本：{value0}。"

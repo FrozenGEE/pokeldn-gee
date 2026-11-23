@@ -276,6 +276,7 @@ def compact_start(app: App) -> None:
     elif app.plugin_stopped:
         plugin_stopped_notice(app)
     if app.settings.check_updates:
+        app.check_update()
         app.check_plugin_updates()
     from gui.views.gts import resume
     resume(app)
@@ -291,6 +292,10 @@ def prune_viewers() -> None:
 def offer_update(app: App) -> None:
     """A newer release on GitHub: installed in place when this copy can replace itself, else its file."""
     release = app.update
+    apk = (getattr(app.settings, "update_apk", "") or "").strip()
+    if apk and sys.platform.startswith("linux") and platform.machine() == "aarch64":
+        # Android cannot swap its own APK: the button opens the player's own file, when one is set.
+        release = update.Release(release.version, release.page, apk, "")
     root = update.install_root()
     reason = update.blocker(root) if release.installable else "manual"
     admin = not reason and update.needs_admin(root)
