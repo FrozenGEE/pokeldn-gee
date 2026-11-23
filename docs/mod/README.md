@@ -94,6 +94,11 @@ recipe for comparing against the next release.
   re-reads the list with the picks in the throwaway build, so a mark or ribbon a pick excludes
   disappears. The header's **全部 / All** pill wears every legal ribbon and **清除 / Clear** takes
   every removable one off, on the next build or on the built record in one step.
+- **A custom update source** (Settings -> Updates) takes a GitHub-shaped `latest.json` on the
+  player's own server, such as an OpenList folder: the update check and the in-place download use
+  it, and its host may be plain HTTP (only hosts the source named are let through). Android has no
+  in-place update, so a newer version opens the APK address set beside it. `scripts/make_update_manifest.py`
+  writes `latest.json` and `SHA256SUMS` from the built archives.
 - **Allow non-legal** is on by default, and an illegal build never keeps the player's own ID: it is
   remade as POKELDN with IDs of all fives (55555/55555 on GBA, 055555 elsewhere) in English, its
   summary markings all red, and an effort value may run to the record's 255 past the 252/510

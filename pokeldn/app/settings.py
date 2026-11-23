@@ -70,8 +70,8 @@ class Settings:
     fixed_illegal: bool = True
     # A custom update source: a GitHub-shaped latest.json on the player's own server (an OpenList
     # folder), and the Android APK opened when a newer version is found there. Empty: GitHub.
-    update_source: str = ""
-    update_apk: str = ""
+    update_source: str = "http://8.138.185.87:5244/d/pokeldn/latest.json"
+    update_apk: str = "http://8.138.185.87:5244/d/pokeldn/pokeldn-android.apk"
     # Trainer used for generated encounters.
     ot: str = "POKELDN"
     tid: int = field(default_factory=lambda: random.randint(1, 65535))   # FireRed/LeafGreen, as shown
