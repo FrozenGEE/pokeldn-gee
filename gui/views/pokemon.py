@@ -120,7 +120,6 @@ class PokemonPicker:
             self.name_slot,
             self.result,
             self.options.control,
-            self.retrain_row,
             ft.Row([t.secondary_button(tr('pokemon.or_use_a_pokemon_file_26272a', 'Or use a Pokemon file'), self._use_file, "file"),
                     t.secondary_button(tr('pokemon.import_paste_1632a4', 'Import paste'), self._paste, "bulletlist"),
                     self.export_button,
@@ -393,20 +392,15 @@ class PokemonPicker:
                 return
             self._paste(None, text)
             return
-        retrain = bool(self.value.get("retrain"))
         try:
-            info = SERVICE.import_file(self.game, path, self.owner() if retrain else None,
+            info = SERVICE.import_file(self.game, path, None,
                                        receiver=self.owner() if builder.foreign(self.game, path) else None)
         except Exception as exc:
-            self._message(tr('pokemon.not_legal_with_my_trainer', 'Not legal with you as its original trainer: {value0}', value0=exc)
-                          if retrain else
-                          tr('pokemon.not_a_pokemon_this_game_can_take_cbe79a', 'Not a Pokemon this game can take: {value0}', value0=exc), t.RED)
-            self.value["retrain"] = self.retrain.value = False
+            self._message(tr('pokemon.not_a_pokemon_this_game_can_take_cbe79a', 'Not a Pokemon this game can take: {value0}', value0=exc), t.RED)
             self.control.update()
             return
         self.value["source"] = path
-        self.value["note"] = tr('pokemon.retrain_note', 'With you as its original trainer it {value0}.', value0=info["note"]) \
-            if retrain and info.get("note") else ""
+        self.value["note"] = ""
         if info.get("converted_from"):
             self.value["note"] = " ".join(filter(None, [tr('pokemon.converted_note', 'Converted from {value0} as HOME would move it.',
                                                            value0=info["converted_from"]), self.value["note"]]))
@@ -427,13 +421,6 @@ class PokemonPicker:
         self.on_change(dict(self.value))
         self._show_result()
         self.control.update()
-
-    def _retrain(self, e) -> None:
-        self.value["retrain"] = e.control.value
-        if self.value.get("source"):
-            self.load(self.value["source"])
-        else:
-            self.on_change(dict(self.value))
 
     def _paste(self, e, text: str = "") -> None:
         """A Showdown or Smogon set fills the form; Build then makes it. In a queue a team fills the trades
@@ -553,7 +540,6 @@ class PokemonPicker:
                                if busy else message)
 
     def _show_result(self) -> None:
-        self.retrain_row.visible = bool(self.value.get("file") and self.value.get("source"))
         self.clear_button.visible = bool(self.value.get("species") or self.value.get("file"))
         self.export_button.visible = bool(self.value.get("file"))
         self.duplicate_button.visible = bool(self.on_duplicate and self.value.get("species"))

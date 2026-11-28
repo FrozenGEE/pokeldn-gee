@@ -1,11 +1,11 @@
-# pokeldn 0.66.12
+# pokeldn 0.69.1
 
 This desktop app trades with seven Pokemon game families on a Switch or Switch 2
 through an ESP32 radio connected by USB. Nothing is installed on the console.
 
 ## What is new
 
-- When the radio is set to USB Wi-Fi (ldnrs) and its program is not running, the session panel says so before Start and offers Use the board in one click; a run that still hits it ends on a plain sentence instead of an unexpected error.
+- Smaller desktop app bundles: unused dependencies (`cryptography`, bundled test suites and redundant native backends) and duplicate loose Python source files are no longer packed into desktop releases.
 
 The radio firmware stays at 1.12.0; the controller firmware stays at 1.3.0.
 

@@ -109,7 +109,7 @@ def locked(field: Field, tool: Tool, values: dict) -> str:
             if owners else tr("command.own_trainers", "These gifts have their cards' own trainers and go as made."))
 
 
-def _args(field: Field, value, tool: Tool) -> list[str]:
+def _args(field: Field, value, tool: Tool, receiver_owns: bool = False) -> list[str]:
     if field.kind == "builder":
         return gift_builder.args(tool, value)
     flags = field.flag if isinstance(field.flag, tuple) else (field.flag,)
@@ -217,7 +217,8 @@ def build(tool: Tool, values: dict, extra: dict, settings, stamp: str | None = N
         if banked and field.key == "--fresh-pid":
             continue
         if applies(field, tool, values):
-            items = _args(field, False if locked(field, tool, values) else value_of(field, values), tool)
+            items = _args(field, False if locked(field, tool, values) else value_of(field, values), tool,
+                          getattr(settings, "receiver_owns", False))
             if field.kind == "builder":     # a backup's file is named after the run
                 items = [item.replace("{stamp}", stamp) for item in items]
             args += [tokens.get(item, item) for item in items]
