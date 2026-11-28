@@ -4,7 +4,7 @@ The app reads a GitHub-shaped release: tag_name, html_url and assets whose names
 looks for (pokeldn-windows-x64.zip, SHA256SUMS, and the Android file). Place them on any static
 host, e.g. an OpenList folder:
 
-    python scripts/make_update_manifest.py --version 0.66.12 \\
+    python scripts/make_update_manifest.py --version 0.69.1 \\
         --base http://host:5244/d/cloudflare-R2/pokeldn \\
         --windows-base http://host:5244/d/bitiful/pokeldn \\
         --windows D:/pokeldn-windows-x64.zip \\
@@ -34,7 +34,7 @@ def digest(path: Path) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--version", required=True, help="the release, e.g. 0.66.12")
+    parser.add_argument("--version", required=True, help="the release, e.g. 0.69.1")
     parser.add_argument("--base", required=True, help="the manifest folder's public URL, no trailing slash")
     parser.add_argument("--windows-base", default="",
                         help="where the Windows archive is served (default: --base)")

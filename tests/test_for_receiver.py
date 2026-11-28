@@ -106,9 +106,11 @@ def test_only_a_host_made_for_the_receiver_with_a_card_that_names_them_stands_in
         real(game, keys, offers, log, marked))
     monkeypatch.setattr(for_receiver, "maker", lambda game, load, **check: asked.append((game, load, check)) or "make")
 
-    def setup(keys, on=True, maxed=False):
-        args = SimpleNamespace(for_receiver=on, gift_event=keys, gift_max=maxed)
-        return receiver_gift.setup("lgpe", args, [PREVIEW] * len(keys), bytes, log=lambda line: None, fresh=True)
+    def setup(keys, on=True, owns=(), back=False, count=0, maxed=False):
+        args = SimpleNamespace(for_receiver=on, gift_event=keys, receiver_owns=list(owns), trade_back=back,
+                               gift_max=maxed, gift_item=0)
+        return for_receiver.setup("lgpe", args, [PREVIEW] * (count or len(keys)), bytes, log=lambda line: None,
+                                  fresh=True)
     assert setup(["1501-808-0"]) == ([("1501-808-0", PREVIEW)], "make") and asked == [
         ("lgpe", bytes, {"maxed": False, "item": 0, "fresh": True})]
     # The card's Max out switch reaches the copy the trade remakes for the console: --gift-max.

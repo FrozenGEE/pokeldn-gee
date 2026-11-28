@@ -11,9 +11,9 @@ Behaviour is described in [README](README.md); this page is the map to compare a
 
 | what | value |
 |---|---|
-| upstream baseline | `v0.66.12` (the ldnrs session fix), merged 2026-11-22; before that `v0.66.11` (`bcd3a3f6`), `v0.66.7` (`18aa4503`, merged as `65bdce1a`) and `v0.66.3` (`c6d735c4`) |
-| started from | `v0.66.3`; the fork's own work was committed first (`4211d774`), then `git merge v0.66.7`; `gee-0.66.7` then merged `v0.66.11` on 2026-11-22 |
-| our branch | `gee-0.66.12` (was `gee-0.66.11`, `gee-0.66.7`, `gee-0.66.3`) |
+| upstream baseline | `v0.69.1` (a2dcca8d), merged 2026-11-28; before that `v0.66.12` (merged 2026-11-22), `v0.66.11` (`bcd3a3f6`), `v0.66.7` (`18aa4503`, merged as `65bdce1a`) and `v0.66.3` (`c6d735c4`) |
+| started from | `v0.66.3`; the fork's own work was committed first (`4211d774`), then `git merge v0.66.7`; `gee-0.66.7` then merged `v0.66.11` on 2026-11-22, `gee-0.66.12` merged `v0.66.12`, and `gee-0.69.1` merged `v0.69.1` with `-X ours` on 2026-11-28 |
+| our branch | `gee-0.69.1` (was `gee-0.66.12`, `gee-0.66.11`, `gee-0.66.7`, `gee-0.66.3`) |
 | how it was fetched | direct `git fetch upstream --tags` while the user's proxy is on; the old `mirror` remote (`https://gh-proxy.com/...`) now answers 403 and is only a fallback |
 | previous fork | `D:\vs-code\FrozenGEE-pokeldn-0.60.2` (branch `gee`, based on v0.65.3) — kept as the reference for every feature below |
 | service | PKHeX.Core **26.11.23**, packed from kwsch/PKHeX master into `services/pkhex/local-packages` (`NuGet.config` feeds it): master's Z-A Mystery Gift database is newer than NuGet's 26.10.18; `dotnet build -c Release` in `services/pkhex` (the app uses `bin/Release/net10.0/win-x64/pokeldn-pkhex.exe`; `dist/` wins if present) |
@@ -48,6 +48,25 @@ line still in `_open`; `strings.en.toml` merged both sides and was regenerated; 
 new `lair.type_score` search came in whole. The fork's raid form now also hides friendship, markings
 and ribbons for a raid build, and the seed card gained its random-seed button.
 
+## How the 0.69.1 merge was resolved
+
+`git merge -X ours v0.69.1` after committing the fork's work (`bb94e377`): conflicts keep our side,
+and the merged tree was checked for hunks the automatic resolution left inconsistent. Three had to
+be re-applied by hand:
+
+- `pokeldn/receiver_gift.py` → **`pokeldn/for_receiver.py`** (upstream's rename and rewrite). The fork's
+  `--gift-max` / `--gift-item` flags were re-applied onto upstream's file: the two arguments in
+  `add_arguments`, `setup` passing `maxed`/`item`, and `maker(..., maxed, item)` passing them to
+  `gift_event`. Upstream's new `add_owns_argument`/`owns`/`OWN` stay.
+- `pokeldn/app/settings.py`: upstream's new `receiver_owns: bool = False` (Settings, Give traded
+  Pokemon to the receiver's trainer) was dropped beside our `per_game_trainer = True`; re-added.
+- `pokeldn/app/command.py`: `RECEIVER_OWNS = "--receiver-owns"` and the `owns` block in `_args` were
+  dropped beside our `--gift-max`/`--gift-item` block; re-added.
+
+Upstream's 0.67–0.69 features (one original trainer for a trade queue, Settings-only ownership,
+GBA/Emerald/GameCube gift presets, compressed firmware writes, trimmed desktop bundles) are in. The
+version is `0.69.1` (`pokeldn/__init__.py`), the Android display `0.69.1-zh`.
+
 ## Pulling the next official release
 
 1. `git fetch mirror --tags` (or the current accelerator mirror) and note the new tag, e.g. `v0.67.0`.
@@ -72,7 +91,7 @@ and ribbons for a raid build, and the seed card gained its random-seed button.
 | `gui/views/event_gifts.py` | the **一键拉满** switch, `_request`/`_made`/`_remake`, the result card's **已拉满** badge, `OFFERS_MAX` | the picker's own class; keep the switch before `count` and the `SERVICE.gift_event(..., maxed=)` call |
 | `gui/views/event_raids.py` | `OFFERS_MAX = False` on the raid picker | one class attribute |
 | `pokeldn/pokemon.py` | `gift_event(..., maxed=)` sends `"max"`; `raid_events`, `raid_event`, `can_egg` | service wrapper only |
-| `pokeldn/receiver_gift.py` | `--gift-max` on every gift host, `maker(..., maxed=)` | the trade-time remake must finish the copy too |
+| `pokeldn/for_receiver.py` | `--gift-max`/`--gift-item` on every gift host, `maker(..., maxed=, item=)` | the trade-time remake must finish the copy too |
 | `pokeldn/app/command.py` | `GIFT_MAX` after the cards when a chosen gift says `maxed` | one hunk in `_args` |
 | `gui/views/searchbox.py` | the search-first choice box (species, held items, reward items) | new file, copy over |
 | `gui/views/pokemon.py` | the build form (below) — our biggest divergence, ~300 lines; a raid build (`raid=True`, both extreme and Tera) hides friendship, markings and ribbons and strips them from the options; `NamePicker` gains `typeahead` | merge hunk by hunk: `0攻/0速`, egg switch, friendship default, effort **Clear**/**Template**, `RibbonPanel._offered/egg_changed/_forget_random_picks`; upstream's ribbon picks, Level **Max**, header **Clear** and the Size **Max** pill live in the same file (Size keeps our 最小/最大) |
@@ -119,8 +138,8 @@ and ribbons for a raid build, and the seed card gained its random-seed button.
 | 团体战种子卡的 **随机种子**按钮：只接受能生成真实宝可梦的种子，否则重抽并提示 | `gui/views/raid_seed.py` `_roll` |
 | 太晶团体战 NPC 伙伴的**快捷组合**胶囊：一键切到六星进度并选好一对伙伴 | `gui/views/raid_partners.py` `QUICK_PAIRS`/`_quick_pills`/`_quick` |
 | 剑盾 **极巨大冒险种子按属性排名**（上游 0.66.8，整段合入）；太晶团体战「查找团体战」的 **种类** 框在没有活动时改为搜索优先 | `gui/views/lair_seed.py` 的 `type_pick`/`rank`/`_find_type`, `pokeldn/swsh/lair.py`; `gui/views/raid_seed.py` 的 `found_species` |
-| 神秘礼物 **一键拉满**（满级、PP、TR、友好度、回忆招式、缎带，PKHeX 拒绝的项跳过；交易时为接收存档重新制作的副本同样拉满） | `gui/views/event_gifts.py`; `services/pkhex` `Finish`; `pokeldn/pokemon.py` `gift_event(maxed=)`; `pokeldn/receiver_gift.py` `--gift-max`; `pokeldn/app/command.py`; `settings.gift_maxed` |
-| 神秘礼物 **携带道具** 框：默认任意、输入才列出（全部精灵球、PP 极限药剂、全部薄荷、金/银色王冠、六种清努力树果、新鲜开始糯米糍、巨大金珠），之后生成的礼物都带上它；已加入队列的会重做，交易时给接收存档重制的副本也带（`--gift-item`） | `gui/views/event_gifts.py` `ITEM_IDS`/`_items`/`_set_item`; `services/pkhex` `GiftEvent` 的 `item`; `pokeldn/pokemon.py` `gift_event(item=)`; `pokeldn/receiver_gift.py` `--gift-item`; `pokeldn/app/command.py` `GIFT_ITEM` |
+| 神秘礼物 **一键拉满**（满级、PP、TR、友好度、回忆招式、缎带，PKHeX 拒绝的项跳过；交易时为接收存档重新制作的副本同样拉满） | `gui/views/event_gifts.py`; `services/pkhex` `Finish`; `pokeldn/pokemon.py` `gift_event(maxed=)`; `pokeldn/for_receiver.py` `--gift-max`; `pokeldn/app/command.py`; `settings.gift_maxed` |
+| 神秘礼物 **携带道具** 框：默认任意、输入才列出（全部精灵球、PP 极限药剂、全部薄荷、金/银色王冠、六种清努力树果、新鲜开始糯米糍、巨大金珠），之后生成的礼物都带上它；已加入队列的会重做，交易时给接收存档重制的副本也带（`--gift-item`） | `gui/views/event_gifts.py` `ITEM_IDS`/`_items`/`_set_item`; `services/pkhex` `GiftEvent` 的 `item`; `pokeldn/pokemon.py` `gift_event(item=)`; `pokeldn/for_receiver.py` `--gift-item`; `pokeldn/app/command.py` `GIFT_ITEM` |
 | 构建表单的 **特性** 只列该宝可梦/形态**合法拥有**的特性（即使开了允许非合法，也不列全部特性） | `services/pkhex` `Options` 的 `abilities`（逐项试建证明合法） |
 | 安卓端 **会话停止**可靠性：中断可能落在收尾里导致会话永远显示运行中、启动按钮失效；运行器改为从线程侧补报退出，停止中的再次启动会给出提示 | `pokeldn/app/runner.py` `InProcess._ended`/`_settle`; `gui/views/games.py` `_exited`/`_start` |
 | **宝可梦/道具/球/缎带图标内置**（普通+异色、各形态；首次启动后台解包到缓存，玩家已有文件不覆盖） | `pokeldn_mod/icons_bundle.py`, `pokeldn_mod/bundled/icons.zip`, `gui/main.py` |

@@ -177,7 +177,7 @@ def add_arguments(ap, offer_flag):
                          "console's save, during the trade: the console offers first, a Pokemon its save "
                          "caught names the trainer, and ours goes up made for it; for any other, the "
                          "trainer the console's session data names. Failing both, the offer goes as given, "
-                         "under the trainer from Settings (pokeldn.receiver_gift, docs/gift_simulated.md)")
+                         "under the trainer from Settings (pokeldn.for_receiver, docs/gift_simulated.md)")
     ap.add_argument("--gift-max", action="store_true",
                     help="finish a --gift-event copy made during the trade for battle, as the app's Max out "
                          "switch does: level 100, full PP, records, friendship and ribbons, each kept only "
@@ -185,6 +185,24 @@ def add_arguments(ap, offer_flag):
     ap.add_argument("--gift-item", type=int, default=0, metavar="ID",
                     help="the held item the app's Held item box names, in the game's item ids: a --gift-event "
                          "copy made during the trade carries it instead of its card's own (0: the card's)")
+    add_owns_argument(ap)
+
+
+def add_owns_argument(ap):
+    """Every trade launcher's flag for an offer made the receiving save's own (docs/gui.md, Original trainer)."""
+    ap.add_argument("--receiver-owns", action="append", type=int, default=[], metavar="N",
+                    help="make offer N of the queue, counted from 1, the receiving save's own during the trade: "
+                         "its original trainer becomes the console's, as PKHeX allows. Repeatable. An offer that "
+                         "cannot take another trainer goes as given (pokeldn.for_receiver)")
+
+
+def owns(args, log=print):
+    """-> the 1-based offers --receiver-owns marks. None under --trade-back, whose offer comes back to us."""
+    marked = set(getattr(args, "receiver_owns", None) or ())
+    if marked and getattr(args, "trade_back", False):
+        log("[receiver] --trade-back returns our offer, so it keeps its original trainer")
+        return set()
+    return marked
 
 
 def setup(game, args, offers, load, log=print, **check):
@@ -199,7 +217,7 @@ def setup(game, args, offers, load, log=print, **check):
     found = rounds(game, keys, offers, log, marked)
     if not any(key for key, _ in found):
         return None
-    log(READY)
+    log(OWN_READY if marked else READY)
     return found, maker(game, load, maxed=getattr(args, "gift_max", False),
                         item=getattr(args, "gift_item", 0), **check)
 
@@ -238,18 +256,21 @@ def rounds(game, keys, offers, log=print, marked=()):
 
 
 def maker(game, load, maxed=False, item=0, **check):
-    """-> make(key, trainer, version) -> (the record the host offers, what it is): the card made for the save on
+    """-> make(key, trainer, version, body) -> (the record the host offers, what it is): the card made for the save on
     that version alone, with the HOME tracker the setting gives it (docs/gui.md, The HOME tracker setting). A
     card no save like it received, on its version or in its language, is refused
     (`pokeldn.pokemon.Service.gift_event`). The copy then takes the checks the host's own offers took at launch:
     the offer check with the host's `check` (`pokeldn.pokemon.prepare_offer`: its --fresh-pid and edits, PKHeX's
     legality check), and the host's `load`. A copy refused or failing any of them raises, saying which and why,
-    and the host offers the one made under the trainer from Settings. `item` is the held item the app's Held
-    item box names, which the remake carries too."""
+    and the host offers the one made under the trainer from Settings. An OWN round's `body`, the offer as the
+    host sends it, is retrained instead (`retrained`)."""
     from pokeldn import pokemon
 
-    def make(key, trainer, version):
-        info = pokemon.SERVICE.gift_event(game, key, trainer, version=version, keep=False, maxed=maxed, item=item)
+    def make(key, trainer, version, body=b""):
+        if key == OWN:
+            return retrained(game, body, trainer, load, fresh=check.get("fresh", False)), f"{trainer['ot']}'s own"
+        info = pokemon.SERVICE.gift_event(game, key, trainer, version=version, keep=False,
+                                          maxed=maxed, item=item)
         if info["refused"]:
             raise ValueError(f"the save cannot have received the card: {info['refused']}")
         try:

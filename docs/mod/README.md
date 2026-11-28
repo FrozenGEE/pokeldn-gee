@@ -58,18 +58,24 @@ recipe for comparing against the next release.
   staging are the official ones.
 - The WebDAV address and account **are** settings, saved when a field loses focus and by every
   button. A restore replaces them with the backup's, because `settings.json` is restored too.
-- The WebDAV password is **not** a setting. It lives in the card object for the session and is never
-  written to `settings.json` (issue #55: the maintainer refused a plaintext password in settings).
+- The WebDAV password is never written in plaintext: it is AES-256-GCM encrypted under a random salt
+  and nonce with a master key in the data folder (`webdav_secret.py`), and `settings.json` holds only
+  the `v1:salt:nonce:cipher` string (`webdav_secret`). Wrong user or machine decrypts to nothing.
 - The transport uses HTTPS; plain HTTP is accepted only for `127.0.0.1`, `localhost` and `::1`.
 - The Chinese packs are data only and are copied into the plugins folder on launch. A newer copy
   the player installed is kept. The first launch turns Simplified Chinese on and selects it;
   choosing English later is not undone (`bundled_zh_seeded`). Traditional Chinese is installed,
   listed under **App language**, and left unselected.
-- Upstream 1.0.8 does not translate everything 0.66.x and this fork use (the `mod.*`, `event_raids.*`
-  and favourites/created keys, plus a few new app strings such as `pokemon.moves`, `pokemon.size`).
+- Upstream 1.0.8 does not translate everything 0.66.x–0.69.1 and this fork use (the `mod.*`,
+  `event_raids.*` and favourites/created keys, plus new app strings such as `pokemon.moves`,
+  `pokemon.size`, `settings.receiver_owns` and the `boards.flash_*`/`games.ldnrs_*` keys of 0.69.1).
   Those run through `scripts`-style merging: the upstream file is kept verbatim and a
-  `# --- fork additions` section appends the missing keys, taken from 1.0.6.1 or translated here.
-  Re-run that merge after every pack update, and check `tr()` keys against the pack (no fallbacks).
+  `# --- fork additions` / `# --- 0.69.1` section appends the missing keys, taken from 1.0.6.1,
+  0.69.1's English template or translated here. The tool help of `--receiver-owns` and the gift
+  flags (`--gift-event`/`--gift-max`/`--gift-item`) is added per tool too.
+  Re-run that merge after every pack update, and check `tr()` keys against the pack (no fallbacks):
+  `python scripts/check_language_pack.py pokeldn_mod/bundled/community-zh-hans` reports 0 missing
+  strings.
 - A GitHub mirror is a third-party service: it sees the address and can alter what it returns.
   Direct is the default, and the card says so.
 - The network proxy is one address, `http://`, `https://`, `socks5://` or `socks5h://host:port`

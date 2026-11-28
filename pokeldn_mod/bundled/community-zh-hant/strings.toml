@@ -2132,3 +2132,16 @@
 "settings.fixed_illegal" = "非法建構使用 POKELDN"
 "settings.fixed_illegal_detail" = "PKHeX 判定非法的寶可夢會改用 POKELDN 和全 5 的 ID（GBA 55555/55555，其他遊戲顯示 055555），標記全部紅色，不使用你自己的訓練家 ID。合法建構仍用你的訓練家。"
 "settings.build_target" = "編譯版本：{value0}。"
+
+# --- 0.69.1
+"bank.hyper_trained_iv" = "已極限鍛鍊（銀色王冠）"
+"boards.flash_incompatible" = "已安裝，但此韌體對應用程式來說太舊。請在下方更新。"
+"boards.flash_unconfirmed" = "已安裝，但開發板沒有回應。"
+"boards.flash_wrong_firmware" = "已安裝，但開發板執行的是其他韌體。請重新安裝。"
+"failure.ldnrs_not_running" = "無線電設為 USB Wi-Fi（ldnrs），但其程式沒有執行。使用 ESP32 開發板時，請在「外掛程式 → 無線電」中選擇「開發板」。"
+"games.ldnrs_board_plugged" = "已插入開發板：改用它。"
+"games.ldnrs_not_running" = "無線電設為 USB Wi-Fi（ldnrs），但它沒有執行"
+"games.ldnrs_start_or_board" = "完成適配器精靈後啟動 ldnrs 常駐程式，或改用 ESP32 開發板。"
+"games.use_the_board" = "使用開發板"
+"settings.receiver_owns" = "把交換的寶可夢交給接收方訓練家"
+"settings.receiver_owns_detail" = "應用程式為交換產生的寶可夢會使用接收主機的名字和 ID，就像那位玩家捕捉到的一樣。關閉時保留你的訓練家。寶可夢檔案和銀行裡的寶可夢始終保留自己的訓練家。"

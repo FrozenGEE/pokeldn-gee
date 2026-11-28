@@ -82,11 +82,6 @@ class PokemonPicker:
         self.result = ft.Container()
         self.ribbons = RibbonPanel(self)
         self.options.extra.content = self.ribbons.control    # the last section of the options
-        # A file someone else made carries their trainer; this switch makes the player its original trainer.
-        self.retrain = t.switch(bool(self.value.get("retrain")), self._retrain)
-        self.retrain_row = ft.Row([self.retrain, t.text(tr('pokemon.use_my_trainer', 'Make me its original trainer'), 13, t.SOFT)],
-                                  spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                                  visible=bool(self.value.get("source")))
         species = t.labeled_control(tr('pokemon.species_56205e', 'Species'), self.species.control, expand=True)
         self.egg_row = t.labeled_control(tr('pokemon.egg_born', 'Egg'), ft.Container(
             self.egg, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))
@@ -251,7 +246,7 @@ class PokemonPicker:
         self.value["options"] = self.options.chosen
         self.species.value = None
         self.level.value = self.nickname.value = ""
-        self.shiny.value = self.retrain.value = self.egg.value = False
+        self.shiny.value = self.egg.value = False
         self.variants.visible = False
         self.options._label()
         self.options.species_changed()

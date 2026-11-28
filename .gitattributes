@@ -1,3 +1,10 @@
 # The generators hash these sources; a CRLF checkout on Windows would make every digest stale.
 asm/**/*.s text eol=lf
 asm/**/*.inc text eol=lf
+
+# Fonts are binary: autocrlf would rewrite their bytes on every checkout.
+*.otf binary
+*.ttf binary
+*.ttc binary
+*.woff binary
+*.woff2 binary

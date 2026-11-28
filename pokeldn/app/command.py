@@ -85,9 +85,10 @@ def offers(value) -> list[dict]:
     return [value] if isinstance(value, dict) else []
 
 
-GIFT_EVENT = "--gift-event"     # pokeldn.receiver_gift
-GIFT_MAX = "--gift-max"         # pokeldn.receiver_gift: a copy made for the console is finished too
-GIFT_ITEM = "--gift-item"       # pokeldn.receiver_gift: the held item the card's box names, for every copy
+GIFT_EVENT = "--gift-event"     # pokeldn.for_receiver
+GIFT_MAX = "--gift-max"         # pokeldn.for_receiver: a copy made for the console is finished too
+GIFT_ITEM = "--gift-item"       # pokeldn.for_receiver: the held item the card's box names, for every copy
+RECEIVER_OWNS = "--receiver-owns"
 
 
 def locked(field: Field, tool: Tool, values: dict) -> str:
@@ -134,7 +135,12 @@ def _args(field: Field, value, tool: Tool, receiver_owns: bool = False) -> list[
             item = next((v["item"] for v in chosen if v.get("item")), 0)
             if item:
                 gifts += [GIFT_ITEM, str(item)]
-        return out + gifts + ([field.count, str(len(files))] if field.count else [])
+        # Settings' receiver_owns: each built offer, by its place in the queue, goes as the receiving player's
+        # (pokeldn.for_receiver); a file or a banked Pokemon keeps its trainer.
+        owns = ([a for n, v in enumerate(chosen, 1) if not (v.get("source") or v.get("bank"))
+                 for a in (RECEIVER_OWNS, str(n))]
+                if receiver_owns and not field.events and RECEIVER_OWNS in accepted(tool.script) else [])
+        return out + gifts + owns + ([field.count, str(len(files))] if field.count else [])
     if field.kind == "rewards":
         return [part for row in (value or ())
                 for part in (flags[0], f"{row.get('item_id', '')}:{row.get('quantity', '')}")]
