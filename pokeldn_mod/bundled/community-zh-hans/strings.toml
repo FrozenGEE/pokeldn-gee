@@ -2145,3 +2145,5 @@
 "games.use_the_board" = "使用开发板"
 "settings.receiver_owns" = "把交换的宝可梦交给接收方训练家"
 "settings.receiver_owns_detail" = "应用为交换生成的宝可梦会使用接收主机的名字和 ID，就像那位玩家抓到的一样。关闭时保留你的训练家。宝可梦文件和银行里的宝可梦始终保留自己的训练家。"
+
+"boards.reinstall" = "重新安装"

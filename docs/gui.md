@@ -518,18 +518,28 @@ bare-signed copy with `_internal` linked to `../Frameworks`.
 
 ## The board's screen
 
-Settings, Show the board's screen, draws the board's 128x64 pixel screen at the top of the Session
-panel, whether or not a screen is wired to the board ([The screen](hardware_esp32.md#the-screen)).
-The app sets `POKELDN_SCREEN_MIRROR=1` for a run; the run then prints each DISPLAY command it sends
-and, once a second, the board's mode, seated stations, data frames and BOOT presses from STATUS:
+Settings, Show the board's screen, draws the board's screen at the top of the Session panel, whether
+or not a screen is wired to the board ([The screen](hardware_esp32.md#the-screen)). The app sets
+`POKELDN_SCREEN_MIRROR=1` for a run; the run then prints each DISPLAY command it sends and, once a
+second, the board's mode, seated stations, data frames and BOOT presses from STATUS:
 
     [screen] reset
     [screen] cmd HEX
     [screen] radio MODE STATIONS RX TX PRESSES
 
-`pokeldn.app.screen_render` replays them through a Python copy of the firmware's `scene.c` and
-`screen.c`; `tests/test_screen_render.py` holds every frame to the compiled C. The panel draws at the
-firmware's 50 ms frame, dims with the board and turns off after its ten idle minutes.
+`pokeldn.app.screen_render_gee` replays them through a Python copy of the FrozenGEE firmware's
+320x240 pages (`scene_gee.c`, `screen_gee.c`): the native status page with the wobbling Poke Ball,
+the exchange page, and the 128x64 `scene.c` scenes scaled into the same canvas at 304x157, as
+`display_gee.c`'s blit_small does. The frame stays 320x240 internally and Flet scales it into the
+Session panel (300x225). It draws at the firmware's 50 ms frame, dims with the board and turns off
+after its ten idle minutes.
+
+`gui/firmware/pokeldn-radio-gee-s3.bin`, when a build carries it locally, is the FrozenGEE v0.9.6
+ESP32-S3 image (320x240 screen, ES8311 speaker, ES7210 microphone, GC0308 camera, trade SFX at 75%).
+`gui.board.image_for` then uses it for the Wireless row on an ESP32-S3, so Install/Reinstall flashes
+it; the other chips, Controller and Bluetooth wireless keep the released images. A source checkout
+without the file uses the released S3 image and downloads it as usual. An installed firmware can be
+flashed again from its Reinstall button.
 
 ## Pokemon sprites
 

@@ -25,6 +25,9 @@ FIRMWARE_PAD = ROOT / "gui" / "firmware" / "pokeldn-pad-s3.bin"
 FIRMWARE_PAD_ESP32 = ROOT / "gui" / "firmware" / "pokeldn-pad.bin"
 FIRMWARE_BLE = ROOT / "gui" / "firmware" / "pokeldn-radio-ble.bin"
 FIRMWARE_BLE_C6 = ROOT / "gui" / "firmware" / "pokeldn-radio-ble-c6.bin"
+# This fork's FrozenGEE ESP32-S3 image (320x240 screen, speaker, camera); optional, included when
+# present so the Board page can flash it from the packaged app.
+FIRMWARE_GEE = ROOT / "gui" / "firmware" / "pokeldn-radio-gee-s3.bin"
 FIRMWARE_SCREEN = (ROOT / "gui" / "firmware" / "pokeldn-radio-e32r40t.bin",
                    ROOT / "gui" / "firmware" / "pokeldn-radio-szpi.bin")
 APP_ID = "io.github.decryptu.pokeldn"
@@ -156,7 +159,7 @@ def pe_checksum(data: bytes, field: int) -> int:
 def main() -> int:
     argparse.ArgumentParser(description=__doc__).parse_args()
     firmware = (FIRMWARE, FIRMWARE_S2, FIRMWARE_S3, FIRMWARE_C3, FIRMWARE_C6, FIRMWARE_PAD, FIRMWARE_PAD_ESP32, FIRMWARE_BLE,
-                FIRMWARE_BLE_C6, *FIRMWARE_SCREEN)
+                FIRMWARE_BLE_C6, *FIRMWARE_SCREEN, *((FIRMWARE_GEE,) if FIRMWARE_GEE.is_file() else ()))
     missing = [str(path) for path in firmware if not path.is_file()]
     if missing:
         raise SystemExit(f"Missing firmware: {', '.join(missing)}. Build all eleven images "

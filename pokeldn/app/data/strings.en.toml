@@ -323,6 +323,7 @@
 "boards.radio_test_step_listen" = "The board listens on the Switch channels for about 20 seconds."
 "boards.radio_test_step_phone" = "Then it shows a Wi-Fi network named POKELDN-TEST for 60 seconds: look for it in your phone's Wi-Fi list, close to the board and a few steps away."
 "boards.radio_test_step_report" = "The results stay in the log below; Copy board details includes them."
+"boards.reinstall" = "Reinstall"
 "boards.remove_c3812f" = "Remove"
 "boards.save_the_name_4a4b36" = "Save the name"
 "boards.sent_on_its_own_from_any_usb_charger_14f369" = "Sent on its own from any USB charger"

@@ -341,3 +341,16 @@ def test_a_hosted_lobby_reaches_the_screen_and_ends_with_the_session(monkeypatch
         assert scene.frame() == frame_of(built, [], scene.now)
     finally:
         built.scene_panel(0)
+
+
+def test_the_gee_mirror_draws_the_320x240_pages_and_animates_the_ball():
+    """The Session panel mirrors the GEE firmware's 320x240 pages (pokeldn.app.screen_render_gee):
+    the idle page's ball wobbles, so two frames a third of a second apart differ."""
+    from pokeldn.app import screen_render_gee
+    scene = screen_render_gee.Scene()
+    frame, power = scene.draw(0, 0, 0, 0, 0, 1000)          # idle
+    assert power == 0 and len(frame) == screen_render_gee.BYTES == 320 * 240 // 8
+    rows = screen_render_gee.pixels(frame)
+    assert len(rows) == 240 and all(len(row) == 320 for row in rows) and any(any(row) for row in rows)
+    later, _ = scene.draw(0, 0, 0, 0, 0, 1400)
+    assert later != frame

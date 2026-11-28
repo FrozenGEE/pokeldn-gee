@@ -341,8 +341,13 @@ class Scene:
             self.d_tx_ms, self.d_tx = now, tx
 
     def cable(self, x0, x1, y):
-        for x in range(x0, x1 + 1, 2):
+        # x0/x1 may be in either order; the order only sets the packet direction.
+        # 2 px dash / 3 px gap; after the 304x157 blit this matches the native 5/7 dashes.
+        lo, hi = min(x0, x1), max(x0, x1)
+        for x in range(lo, hi + 1, 5):
             self.pixel(x, y)
+            if x + 1 <= hi:
+                self.pixel(x + 1, y)
         for i in range(DOTS):
             if not self.d_dir[i]:
                 continue
@@ -530,7 +535,8 @@ class Scene:
         self.card(v, 0, 14 - bob)
         self.text_wrapped(63, 16, 10, self.now.line)
         self.console_icon(105, 50)
-        self.cable(103, 62, 56)
+        # console end first; dots 63..99 leave 5 px to the card and 5 px to the icon
+        self.cable(99, 63, 56)
 
     def gifted_scene(self, v, now):
         t = self.elapsed(now)

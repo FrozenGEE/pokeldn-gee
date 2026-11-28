@@ -2943,3 +2943,11 @@ def test_a_hyper_trained_iv_reads_green_in_the_battle_set():
     assert cells and cells[0].color == t.GREEN and "Bottle Cap" in (cells[0].tooltip or "")
     plain = [c for c in raid_controls(control) if isinstance(c, ft.Text) and c.value == "6"]
     assert plain and plain[0].color != t.GREEN
+
+
+def test_the_session_mirror_draws_the_gee_320x240_pages():
+    """The Session panel's mirror is the GEE firmware's 320x240 canvas, scaled into the panel."""
+    from gui.views import board_screen
+    assert (board_screen.WIDTH, board_screen.HEIGHT) == (320, 240)
+    assert board_screen.DISPLAY_W == t.SESSION_WIDTH - 60
+    assert board_screen.DISPLAY_H == board_screen.DISPLAY_W * 240 // 320

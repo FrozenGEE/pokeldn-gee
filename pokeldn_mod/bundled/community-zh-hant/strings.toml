@@ -2145,3 +2145,5 @@
 "games.use_the_board" = "使用開發板"
 "settings.receiver_owns" = "把交換的寶可夢交給接收方訓練家"
 "settings.receiver_owns_detail" = "應用程式為交換產生的寶可夢會使用接收主機的名字和 ID，就像那位玩家捕捉到的一樣。關閉時保留你的訓練家。寶可夢檔案和銀行裡的寶可夢始終保留自己的訓練家。"
+
+"boards.reinstall" = "重新安裝"
