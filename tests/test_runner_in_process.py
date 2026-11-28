@@ -48,6 +48,24 @@ def test_stop_interrupts_a_waiting_run_which_cleans_up(tmp_path):
     assert lines == ["up", "left the network"] and code == 0
 
 
+def test_a_run_that_dies_before_reporting_its_exit_is_settled():
+    """Stop raises the interrupt on the run's own thread; landing in its cleanup, the thread ends before
+    the exit is reported and the app would keep the session Running with no Start (Android). The
+    watcher reads the thread and reports the exit."""
+    done = []
+    process = runner.InProcess.__new__(runner.InProcess)
+    process.code, process.stopping, process.popups = None, True, None
+    process.on_exit = done.append
+    process.thread = threading.Thread(target=lambda: None)
+    process.thread.start()
+    process.thread.join()
+    runner.InProcess.current = process
+    process._settle()
+    assert process.code == 130 and done == [130] and runner.InProcess.current is None
+    process._ended(0)     # reported once: what came late changes nothing
+    assert done == [130]
+
+
 def test_a_launcher_runs_in_process_as_the_app_starts_it(tmp_path):
     """bin/swsh_gift_host.py --dump builds and writes its record with no radio: the whole entry point,
     argv, imports and output, on the app's own interpreter."""

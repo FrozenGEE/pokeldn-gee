@@ -66,6 +66,7 @@ class App:
         self.hidden_bridges: list[str] = []                     # Windows: bridges with no driver, polled
         self.update: update.Release | None = None               # a newer release GitHub offered
         self.update_state = ""                                  # checking, current, available, offline
+        self.update_error = ""                                  # why the last check got no answer
         self.update_listeners: list = []                        # called on the UI loop after a check
         self.plugin_updates: dict = {}                          # plugin id -> plugin_updates.Available
         self.plugin_sources: list = []                          # plugin_sources.Source, as last read
@@ -259,10 +260,10 @@ class App:
 
         def work():
             try:
-                found, state = update.check(), "current"
-            except OSError:
-                found, state = None, "offline"
-            self.ui(lambda: self._update_done(found, state))
+                found, state, trouble = update.check(), "current", ""
+            except OSError as error:
+                found, state, trouble = None, "offline", str(error)
+            self.ui(lambda: self._update_done(found, state, trouble))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -285,7 +286,8 @@ class App:
         for listener in list(self.plugin_update_listeners):
             listener()
 
-    def _update_done(self, found, state: str) -> None:
+    def _update_done(self, found, state: str, trouble: str = "") -> None:
+        self.update_error = trouble
         if state != "offline":   # a failed check keeps a release an earlier one found
             self.update = found
         self.update_state = "available" if self.update else state

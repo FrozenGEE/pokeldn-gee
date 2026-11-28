@@ -6,7 +6,9 @@ title: Desktop builds
 The desktop app is the pokeldn interface for macOS, Windows and Linux. A release bundles PKHeX and
 radio firmware for ESP32, ESP32-S2, ESP32-S3, ESP32-C3 and ESP32-C6. The user supplies `prod.keys`.
 
-1. Settings: choose `prod.keys`.
+1. Settings: choose `prod.keys`. The file is copied into the app's own `keys` folder in the data
+   folder (`pokeldn.app.paths.adopt_keys`) and the setting points at that copy, so the keys travel
+   with a portable build.
 2. Board page: select the USB board and install the Wireless firmware. An install selects the
    chip's bundled image; an image from a file is checked against the chip. S3, C3 and C6 connect
    through native USB Serial/JTAG, the S2 through native USB CDC.
@@ -14,7 +16,12 @@ radio firmware for ESP32, ESP32-S2, ESP32-S3, ESP32-C3 and ESP32-C6. The user su
    Received Pokemon go to the Settings folder, opened by the button beside Output.
 
 Every trade tool's Pokemon to offer may be left empty: Start has PKHeX build a random legal Pokemon
-of that game for your trainer (`command.prepare`), new at each run.
+of that game for your trainer (`command.prepare`), new at each run. Every build is offered
+battle-ready, the way a Max out gift arrives: each move carries the three PP Ups and full PP
+(`Service.battle_ready`). PKHeX reads the edited record again and the build keeps the edit only
+while it stays legal, so Legends Arceus and Z-A, which have no PP Ups, are left as built. The
+record's Relearn Moves stay empty on a native build, since PKHeX requires none there: the game's
+move reminder draws its list from the species' learnset at the Pokemon's level.
 
 Mystery Gift tools share one builder (preset, build your own, `.pokegift`, `.wc8` on Sword/Shield).
 Save gift file exports without a board as `.pokegift`, `.wc3` or `.wc8`
@@ -184,9 +191,14 @@ picked version's trainer. `settings.json` holds the switch as `per_game_trainer`
 `{gender}` read through it (`tests/test_gui_catalog.py`). Find mine on a game takes the newest trainer
 read off that game. Settings opens on the game edited last.
 
-`settings.json` sits in the data folder, apart from the app, so an update leaves it in place:
-`%APPDATA%\pokeldn` on Windows, `~/Library/Application Support/pokeldn` on macOS, `~/.local/share/pokeldn` on
-Linux. The phone apps keep it in their private storage, which uninstalling erases.
+`settings.json` sits in the data folder, apart from the program files, so an update leaves it in place.
+The packed app is portable: one `data` folder beside `pokeldn.exe` holds the settings, the caches and
+every player folder (Bank, Saves, Received, GTS, Macros, `pokemon/history`). POKELDN_DATA overrides it,
+and a run from source keeps the platform folders: `%APPDATA%\pokeldn` on Windows,
+`~/Library/Application Support/pokeldn` on macOS, `~/.local/share/pokeldn` on Linux. The phone apps
+keep their data in private storage, which uninstalling erases. A portable build's first launch copies
+the settings, plugins, sets and player folders from the platform locations into `data` (caches such as
+sprites rebuild themselves).
 
 ## Windows USB drivers
 
@@ -227,7 +239,7 @@ first.
 
 | removed | kept |
 |---|---|
-| `session/` (captures, traces, temporary offers), `logs/`, unused generated or imported offers in `pokemon/`, empty folders | offers under a minute old or referenced by saved settings and queues; received files, bank, saves, keys, firmware, settings; symlinks; files changed after the check |
+| `session/` (captures, traces, temporary offers), `logs/`, unused generated or imported offers in `pokemon/history/`, empty folders | offers under a minute old or referenced by saved settings and queues; received files, bank, saves, keys, firmware, settings; symlinks; files changed after the check |
 
 ## Backup and restore
 
@@ -237,7 +249,7 @@ folders; Restore reads one back.
 | folder in the zip | from |
 |---|---|
 | `settings/settings.json` | the data folder's `settings.json` |
-| `pokemon/` | built and imported offers |
+| `pokemon/` | the program folder's `pokemon/history/` (built and imported offers) |
 | `received/` | the Received folder chosen in Settings |
 | `bank/`, `saves/`, `gts/`, `macros/` | the Bank, Saves, GTS and Macros folders |
 
@@ -307,6 +319,13 @@ queues those for a chosen trade tool up to its free slots (a queue holds six), i
 Duplicate in a Pokemon's pane banks a second copy of the same record, with its own id and HOME
 tracker (`bank.duplicate`); a trade or a removal takes one copy and leaves the other.
 
+Built Pokemon live in a visible folder of the data folder:
+`<program folder>/data/pokemon/history/<game>/` (`pokeldn.app.paths.POKEMON`; from source, the
+checkout's `pokemon/history`). The **exchange history** (`created.entries`) lists only the records a
+completed trade marked (`created.mark_traded`, a sidecar with `source: "trade"`): a build waiting in
+the queue, a gift or an import carries no mark and stays out. Records left in the old data folder's
+`pokemon/` are copied into `pokemon/history` once, so the move keeps its files.
+
 A Pokemon's pane shows its battle set from the helper's `check` (`battle`): IVs, effort and stats in
 Showdown's order, and its Showdown set in English for Copy as a Showdown set. The effort column is
 Let's Go's AVs (`IAwakened`), Legends Arceus's GVs as the game shows them (stored value plus
@@ -316,9 +335,17 @@ The Pokedex box lists every species one of the bank's seven games holds (the uni
 `species`), with the bank's count, a sprite and a shiny mark for each one it holds; a filter shows
 the held, the missing, or those with no shiny yet. A held species opens the box searched for it.
 
-Edit allows what the game allows: nickname, level upward, moves, held item. The helper's `check`
-refuses an edit that makes a legal Pokemon illegal. Queued Pokemon are not editable.
-`tests/test_bank.py` covers moves, refusals, edits and imports through the real helper.
+Edit allows what the game allows: nickname, level upward, moves, held item, the six effort values, the
+ability (a Capsule or Patch), the Dynamax level (a Sword/Shield record, a Candy, beside the ability) and
+the Tera type (a Scarlet/Violet record, a Shard, beside the ability — a Tera type's original type is
+untouched). Gen 8 on shows two natures: the record's **original** one and the **minted** one; a HOME
+tracker ties the original, so that field is only read then, and the four natures no mint makes stay out
+of the minted list unless the record already holds one. Bottle Cap training is a chip per stat: an IV is
+raised to 31 for the battle, never lowered. Moves and the item are typed searches
+(`gui/views/searchbox.py`), so a game's thousand moves are never sent at once; every save also fills
+the PP Ups and PP (`pp_ups`), and the helper's `check` refuses an edit that makes a legal Pokemon
+illegal. Queued Pokemon are not editable. `tests/test_bank.py` covers moves, refusals, edits and imports
+through the real helper.
 
 ### Non-legal Pokemon
 
@@ -496,9 +523,12 @@ Ribbons, the last section of a Pokemon's More options, lists what the helper's `
 each ribbon of the record's format (`RibbonInfo.GetRibbonInfo`) that PKHeX's legality analysis accepts
 when added alone to the record as it stands, at the highest count it accepts. A Gen 3 contest ribbon is
 a count, Normal (1) to Master (4). A worn ribbon the encounter gives (an event's Classic) cannot be taken
-off. Marks are a wild encounter's roll and are left out, as are the Gen 4 memory counts on a PK3, which
-no Gen 3 game writes. Under Allow non-legal Pokemon every ribbon is listed, the illegal ones in red.
-The list is read again when that setting changes.
+off. Marks (证章) are listed too; of the one-of random marks (weather, time, personality) a record
+carries one. An egg-born build (`egg`) offers no random mark: a hatch rolls none, so switching Egg on
+takes the random marks already picked or worn off and hides those; the size marks (Jumbo and Mini,
+which the scale earns) stay. The Gen 4 memory counts on a PK3 are left out, which no Gen 3 game
+writes. Under Allow non-legal Pokemon every ribbon is listed, the illegal ones in red. The list is
+read again when that setting changes.
 
 Before a build the list is read from a throwaway record of the chosen species, form and options, deleted
 once read, and a tap only marks the ribbon. The marked ribbons are kept in the trade's options (`ribbons`,

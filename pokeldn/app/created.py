@@ -1,23 +1,24 @@
 """Pokemon the program created: the records pokeldn.pokemon.Service.keep writes under DATA/pokemon.
 
-A record's file name is "<Species>-YYYYmmdd-HHMMSS-xxxxxxxx.<ext>", so its species and time are read
-from the name when no sidecar sits beside it. A sidecar, when a build writes one, may add the game,
-the species id, a summary and the source (built, gift, imported or trade); imports and trades are
-left out of the history.
+A record's file name is "<Species>-YYYYmmdd-HHMMSS-xxxxxxxx.<ext>". The exchange history lists only
+the records a completed trade marked (a sidecar with source "trade", written by mark_traded): a build
+waiting in the queue, a gift or an import has none and stays out, so the history is a record of trades.
 """
 from dataclasses import dataclass
 import json
 import os
 import re
+import shutil
 import time
 from pathlib import Path
 
+from pokeldn.app import paths
 from pokeldn.app.paths import POKEMON
 from pokeldn.pokemon import EXTENSIONS
 
 STAMP = re.compile(r"-(\d{8}-\d{6})-([0-9a-fA-F]{8})$")
-# Imports and bank moves write records too, but they are not creations; the history leaves them out.
-NOT_CREATED = {"imported", "trade"}
+# The only source the exchange history lists: the mark a completed trade writes.
+TRADE = "trade"
 
 
 @dataclass(frozen=True)
@@ -63,11 +64,11 @@ def _when(path: Path, stamp: str) -> float:
 def _entry(path: Path, game: str) -> Entry | None:
     meta = _meta(path)
     source = str(meta.get("source") or "")
-    if source in NOT_CREATED:
+    if source != TRADE:
         return None
     name, stamp = _stamp(path)
     species = str(meta.get("species") or name.replace("-", " ") or name or path.stem)
-    created = float(meta.get("created") or _when(path, stamp))
+    created = float(meta.get("created") or meta.get("traded") or _when(path, stamp))
     when = time.strftime("%d %b %Y, %H:%M", time.localtime(created))
     try:
         species_id = int(meta.get("species_id") or 0)
@@ -79,8 +80,65 @@ def _entry(path: Path, game: str) -> Entry | None:
                  meta.get("legal") is not False, created, source)
 
 
+def mark_traded(path: str, *, game: str = "", summary: str = "", species: str = "", species_id: int = 0,
+                shiny: bool = False, legal: bool = True) -> None:
+    """A completed trade marks the record it gave the console: the sidecar the exchange history lists.
+    A build still waiting in the queue carries none and never shows there."""
+    target = Path(path)
+    if not target.is_file():
+        return
+    meta = _meta(target)
+    now = time.time()
+    meta.update({"source": TRADE, "traded": now, "created": now, "game": game, "species": species,
+                 "species_id": int(species_id), "shiny": bool(shiny), "summary": summary,
+                 "legal": bool(legal)})
+    try:
+        target.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+ADOPTED = False
+
+
+def _adopt_legacy() -> None:
+    """Records written before the exchange history moved beside the program (DATA/pokemon/<game>) are
+    copied into pokemon/history once, so a player's history is not lost by the move."""
+    global ADOPTED
+    if ADOPTED:
+        return
+    ADOPTED = True
+    legacy = paths.DATA / "pokemon"
+    if legacy == POKEMON or not legacy.is_dir():
+        return
+    try:
+        has_records = POKEMON.is_dir() and any(
+            item.is_file() and item.suffix[1:].lower() in EXTENSIONS.values()
+            for folder in POKEMON.iterdir() if folder.is_dir() for item in folder.iterdir())
+    except OSError:
+        return
+    if has_records:
+        return
+    try:
+        POKEMON.mkdir(parents=True, exist_ok=True)
+        for folder in legacy.iterdir():
+            if not folder.is_dir() or folder.name == POKEMON.name or folder.resolve() == POKEMON:
+                continue
+            target = POKEMON / folder.name
+            target.mkdir(exist_ok=True)
+            for item in folder.iterdir():
+                if item.is_file() and not (target / item.name).exists():
+                    shutil.copy2(item, target / item.name)
+        favorite = legacy / ".favorites.json"
+        if favorite.is_file() and not (POKEMON / ".favorites.json").exists():
+            shutil.copy2(favorite, POKEMON / ".favorites.json")
+    except OSError:
+        pass
+
+
 def entries() -> list[Entry]:
-    """Every recorded creation, newest first."""
+    """Every completed trade, newest first."""
+    _adopt_legacy()
     root = POKEMON
     if not root.is_dir():
         return []

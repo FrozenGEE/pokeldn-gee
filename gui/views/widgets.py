@@ -151,9 +151,11 @@ def shiny_icon(size: int = 12) -> ft.Control:
 
 
 def summary_line(summary: str, size: float = 13, color: str = t.TEXT, weight=None, gender=None,
-                 **kwargs) -> ft.Control:
+                 wrap: bool = False, **kwargs) -> ft.Control:
     """pokeldn.pokemon.summary on one line, its shininess as the sparkles icon and its gender as a coloured
-    sign after the species (PKHeX's gender 2 is genderless). `kwargs` go to the line's last text."""
+    sign after the species (PKHeX's gender 2 is genderless). `kwargs` go to the line's last text. `wrap`
+    draws the whole summary as one wrapping text with the sparkle as a glyph: in a card too narrow for the
+    icon, the control would otherwise squeeze the summary into columns beside it."""
     parts = summary.split(" · ")
     at = parts.index("shiny") if "shiny" in parts else -1
     if at > 0:
@@ -166,6 +168,13 @@ def summary_line(summary: str, size: float = 13, color: str = t.TEXT, weight=Non
                                               font_family_fallback=t.FALLBACK_FONTS)))
     if at <= 0:
         spans += [ft.TextSpan(" · " + part) for part in shown[1:]]
+        return t.text("", size, color, weight, spans=spans, **kwargs)
+    if wrap:
+        for n, part in enumerate(shown[1:], start=1):
+            if n == at:
+                spans.append(ft.TextSpan(" ✦", ft.TextStyle(color=t.AMBER,
+                                                            font_family_fallback=t.FALLBACK_FONTS)))
+            spans.append(ft.TextSpan(" · " + part))
         return t.text("", size, color, weight, spans=spans, **kwargs)
     spans += [ft.TextSpan(" · " + part) for part in shown[1:at]]
     after = " · ".join(shown[at:])

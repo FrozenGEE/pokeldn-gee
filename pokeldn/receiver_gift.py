@@ -156,6 +156,9 @@ def add_arguments(ap, offer_flag):
                     help="finish a --gift-event copy made during the trade for battle, as the app's Max out "
                          "switch does: level 100, full PP, records, friendship and ribbons, each kept only "
                          "while PKHeX accepts the copy")
+    ap.add_argument("--gift-item", type=int, default=0, metavar="ID",
+                    help="the held item the app's Held item box names, in the game's item ids: a --gift-event "
+                         "copy made during the trade carries it instead of its card's own (0: the card's)")
 
 
 def setup(game, args, offers, load, log=print, **check):
@@ -169,7 +172,8 @@ def setup(game, args, offers, load, log=print, **check):
     if not any(key for key, _ in found):
         return None
     log(READY)
-    return found, maker(game, load, maxed=getattr(args, "gift_max", False), **check)
+    return found, maker(game, load, maxed=getattr(args, "gift_max", False),
+                        item=getattr(args, "gift_item", 0), **check)
 
 
 def rounds(game, keys, offers, log=print):
@@ -202,18 +206,19 @@ def rounds(game, keys, offers, log=print):
     return out
 
 
-def maker(game, load, maxed=False, **check):
+def maker(game, load, maxed=False, item=0, **check):
     """-> make(key, trainer, version) -> (the record the host offers, what it is): the card made for the save on
     that version alone, with the HOME tracker the setting gives it (docs/gui.md, The HOME tracker setting). A
     card no save like it received, on its version or in its language, is refused
     (`pokeldn.pokemon.Service.gift_event`). The copy then takes the checks the host's own offers took at launch:
     the offer check with the host's `check` (`pokeldn.pokemon.prepare_offer`: its --fresh-pid and edits, PKHeX's
     legality check), and the host's `load`. A copy refused or failing any of them raises, saying which and why,
-    and the host offers the one made under the trainer from Settings."""
+    and the host offers the one made under the trainer from Settings. `item` is the held item the app's Held
+    item box names, which the remake carries too."""
     from pokeldn import pokemon
 
     def make(key, trainer, version):
-        info = pokemon.SERVICE.gift_event(game, key, trainer, version=version, keep=False, maxed=maxed)
+        info = pokemon.SERVICE.gift_event(game, key, trainer, version=version, keep=False, maxed=maxed, item=item)
         if info["refused"]:
             raise ValueError(f"the save cannot have received the card: {info['refused']}")
         try:

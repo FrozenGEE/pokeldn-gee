@@ -12,7 +12,7 @@ import flet as ft
 from gui import theme as t
 from gui.app import keys_problem
 from pokeldn import __version__, console_trainer, pokemon, plugins
-from pokeldn.app.paths import SESSION
+from pokeldn.app.paths import SESSION, adopt_keys
 from pokeldn.app.sprites import CACHE, ITEMS, RIBBONS
 from pokeldn.app.settings import GEN3, VERSION_GAME, switch_ids_valid
 from pokeldn.app import backup, preview, storage
@@ -106,7 +106,7 @@ class SettingsView:
         from pokeldn_mod.settings_ext import controls as _fork_controls
         s = self.app.settings
         home = lambda: os.path.expanduser("~")   # noqa: E731
-        keys = PathField(self.app.picker, home, s.keys, "file", ("keys",), self._keys)
+        keys = self.keys_field = PathField(self.app.picker, home, s.keys, "file", ("keys",), self._keys)
         received = PathField(self.app.picker, home, s.received, "dir", on_change=lambda v: self.save("received", v))
         self._keys(s.keys, update=False)
         speed = t.dropdown([("921600", tr('settings.921600_default_1702d5', '921600 (default)')), ("1500000", tr('settings.1500000_faster_needs_a_good_cable_f5b9b7', '1500000 (faster, needs a good cable)'))],
@@ -147,8 +147,6 @@ class SettingsView:
             entry(tr('settings.bank_illegal', 'Import non-legal Pokemon into the bank'), None,
                    tr('settings.bank_illegal_detail', "Keep a Pokemon PKHeX finds illegal when you import a file or a save into your bank, marked Not legal. Moving it to a game or trading it still needs Allow non-legal Pokemon. The GTS takes legal Pokemon only."),
                    trailing=t.switch(s.bank_illegal, lambda e: self._bank_illegal(e.control.value))),
-            switch("fixed_illegal", tr('settings.fixed_illegal', 'Illegal builds use POKELDN'),
-                   tr('settings.fixed_illegal_detail', "A Pokemon PKHeX finds illegal is remade as POKELDN with all-fives IDs (55555/55555 on GBA, 055555 elsewhere) and all-red markings instead of your own trainer ID. A legal build keeps your trainer.")),
             entry(tr('settings.pokemon_sprites_bba928', 'Pokemon sprites'), ft.Row([t.button(tr('settings.clear_the_cache_883bc1', 'Clear the cache'), self._clear_sprites, "refresh",
                                                         filled=False), self.sprite_state], spacing=10),
                    tr('settings.pixel_art_sprites_come_from_pokeapi_and_are_kept_on_thi_a49320', 'Pixel-art sprites come from PokeAPI and are kept on this computer after the first download. The app works without them.'),
@@ -210,7 +208,8 @@ class SettingsView:
             section(tr('settings.app_section', 'The app')),
             entry(tr('settings.updates_22e2ba', 'Updates'), ft.Row([t.button(tr('settings.check_now_2937cf', 'Check now'), self._check_update, "refresh", filled=False),
                                       self.update_state], spacing=10),
-                   tr('settings.asks_github_for_a_newer_pokeldn_when_the_app_starts_and_b07880', "Asks the update source for a newer pokeldn when the app starts, and each installed plugin's own address for a newer version of it. Nothing about you or your games is sent."),
+                   tr('settings.asks_github_for_a_newer_pokeldn_when_the_app_starts_and_b07880', "Asks the update source for a newer pokeldn when the app starts, and each installed plugin's own address for a newer version of it. Nothing about you or your games is sent.")
+                   + " " + tr('settings.check_now_downloads', 'Check now downloads a newer version at once: this computer installs it and restarts, and a phone downloads the APK in its browser and installs it.'),
                    trailing=t.switch(s.check_updates, lambda e: self.save("check_updates", e.control.value))),
             entry(tr('settings.about_pokeldn_7bfa4b', 'About pokeldn {value0}', value0=__version__), ft.Row([link(label, url) for label, url in LINKS], spacing=4),
                    tr('settings.pokeldn_is_agplv3_pokemon_are_checked_with_pkhex_core_g_689838', 'pokeldn is AGPLv3. Pokemon are checked with PKHeX.Core (GPLv3).')
@@ -369,10 +368,12 @@ class SettingsView:
 
     def _update_text(self) -> None:
         release, state = self.app.update, self.app.update_state
+        trouble = getattr(self.app, "update_error", "")
         self.update_state.value = {
             "checking": tr('settings.checking_2e5f79', 'Checking...'),
             "current": tr('settings.latest_version', 'You have the latest version ({value0}).', value0=__version__),
-            "offline": tr('settings.github_did_not_answer_check_your_connection_c1e29b', 'GitHub did not answer. Check your connection.'),
+            "offline": tr('settings.github_did_not_answer_check_your_connection_c1e29b', 'The update source did not answer. Check your connection.')
+                       + (f" {trouble}" if trouble else ""),
             "available": tr('settings.version_available', 'pokeldn {value0} is available.', value0=release.version) if release else "",
         }.get(state, "")
         self.update_state.color = t.GREEN if state == "available" else t.MUTED
@@ -382,7 +383,11 @@ class SettingsView:
         if self.shown:
             self.update_state.update()
             if self.asked and self.app.update:
-                self.app.navigate("update")
+                # Check now is the fork's direct download: a newer version is fetched at once (a
+                # computer installs it in place, a phone opens the browser on its APK). The check at
+                # launch still only notes the release; only a tap here downloads.
+                from gui.main import update_now
+                update_now(self.app)
         self.asked = False
 
     def _clear_sprites(self, e) -> None:
@@ -564,7 +569,18 @@ class SettingsView:
         ))
 
     def _keys(self, value: str, update: bool = True) -> None:
-        self.save("keys", value)
+        """A chosen prod.keys is copied into the app's keys folder (pokeldn.app.paths.adopt_keys), and the
+        field shows that copy."""
+        adopted = adopt_keys(value)
+        self.save("keys", adopted)
+        field = getattr(self, "keys_field", None)
+        if field is not None and adopted != value:
+            field.field.value = adopted
+            if update:
+                try:
+                    field.field.update()
+                except RuntimeError:    # the page is not on screen yet
+                    pass
         problem = keys_problem(value)
         self.keys_state.content = ft.Row([
             t.pixel_icon("warning-diamond" if problem else "checkbox-on",

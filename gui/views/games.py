@@ -10,7 +10,7 @@ import flet as ft
 
 from gui.app import keys_problem
 from pokeldn import console_trainer, panel, progress
-from pokeldn.app import bank, command, failure, panels, events_gallery, gift_builder, online, received, runner
+from pokeldn.app import bank, command, created, failure, panels, events_gallery, gift_builder, online, received, runner
 from pokeldn.ldn import LINK_PREFIX, ldnrs
 from pokeldn.swsh import raid_event as swsh_raid_event
 from pokeldn.sv import raid_event as raid_events
@@ -1238,6 +1238,11 @@ class SessionPanel:
             self.refresh()
             return
         if self.app.busy:
+            # Never a silent no-op: a run still stopping (or a board read) would otherwise look like a
+            # Start that does nothing.
+            self.log.add(f'[app] {tr("games.still_stopping", "The last run is still stopping. Try Start again in a moment.")}')
+            self.set_status(tr("games.still_stopping_short", "Still stopping"), t.MUTED)
+            self.refresh()
             return
         radio = self.app.plugin_radio() if s.radio and tool.radio else None
         port = (radio.scheme if radio else "" if s.radio else self.app.radio_port()) if tool.radio else "lan"
@@ -1336,14 +1341,33 @@ class SessionPanel:
             def mark():
                 if self.bank_trades is not bank_trades:
                     return
+                before = bank_trades.completed
                 try:
                     bank_trades.advance(n)
                 except OSError as error:
                     self.log.add(f'[app] Bank completion failed: {error}')
+                for item in bank_trades.offers[before:bank_trades.completed]:
+                    self.mark_traded(item)
                 self.traded = bank_trades.completed
                 self.render_offering()
                 self.offering.update()
             self.app.ui(mark)
+
+    def mark_traded(self, item: dict) -> None:
+        """A completed trade puts the record it gave the console in the exchange history. A build still
+        waiting in the queue is not one, so the history lists trades and nothing else."""
+        path = item.get("file", "")
+        if not path:
+            return
+        summary = str(item.get("summary") or "")
+        run = getattr(self, "run", None)
+        try:
+            created.mark_traded(path, game=run[2] if run else "", summary=summary,
+                                species=summary.split(" · ")[0] if summary else "",
+                                species_id=int(item.get("species") or 0),
+                                shiny=bool(item.get("shiny")), legal=item.get("legal") is not False)
+        except (OSError, ValueError) as error:
+            self.log.add(f'[app] The exchange history could not keep {os.path.basename(path)}: {error}')
 
     def render_notice(self, update: bool = True) -> None:
         """One line over the panel: the run's state while it runs (waiting for the console, connected, with a
@@ -1453,24 +1477,41 @@ class SessionPanel:
                 self.retries += 1
                 self._schedule_retry()
             self.render_notice()
-            self.run_cards = {}
-            self.games.show_run_cards()
-            bank.prune(self.app.settings)     # the traded ones leave the queue too
-            if self.games.visible and self.games.tool is self.running_tool:
-                self.games.render_body()      # a backup has joined the save library
-                self.games.cards.update()
+            self.refresh()      # Start comes back even if a card below cannot be drawn (a phone's GPU)
+            try:
+                self.run_cards = {}
+                self.games.show_run_cards()
+                bank.prune(self.app.settings)     # the traded ones leave the queue too
+                if self.games.visible and self.games.tool is self.running_tool:
+                    self.games.render_body()      # a backup has joined the save library
+                    self.games.cards.update()
+            except Exception as error:   # the session is over: say what could not be redrawn, keep Start
+                self.log.add(f'[app] {error}')
             if self.restart:
                 self.restart = False
                 self._start(None)
                 return
-            self.refresh()
             self._recheck_board_soon()
         self.app.ui(done)
 
     def _recheck_board_soon(self) -> None:
         """Closing a session restarts the board: it leaves the serial list and returns a moment later,
         while the checklist read at exit already says No board plugged in and Start stays grey. It is
-        read again once the board is back and its firmware has answered."""
+        read again until it is back -- a phone's USB can take several seconds to see it, and the two
+        looks the panel used to make left Start grey for good -- or a new run starts."""
+        def board_back() -> bool:
+            settings = getattr(self.app, "settings", None)
+            tool = getattr(self, "tool", None)
+            if tool is None or not tool.radio or (settings is not None and settings.radio):
+                return True      # this run needs no board
+            status = getattr(self.app, "board_status", None)
+            if not callable(status):
+                return True      # a test's fake app
+            try:
+                return status().state not in ("missing", "choose", "controller")
+            except Exception:    # noqa: BLE001  - a status read that fails is not worth a thread
+                return True
+
         def redraw():
             ui = getattr(self.app, "ui", None)
             if callable(ui):
@@ -1478,10 +1519,14 @@ class SessionPanel:
             else:
                 self.refresh()
 
-        def check():
+        def check(tries: int) -> None:
+            process = getattr(self.app, "process", None)
+            if process is not None and getattr(process, "running", False):
+                return           # a new run opened the port: its own refresh owns the panel
             probe = getattr(self.app, "check_if_unknown", None)   # a test's fake app has none
             if callable(probe):
                 probe()
-            threading.Timer(1.5, redraw).start()
-        for delay in (2.0, 5.0):      # the board's restart can take a few seconds
-            threading.Timer(delay, check).start()
+            redraw()
+            if tries > 1 and not board_back():
+                threading.Timer(2.0, check, args=(tries - 1,)).start()
+        check(30)      # a minute of looks: the board answers as soon as it is back

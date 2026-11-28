@@ -58,6 +58,36 @@ def test_encounter_places_follow_the_display_language(service, display):
     assert service.encounters("sv", 25, TRAINER) == english
 
 
+def test_a_build_is_offered_battle_ready_and_an_edit_pkhex_refuses_keeps_it(monkeypatch, tmp_path):
+    """The build form's offer arrives with every PP Up at the top (Service.battle_ready). The edited
+    record is read again and used only while PKHeX still accepts it: Legends Arceus and Z-A have no
+    PP Ups, and an edit that would make the build illegal leaves it as PKHeX made it."""
+    monkeypatch.setattr(pokemon, "POKEMON", tmp_path)
+    built = {"legal": True, "species": "Pikachu", "species_id": 25, "data": base64.b64encode(b"built").decode()}
+    ready = {"legal": True, "species": "Pikachu", "species_id": 25, "data": base64.b64encode(b"ready").decode()}
+
+    def made(reply):
+        instance = pokemon.Service()
+        monkeypatch.setattr(instance, "_ask", lambda request: dict(reply))
+        return instance
+
+    asked, instance = [], made(built)
+    monkeypatch.setattr(instance, "check_bytes",
+                        lambda game, data, fields=None: (asked.append((game, data, fields)), ready)[1])
+    info = instance.make("sv", 25, TRAINER, 50)
+    assert asked == [("sv", b"built", {"pp_ups": True})]
+    assert Path(info["file"]).read_bytes() == b"ready"
+
+    refusing = made(built)
+    monkeypatch.setattr(refusing, "check_bytes", lambda *a, **k: {**ready, "legal": False})
+    assert Path(refusing.make("pla", 25, TRAINER, 50)["file"]).read_bytes() == b"built"
+
+    illegal = made({**built, "legal": False})
+    monkeypatch.setattr(illegal, "check_bytes",
+                        lambda *a, **k: pytest.fail("an illegal build is not sent on"))
+    assert Path(illegal.make("sv", 25, TRAINER, 50)["file"]).read_bytes() == b"built"
+
+
 @pytest.mark.parametrize("mode", ["empty", "made"])
 def test_a_display_language_builds_the_same_record_with_english_names_kept(service, display, mode):
     service.home_tracker = mode
@@ -156,6 +186,15 @@ def test_creation_import_and_launcher_preparation_remain_legal(service, game):
     assert "Event" not in built["encounter"]   # Pikachu has wild and egg encounters in every game
 
 
+@pytest.mark.parametrize("game", ["swsh", "sv"])
+def test_a_built_pokemon_carries_every_pp_up(service, game):
+    """Builds are offered battle-ready: each move has the three PP Ups, as a Max out gift arrives."""
+    built = service.make(game, 25, TRAINER, 50)
+    plain = gen8.load(Path(built["file"]).read_bytes())
+    assert tuple(plain[gen8.OFF_MOVE_PP_UPS:gen8.OFF_MOVE_PP_UPS + 4]) == (3, 3, 3, 3)
+    assert built["legal"]
+
+
 @pytest.mark.parametrize("game", FORMATS)
 def test_a_non_legal_pokemon_is_refused_until_the_setting_allows_it(service, game, monkeypatch):
     asked = dict(options={"nature": 3, "gender": 1, "moves": [147], "ivs": dict.fromkeys(("hp", "atk", "def", "spa", "spd", "spe"), 7)},
@@ -172,7 +211,11 @@ def test_a_non_legal_pokemon_is_refused_until_the_setting_allows_it(service, gam
     assert read["nature"] == "Adamant"
     assert service.prepare(game, data)
     listed = service.options(game, 25, TRAINER)
-    assert len(listed["balls"]) > 4 and (game in ("frlg", "za") or len(listed["abilities"]) > 100)
+    # Allow non-legal widens the record, not the abilities: Pikachu's own two, Z-A's none (no abilities
+    # in battle) and FireRed's one.
+    assert len(listed["balls"]) > 4
+    assert {n["name"] for n in listed["abilities"]} == {
+        "za": set(), "frlg": {"Static"}}.get(game, {"Static", "Lightning Rod"})
     monkeypatch.setattr(service, "allow_illegal", False)
     with pytest.raises(pokemon.BuilderError):
         service.prepare(game, data)

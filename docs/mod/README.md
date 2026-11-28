@@ -89,16 +89,36 @@ recipe for comparing against the next release.
   Scarlet/Violet the Paldea ribbons and wild marks, Let's Go and Z-A none. **Sword/Shield's wild marks
   are left out on purpose**: PKHeX accepts them on a SwSh record, but they reach that game through
   HOME, and pokeldn trades straight to the console.
+- The **Mystery Gift card's Held item box** gives every gift it makes a held item in place of the one its
+  card gives: every ball, PP Max, every mint, Bottle Cap and Gold Bottle Cap, the six effort berries,
+  Fresh-Start Mochi and Big Nugget. It lists nothing until a word is typed, starts as Any (the card's
+  own item), and a queued gift is made again with the item picked. A card remade for the receiving
+  console carries it too (`--gift-item`). The **ability list** holds only what the species and form can
+  legally have, with Allow non-legal on or off.
 - The ribbon list shows only what PKHeX accepts on the record: a ribbon it refuses is not listed, even
   under **Allow non-legal** (that setting only widens a record that is itself illegal). Picking one
   re-reads the list with the picks in the throwaway build, so a mark or ribbon a pick excludes
   disappears. The header's **全部 / All** pill wears every legal ribbon and **清除 / Clear** takes
   every removable one off, on the next build or on the built record in one step.
-- **A custom update source** (Settings -> Updates) takes a GitHub-shaped `latest.json` on the
-  player's own server, such as an OpenList folder: the update check and the in-place download use
-  it, and its host may be plain HTTP (only hosts the source named are let through). Android has no
-  in-place update, so a newer version opens the APK address set beside it. `scripts/make_update_manifest.py`
-  writes `latest.json` and `SHA256SUMS` from the built archives.
+- **Stopping a session on Android** raises the interrupt in the run's own thread (the phone starts no
+  second Python). That interrupt can land in the run's cleanup, leaving the session reported as running
+  with no Start ever coming back; the runner now reports the exit from the thread it can read, and a
+  Start pressed while the last run is still stopping says so instead of doing nothing.
+- **The built-in update channel** is the fork owner's OpenList folder:
+  `http://8.138.185.87:5244/d/qiniuyun/pokeldn/latest.json` (`POKELDN_UPDATE_URL` overrides it; the
+  七牛云 mount, whose storage allows `.apk` downloads), a
+  GitHub-shaped manifest written by `scripts/make_update_manifest.py` beside `SHA256SUMS` and the
+  archives. Its host may be plain HTTP; only hosts the source named are let through. OpenList
+  answers a `/d/` link that carries no sign with 401, so the check -- and every download the
+  manifest names -- falls back to that OpenList's `/api/fs/get`, which hands a guest it lets read
+  the file's own signed address. **Check now** is the fork's direct download: a newer version is
+  fetched at once instead of in a dialog -- a computer installs it in place and restarts (checking
+  `SHA256SUMS`), a phone opens the browser on the Android file the manifest names and installs it by
+  hand, since Android cannot swap its own APK. Release files name their OS and architecture,
+  GitHub-release style: the app looks for `pokeldn-android-arm64.apk` (the phone build is arm64-v8a
+  only), then the older arch-less `pokeldn-android.apk`, then the same bytes as `.xapk` (the clouds'
+  `.apk`/`.ipa` download block leaves `.xapk` alone; the player renames it back), then
+  `pokeldn-android.zip`. Each platform takes its own asset from the same manifest.
 - **Allow non-legal** is on by default, and an illegal build never keeps the player's own ID: it is
   remade as POKELDN with IDs of all fives (55555/55555 on GBA, 055555 elsewhere) in English, its
   summary markings all red, and an effort value may run to the record's 255 past the 252/510
@@ -112,10 +132,10 @@ recipe for comparing against the next release.
   (circle, triangle, square, heart) marked or not in FireRed/LeafGreen and Ruby/Sapphire/Emerald,
   and six (adding star and diamond) from Sword/Shield on, where a tap cycles unmarked → blue → pink.
   `options` says which (`mode`, `count`), `make` takes `markings`, and `Describe` reads them back.
-  The row's **全蓝 / 全红 / 清除** pills set every shape at once (older games offer 全部标记
-  instead), and Settings' **Default markings** card (`pokeldn_mod/markings_ext.py`,
-  `settings.default_markings` 0/1/2) is what a fresh build starts with; a file or an import keeps
-  its own.
+  The row's **预设 / 全蓝 / 全红 / 清除** pills set every shape at once (older games offer 全部标记
+  instead): **预设** applies Settings' preset as it stands, and Settings' **Default markings** card
+  (`pokeldn_mod/markings_ext.py`, `settings.default_markings` 0/1/2/3 with `custom_markings`) is also
+  what a fresh build starts with; a file or an import keeps its own.
 - **Max out** (一键拉满) on Mystery Gift - Simulated finishes each queued copy for battle: level 100,
   the three PP Ups and full PP, every Technical Record the species may hold, friendship 255 (the
   card's own trainer friendship is fixed, so a received Pokemon gets its handler's), the move
@@ -124,7 +144,14 @@ recipe for comparing against the next release.
   a card that pins a value keeps it — a gift's relearn moves are its card's, and a game without PP
   Ups (Legends Arceus) simply has none to set. The switch is remembered (`settings.gift_maxed`), and
   flipping it remakes what is queued. A gift the trade remakes for the console's save is finished the
-  same way (`--gift-max`). The Event Raids card always finishes its copies and has no switch.
+  same way (`--gift-max`). The Event Raids card always finishes its copies; its **Max out** switch
+  adds level 100 on top (the catch otherwise keeps the raid's level, `sv_raid_event`'s `maxed`), and
+  its **Show more** lists every match at once.
+- **蛋生 takes no random mark** (先天证章): with Egg on, the ribbon panel hides the one-of random
+  marks (weather, time, personality: `random_mark`) and All leaves them off, and switching Egg on
+  strips a random mark already picked or worn. The size marks stay — a hatch earns Jumbo or Mini from
+  its scale — and so do the earned marks and ribbons. `WearAll` adds no random mark to any build, egg
+  or not.
 - **Template** (模板) on the effort line opens the spreads pkmn/smogon publishes (data.pkmn.cc,
   reached through the proxy above), one file per generation: Scarlet/Violet `gen9`, Sword/Shield
   `gen8`, BDSP `gen8bdspou`, FireRed/LeafGreen and Ruby/Sapphire/Emerald `gen3`. The file is cached
@@ -181,6 +208,20 @@ recipe for comparing against the next release.
   `sv_raid_event`. A copy is a legal catch for the trainer from Settings (Poke Ball, the raid's level,
   moves, Tera type and mark), queued like a Mystery Gift and traded by the same host. The list needs
   no download; the gallery above is only for hosting an event raid (docs/event_raids.md).
+- The bank's **Edit** dialog searches instead of listing: its four move cells and the held item are
+  `SearchBox`es, it edits the six effort values, and every save sends `pp_ups` (all PP Ups, full PP).
+  It also takes the games' post-hatch changes — `ability` (Capsule/Patch, Gen 5 on), `nature` (the
+  minted one) and `original_nature` (the record's own; refused with a HOME tracker, and when no mint
+  was set the minted value follows it), `dynamax_level` (Candy, beside the ability for a `swsh`
+  record), `tera` (Shard, beside the ability for an `sv` record; only the override, not the original
+  type) and `hyper_training` (Bottle Cap chips, a 31 IV per stat, never lower) — so `check` gained
+  those edits too. The minted nature list leaves out the four natures no mint makes unless the record
+  holds one. A chosen `prod.keys` is copied into the data folder's `keys/` (`paths.adopt_keys`) and
+  the setting follows the copy. The Favorite star is a `secondary_button` in the
+  Edit/Duplicate/Export/Remove row (its label turns to Unfavorite), drawn by the fork's own
+  `gui/assets/icons/star-filled.svg` (tracked, or `pack_app.runtime_files` leaves it out of the
+  bundle). Exchange-history records with a Chinese file name get their species id from the record
+  file (`SERVICE.check_bytes`), since the helper's species list is English.
 - The WebDAV card's actions read **Local to cloud**, **Cloud to local**, **Save and test**: the
   address and account save themselves when a field loses focus, so the last button is the check.
 - Games, Board and Plugins are pinned: an old settings file that hid one still shows it

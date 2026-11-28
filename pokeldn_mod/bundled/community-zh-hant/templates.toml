@@ -11,6 +11,7 @@
 "Starts a battle with a wild {term1}, level {message1}" = "與野生的{term1}開始對戰，等級 {message1}"
 "Says “{message1}”" = "顯示「{message1}」"
 "Holding {term1}" = "攜帶 {term1}"
+"holding {term1}" = "攜帶 {term1}"
 "Puts the {term1} in the wardrobe" = "將{term1}放入衣櫃"
 "Adds {message1} Battle Points" = "增加 {message1} 點對戰點數"
 "Adds {message1} to the player's money, up to {message2}" = "為玩家的零用錢增加 {message1}，上限 {message2}"

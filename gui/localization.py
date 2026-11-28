@@ -12,7 +12,44 @@ SENTENCE = re.compile(r"(?<=[.!?])\s+")
 # PKHeX lists whose names stand alone in module data: raid partners, GTS listings, event Pokemon. A
 # species is applied last so it wins a spelling another list shares.
 NAME_LISTS = ("balls", "types", "natures", "abilities", "moves", "national")
+# A name Scarlet/Violet's lists lack -- a Gen 3 move, a held item (no item list is in NAME_LISTS:
+# its words turn up in ordinary text) -- is looked up in each game's own list once.
+FALLBACK_GAMES = ("frlg", "swsh", "bdsp", "lgpe", "pla", "za", "rse", "sv")
+NAME_KINDS = ("moves", "items", "abilities", "natures", "types", "balls", "national")
 _game_names: dict[str, dict[str, str]] = {}
+_game_list_names: dict[tuple[str, str, str], dict[str, str]] = {}
+_missing_names: set[tuple[str, str]] = set()
+
+
+def _list_names(language: str, game: str, kind: str) -> dict[str, str]:
+    """One game's English -> display names, for the names it spells differently."""
+    key = (language, game, kind)
+    if key not in _game_list_names:
+        try:
+            shown = {n["id"]: n["name"] for n in SERVICE.names(game, kind)}
+            english = {n["id"]: n["name"] for n in pokemon.SERVICE.names(game, kind)}
+            _game_list_names[key] = {english[i]: shown[i] for i in english if i in shown and english[i] != shown[i]}
+        except (pokemon.BuilderError, KeyError):
+            _game_list_names[key] = {}
+    return _game_list_names[key]
+
+
+class _Names(dict):
+    """English -> the pack's name, Scarlet/Violet's lists first, then every other game's."""
+
+    def get(self, key, default=None):
+        found = super().get(key)
+        language = i18n.locale()
+        if found is not None or not language or language == "en" or (language, key) in _missing_names:
+            return found if found is not None else default
+        if len(key) > 40 or len(key.split()) > 4:      # a sentence, not a name: no list holds it
+            return default
+        for kind in NAME_KINDS:
+            for game in FALLBACK_GAMES:
+                if (found := _list_names(language, game, kind).get(key)) is not None:
+                    return found
+        _missing_names.add((language, key))
+        return default
 
 
 def date_time(seconds: float) -> str:
@@ -43,13 +80,95 @@ def game_names() -> dict[str, str]:
                 names.update({n["name"]: shown[n["id"]] for n in pokemon.SERVICE.names("sv", kind) if n["id"] in shown})
         except pokemon.BuilderError:
             return {}
-        _game_names[language] = names
+        _game_names[language] = _Names(names)
     return _game_names[language]
 
 
 def error_message(error: Exception | str) -> str:
     """An OSError names a path and keeps its text; any other error is a module message."""
     return str(error) if isinstance(error, OSError) else i18n.message(str(error))
+
+
+# PKHeX writes an encounter as "<kind> (<game>) [<slot>] <method> [ - <weather>]": the parts the pack
+# can name are shown in it, and a part it cannot (a card's own tag, an unusual method) stays as written.
+_ENCOUNTER_KINDS = {
+    "Wild Encounter": lambda: tr('pokemon.encounter_wild', 'Wild encounter'),
+    "Static Encounter": lambda: tr('pokemon.encounter_static', 'Static encounter'),
+    "Max Lair Encounter": lambda: tr('pokemon.encounter_max_lair', 'Max Lair'),
+    "Mystery Gift": lambda: tr('pokemon.encounter_mystery_gift', 'Mystery gift'),
+    "Trade": lambda: tr('pokemon.encounter_trade', 'Trade'),
+    "Egg": lambda: translate('Egg'),
+}
+_ENCOUNTER_GAMES = {
+    "FR": lambda: tr('settings.game_firered', 'FireRed'),
+    "LG": lambda: tr('settings.game_leafgreen', 'LeafGreen'),
+    "R": lambda: tr('pokemon.encounter_ruby', 'Ruby'),
+    "S": lambda: tr('pokemon.encounter_sapphire', 'Sapphire'),
+    "E": lambda: tr('catalog.emerald', 'Emerald'),
+    "GP": lambda: tr('settings.game_pikachu', "Let's Go Pikachu"),
+    "GE": lambda: tr('settings.game_eevee', "Let's Go Eevee"),
+    "SW": lambda: tr('settings.game_sword', 'Sword'),
+    "SH": lambda: tr('settings.game_shield', 'Shield'),
+    "BD": lambda: tr('settings.game_bd', 'Brilliant Diamond'),
+    "SP": lambda: tr('settings.game_sp', 'Shining Pearl'),
+    "PLA": lambda: tr('settings.game_pla', 'Legends Arceus'),
+    "SL": lambda: tr('settings.game_scarlet', 'Scarlet'),
+    "VL": lambda: tr('settings.game_violet', 'Violet'),
+    "SV": lambda: tr('catalog.scarlet_violet_504657', 'Scarlet & Violet'),
+    "ZA": lambda: tr('settings.game_za', 'Legends Z-A'),
+}
+_ENCOUNTER_METHODS = {
+    "Grass": lambda: tr('pokemon.encounter_grass', 'Grass'),
+    "Old Rod": lambda: tr('pokemon.encounter_old_rod', 'Old Rod'),
+    "Good Rod": lambda: tr('pokemon.encounter_good_rod', 'Good Rod'),
+    "Super Rod": lambda: tr('pokemon.encounter_super_rod', 'Super Rod'),
+    "Surf": lambda: tr('pokemon.encounter_surf', 'Surf'),
+    "Rock Smash": lambda: tr('pokemon.encounter_rock_smash', 'Rock Smash'),
+    "Honey Tree": lambda: tr('pokemon.encounter_honey_tree', 'Honey Tree'),
+    "Standard": lambda: tr('pokemon.encounter_standard', 'Standard'),
+    "Hyperspace": lambda: tr('pokemon.encounter_hyperspace', 'Hyperspace'),
+}
+_ENCOUNTER_WEATHER = {
+    "Normal": lambda: tr('pokemon.encounter_weather_normal', 'Clear'),
+    "Overcast": lambda: tr('pokemon.encounter_weather_overcast', 'Overcast'),
+    "Raining": lambda: tr('pokemon.encounter_weather_raining', 'Raining'),
+    "Thunderstorm": lambda: tr('pokemon.encounter_weather_thunderstorm', 'Thunderstorm'),
+    "IntenseSun": lambda: tr('pokemon.encounter_weather_intense_sun', 'Intense sun'),
+    "Snowing": lambda: tr('pokemon.encounter_weather_snowing', 'Snowing'),
+    "Snowstorm": lambda: tr('pokemon.encounter_weather_snowstorm', 'Snowstorm'),
+    "Sandstorm": lambda: tr('pokemon.encounter_weather_sandstorm', 'Sandstorm'),
+    "HeavyFog": lambda: tr('pokemon.encounter_weather_heavy_fog', 'Heavy fog'),
+}
+
+
+def encounter_name(value: str) -> str:
+    """A PKHeX encounter's name as the app shows it: "Wild Encounter (FR) Grass" reads
+    "野生遭遇（火红 · 草丛）". A part the pack has no word for stays as PKHeX wrote it."""
+    if not value or i18n.locale() == "en":
+        return value
+    kind = next((k for k in sorted(_ENCOUNTER_KINDS, key=len, reverse=True)
+                 if value == k or value.startswith(k + " ")), None)
+    if kind is None:
+        return translate(value)
+    rest = value[len(kind):].strip()
+    extras = []
+    if match := re.match(r"^\(([^)]{1,12})\)\s*(.*)$", rest):
+        tag, rest = match.group(1), match.group(2)
+        extras.append(_ENCOUNTER_GAMES[tag]() if tag in _ENCOUNTER_GAMES else tag)
+    weather = ""
+    if " - " in rest:
+        rest, weather = rest.rsplit(" - ", 1)
+    if match := re.search(r"\[([^\]]+)\]", rest):
+        slot = match.group(1)
+        rest = (rest[:match.start()] + rest[match.end():]).strip()
+        extras.append(tr('pokemon.encounter_symbol', 'Symbol') if slot.startswith("Symbol") else slot)
+    if rest:
+        extras.append(_ENCOUNTER_METHODS[rest]() if rest in _ENCOUNTER_METHODS else rest)
+    if weather:
+        extras.append(_ENCOUNTER_WEATHER[weather]() if weather in _ENCOUNTER_WEATHER else weather)
+    label = _ENCOUNTER_KINDS[kind]()
+    return (tr('pokemon.encounter_parts', '{value0} ({value1})', value0=label, value1=" · ".join(extras))
+            if extras else label)
 
 
 def summary_text(value: str) -> str:

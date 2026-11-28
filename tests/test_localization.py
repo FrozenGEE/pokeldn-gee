@@ -92,6 +92,33 @@ def french_copy(monkeypatch):
     monkeypatch.setattr(localization, "_game_names", {})
 
 
+def test_a_pkhex_encounter_name_is_shown_in_the_pack_language(monkeypatch):
+    """The build card names where the Pokemon came from: PKHeX's "Wild Encounter (FR) Grass" reads
+    "野生遭遇（火红 · 草丛）", and a part the pack has no word for stays as PKHeX wrote it."""
+    strings = {
+        "pokemon.encounter_parts": "{value0}（{value1}）",
+        "pokemon.encounter_wild": "野生遭遇",
+        "pokemon.encounter_static": "定点遭遇",
+        "pokemon.encounter_grass": "草丛",
+        "pokemon.encounter_symbol": "可见",
+        "pokemon.encounter_weather_raining": "雨天",
+        "settings.game_firered": "火红",
+        "settings.game_sword": "剑",
+    }
+    monkeypatch.setattr(i18n, "_pack", SimpleNamespace(locale="zh-Hans", resources={
+        "messages": {"Egg": "蛋"}, "terms": {}}))
+    monkeypatch.setattr(i18n, "_strings", strings)
+    assert localization.encounter_name("Wild Encounter (FR) Grass") == "野生遭遇（火红 · 草丛）"
+    assert localization.encounter_name("Wild Encounter (SW) [SymbolMain] - Raining") == (
+        "野生遭遇（剑 · 可见 · 雨天）")
+    assert localization.encounter_name("Static Encounter") == "定点遭遇"
+    assert localization.encounter_name("Egg") == "蛋"
+    assert localization.encounter_name("Wild Encounter (FR) Mystery") == "野生遭遇（火红 · Mystery）"
+    assert localization.encounter_name("Something else") == "Something else"
+    monkeypatch.setattr(i18n, "_pack", None)      # English is PKHeX's own words
+    assert localization.encounter_name("Wild Encounter (FR) Grass") == "Wild Encounter (FR) Grass"
+
+
 def test_an_encounter_label_and_the_retraining_note_follow_the_pack(french_copy, monkeypatch):
     from gui.views.pokemon import encounter_label
     monkeypatch.setattr(localization, "_game_names", {"fr": {}})

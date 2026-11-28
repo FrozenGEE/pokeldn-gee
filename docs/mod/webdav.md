@@ -29,8 +29,9 @@ install screen.
 
 ## The folder
 
-Enter the **Address** of an existing WebDAV folder, for example
-`https://nas.example.com/remote.php/dav/files/ash/pokeldn/`, and the account and password.
+Enter the **Address** of an existing WebDAV folder, for example Jianguoyun's
+`https://dav.jianguoyun.com/dav/pokeldn/` (or a Nextcloud/Synology folder such as
+`https://nas.example.com/remote.php/dav/files/ash/pokeldn/`), and the account and password.
 
 - The address must be HTTPS. Plain HTTP is accepted only for `127.0.0.1`, `localhost` or `::1`;
   an HTTP address to another computer would send the password in clear text.
@@ -44,12 +45,16 @@ whether the folder is reachable, the password was refused, or the folder is miss
 
 ## The password
 
-The password is **not** a setting. It stays in the card object for this session and is never written
-to `settings.json` or to the archive. Closing pokeldn forgets it; type it again after a restart.
+The password is saved, but only as ciphertext. `pokeldn_mod/webdav_secret.py` encrypts it with
+AES-256-GCM under a key derived (PBKDF2-HMAC-SHA256, 200 000 rounds) from a random 32-byte key in the
+data folder's `webdav.key`; each save takes a fresh 16-byte salt and 12-byte nonce, and `settings.json`
+holds `webdav_secret` = `v1:<salt>:<nonce>:<cipher>` (base64). On Windows `webdav.key` is wrapped with
+DPAPI, so only the same user account can unwrap it; elsewhere it relies on the app's private data
+folder. The key is not a setting and is not in the backup, so a copied settings file or archive does
+not reveal the password; a restore on another machine leaves the field empty until it is typed again.
+The card shows the saved password as dots, with the eye beside it to reveal it for the session.
 
-This follows the maintainer's condition on #55: a WebDAV password must not sit in plain text in
-`settings.json`. An OS credential store is a possible later addition; prompt-per-session is the
-smallest safe step.
+This keeps the maintainer's condition on #55: no plaintext password sits in `settings.json`.
 
 ## Local to cloud
 

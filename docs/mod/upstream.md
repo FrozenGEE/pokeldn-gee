@@ -114,12 +114,15 @@ and ribbons for a raid build, and the seed card gained its random-seed button.
 | **6V 只在合法时生效**：无法 6V 的神兽/幻兽（固定个体）按钮不改数值并提示 | `services/pkhex` `can_six`, `pokeldn/pokemon.py` `can_six`, `gui/views/pokemon.py` `_six` |
 | **团体战宝可梦不带**友好度、标记、缎带、蛋生（极巨团体战与太晶团体战相同，等级默认 100） | `gui/views/pokemon.py` `PokemonPicker(raid=True)`, `OfferOptions._form`, `RibbonPanel.refresh`, `gui/views/games.py` |
 | **小不点之证/巨大之证随体型互斥**：0 只戴小不点、255 只戴巨大、其他体型都不戴；点证书会把体型写成 0/255，改体型会去掉不匹配的证书 | `services/pkhex` `WearAll`/`ScaleOf`, `gui/views/pokemon.py` `SIZE_RIBBONS`, `OfferOptions._size_marks`/`set_size`, `RibbonPanel._pick`/`_flip` |
-| 非法宝可梦的**固定身份**：允许非法默认开启；非法构建改用 POKELDN、全 5 ID（GBA 55555/55555，其他显示 055555）、英文、标记全红；努力值可到 255（红框提示，PKHeX 判非法） | `pokeldn/app/settings.py` `fixed_illegal`/`fixed_trainer`, `gui/views/pokemon.py` `_build` 的重试/`_fixed_options`/`_stats`/`problem`, `services/pkhex` `Wish.From` |
+| 非法宝可梦的**固定身份**：恒启用（无开关）；非法构建改用 POKELDN、全 5 ID（GBA 55555/55555，其他显示 055555）、英文、标记全红；努力值可到 255（红框提示，PKHeX 判非法） | `pokeldn/app/settings.py` `fixed_illegal`/`fixed_trainer`, `gui/views/pokemon.py` `_build` 的重试/`_fixed_options`/`_stats`/`problem`, `services/pkhex` `Wish.From` |
 | 缎带面板**不显示 PKHeX 不接受的缎带**（允许非合法也只放宽本身非法的记录）；选中一个后，与它互斥/不合法的会隐藏；头部 **全部/清除** 一键戴上全部合法或清除全部可摘的 | `services/pkhex` `RibbonList`, `gui/views/pokemon.py` `RibbonPanel._apply/_wear_all/_clear_all`, `_load` 的预览带 picks |
 | 团体战种子卡的 **随机种子**按钮：只接受能生成真实宝可梦的种子，否则重抽并提示 | `gui/views/raid_seed.py` `_roll` |
 | 太晶团体战 NPC 伙伴的**快捷组合**胶囊：一键切到六星进度并选好一对伙伴 | `gui/views/raid_partners.py` `QUICK_PAIRS`/`_quick_pills`/`_quick` |
 | 剑盾 **极巨大冒险种子按属性排名**（上游 0.66.8，整段合入）；太晶团体战「查找团体战」的 **种类** 框在没有活动时改为搜索优先 | `gui/views/lair_seed.py` 的 `type_pick`/`rank`/`_find_type`, `pokeldn/swsh/lair.py`; `gui/views/raid_seed.py` 的 `found_species` |
 | 神秘礼物 **一键拉满**（满级、PP、TR、友好度、回忆招式、缎带，PKHeX 拒绝的项跳过；交易时为接收存档重新制作的副本同样拉满） | `gui/views/event_gifts.py`; `services/pkhex` `Finish`; `pokeldn/pokemon.py` `gift_event(maxed=)`; `pokeldn/receiver_gift.py` `--gift-max`; `pokeldn/app/command.py`; `settings.gift_maxed` |
+| 神秘礼物 **携带道具** 框：默认任意、输入才列出（全部精灵球、PP 极限药剂、全部薄荷、金/银色王冠、六种清努力树果、新鲜开始糯米糍、巨大金珠），之后生成的礼物都带上它；已加入队列的会重做，交易时给接收存档重制的副本也带（`--gift-item`） | `gui/views/event_gifts.py` `ITEM_IDS`/`_items`/`_set_item`; `services/pkhex` `GiftEvent` 的 `item`; `pokeldn/pokemon.py` `gift_event(item=)`; `pokeldn/receiver_gift.py` `--gift-item`; `pokeldn/app/command.py` `GIFT_ITEM` |
+| 构建表单的 **特性** 只列该宝可梦/形态**合法拥有**的特性（即使开了允许非合法，也不列全部特性） | `services/pkhex` `Options` 的 `abilities`（逐项试建证明合法） |
+| 安卓端 **会话停止**可靠性：中断可能落在收尾里导致会话永远显示运行中、启动按钮失效；运行器改为从线程侧补报退出，停止中的再次启动会给出提示 | `pokeldn/app/runner.py` `InProcess._ended`/`_settle`; `gui/views/games.py` `_exited`/`_start` |
 | **宝可梦/道具/球/缎带图标内置**（普通+异色、各形态；首次启动后台解包到缓存，玩家已有文件不覆盖） | `pokeldn_mod/icons_bundle.py`, `pokeldn_mod/bundled/icons.zip`, `gui/main.py` |
 
 ## Known traps

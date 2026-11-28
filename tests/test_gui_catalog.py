@@ -285,6 +285,20 @@ def test_the_max_out_switch_reaches_every_gift_host():
         assert parser_of(gift.script).parse_args(maxed).gift_max
 
 
+def test_the_held_item_the_card_names_reaches_every_gift_host():
+    """A gift carrying the card's Held item box item tells the host so (--gift-item), for the copy it
+    remakes for the console's save; one left as Any passes none."""
+    for game in ("lgpe", "bdsp", "pla", "sv", "za"):
+        gift = next(t for g in GAMES for t in g.tools if t.key == f"{game}-gift-host")
+        field = gift.fields[0].key
+        held = build(gift, {field: [{"file": "gift.bin", "event": "key", "item": 795}]}, {}, Settings(),
+                     stamp="fixed")
+        plain = build(gift, {field: [{"file": "gift.bin", "event": "key", "item": 0}]}, {}, Settings(),
+                      stamp="fixed")
+        assert ("--gift-item" in held) and ("--gift-item" not in plain)
+        assert parser_of(gift.script).parse_args(held).gift_item == 795
+
+
 def test_a_gift_with_its_own_trainer_holds_made_for_the_receiving_player_off():
     """A card that fixes its trainer goes as made: Made for the receiving player is held off and says why. A
     gift that names its receiver, or one picked before the app kept which it is, leaves it as set."""

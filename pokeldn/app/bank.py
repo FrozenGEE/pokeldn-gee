@@ -241,8 +241,12 @@ def import_again(path: str, key: str, trainers: dict[str, dict], folder=None) ->
 
 def edit(entry: Entry, fields: dict) -> Entry:
     """Change what a player could change in the game (nickname, level, moves, held item) and keep the result,
-    or BuilderError with the reason. A legal Pokemon stays legal: an edit PKHeX rejects is refused."""
+    or BuilderError with the reason. A legal Pokemon stays legal: an edit PKHeX rejects is refused. A move edit
+    fills the PP again, since a build arrives with its PP Ups on: the slots a shorter moveset leaves empty
+    would otherwise keep PP Ups PKHeX refuses there."""
     from pokeldn.pokemon import SERVICE, BuilderError, summary
+    if "moves" in fields and "pp_ups" not in fields and entry.game not in ("pla", "za"):
+        fields = {**fields, "pp_ups": True}      # Legends Arceus and Z-A have no PP Ups
     reply = SERVICE.check_bytes(entry.game, data(entry), fields=fields)
     if entry.legal and not reply["legal"] and not SERVICE.allow_illegal:
         raise BuilderError(reply["problems"])
@@ -321,13 +325,19 @@ class TradeSession:
     """Snapshot the ordered offers for one run; only confirmed trades remove their bank entries."""
 
     def __init__(self, offers: list[dict], folder=None):
-        self._ids = tuple(item.get("bank", "") for item in offers)
+        self._offers = tuple(dict(item) for item in offers)
+        self._ids = tuple(item.get("bank", "") for item in self._offers)
         self._folder = Path(folder or BANK)
         self._completed = 0
 
     @property
     def completed(self) -> int:
         return self._completed
+
+    @property
+    def offers(self) -> tuple[dict, ...]:
+        """The queue items in trade order, each with the file it offered."""
+        return self._offers
 
     def advance(self, count: int) -> int:
         """Apply a cumulative completed-trade count; repeats are harmless, invalid counts raise ValueError."""

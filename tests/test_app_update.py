@@ -48,6 +48,45 @@ def test_a_release_github_marks_prerelease_or_draft_is_not_offered():
     assert update.newer(release("v9.0.0", draft=True), "0.2.2", "") is None
 
 
+def test_a_phone_takes_the_android_file_and_a_computer_its_own(monkeypatch):
+    """The same manifest serves both: Android opens pokeldn-android.zip (the zip its storage can serve)
+    or the APK, a computer its own archive."""
+    reply = release("v9.0.0")
+    reply["assets"] = [
+        {"name": "pokeldn-windows-x64.zip", "browser_download_url": "https://x/win.zip"},
+        {"name": "pokeldn-macos-arm64.zip", "browser_download_url": "https://x/mac.zip"},
+        {"name": "pokeldn-android-arm64.apk", "browser_download_url": "https://x/pokeldn-android-arm64.apk"},
+        {"name": "pokeldn-android.apk", "browser_download_url": "https://x/pokeldn-android.apk"},
+        {"name": "pokeldn-android.xapk", "browser_download_url": "https://x/pokeldn-android.xapk"},
+        {"name": "pokeldn-android.zip", "browser_download_url": "https://x/pokeldn-android.zip"},
+        {"name": "SHA256SUMS", "browser_download_url": "https://x/SHA256SUMS"},
+    ]
+    monkeypatch.setenv("POKELDN_PLATFORM", "android")
+    # Release files name their architecture, as GitHub's do; the phone build is arm64.
+    assert update.newer(reply, "0.2.2").download == "https://x/pokeldn-android-arm64.apk"
+    reply["assets"] = [a for a in reply["assets"] if a["name"] != "pokeldn-android-arm64.apk"]
+    assert update.newer(reply, "0.2.2").download == "https://x/pokeldn-android.apk"
+    # The clouds leave .apk alone but serve the same bytes named .xapk, which the player renames back.
+    reply["assets"] = [a for a in reply["assets"] if a["name"] != "pokeldn-android.apk"]
+    assert update.newer(reply, "0.2.2").download == "https://x/pokeldn-android.xapk"
+    reply["assets"] = [a for a in reply["assets"] if a["name"] != "pokeldn-android.xapk"]
+    assert update.newer(reply, "0.2.2").download == "https://x/pokeldn-android.zip"
+    monkeypatch.delenv("POKELDN_PLATFORM")
+    assert update.newer(reply, "0.2.2", update.asset_name("win32", "AMD64")).download == "https://x/win.zip"
+
+
+def test_a_browser_link_to_an_openlist_direct_file_is_the_files_signed_address(monkeypatch):
+    """Check now hands a phone the address its browser downloads from: an OpenList /d/ link is asked
+    for the file's own signed address, since the browser carries no sign of its own."""
+    monkeypatch.setattr(update, "_openlist_direct",
+                        lambda url, timeout: "https://s3.example/pokeldn-android.apk?sig=x"
+                        if "/d/" in url else "")
+    assert update.direct_url("http://host:5244/d/pokeldn/pokeldn-android.apk") == \
+        "https://s3.example/pokeldn-android.apk?sig=x"
+    assert update.direct_url("https://example.com/pokeldn-android.apk") == \
+        "https://example.com/pokeldn-android.apk"
+
+
 @pytest.mark.parametrize("system, machine, name", [
     ("darwin", "arm64", "pokeldn-macos-arm64.zip"),
     ("win32", "AMD64", "pokeldn-windows-x64.zip"),
@@ -459,10 +498,87 @@ def test_update_rejects_files_from_a_different_release_source_before_downloading
     assert not (tmp_path / "update").exists()
 
 
+def test_a_guest_reads_paths_under_its_own_folder_so_the_tail_is_asked_too():
+    """OpenList resolves a guest's paths under the folder it was given: a /d/ link naming the whole
+    mount is asked as it is, then by each shorter tail, until the API names the file."""
+    asked = []
+    body = b"the manifest"
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(401)
+            self.end_headers()
+
+        def do_POST(self):
+            path = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["path"]
+            asked.append(path)
+            found = path == "/latest.json"
+            data = json.dumps({"code": 200 if found else 500,
+                               "data": {"raw_url": server.base + "/raw"} if found else None}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.base = f"http://127.0.0.1:{server.server_port}"
+    threading.Thread(target=lambda: server.serve_forever(poll_interval=0.01), daemon=True).start()
+    try:
+        assert update.direct_url(server.base + "/d/qiniuyun/pokeldn/latest.json") == server.base + "/raw"
+        assert asked == ["/qiniuyun/pokeldn/latest.json", "/pokeldn/latest.json", "/latest.json"]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 @pytest.mark.parametrize("url", ["file:///tmp/file", "http://example.com/file", "ftp://example.com/file"])
 def test_downloads_require_https_or_loopback_http(url):
     with pytest.raises(OSError, match="HTTPS"):
         update._open(url)
+
+
+def test_an_openlist_direct_link_that_wants_a_sign_asks_its_api_for_the_file():
+    """OpenList answers /d/ with 401 unless the link carries a sign; its API still names the file's
+    own address for a guest allowed to read it."""
+    manifest = b'{"tag_name": "v9.0.0"}'
+    asked = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.startswith("/d/"):
+                self.send_response(401)
+                self.end_headers()
+                return
+            body = manifest if self.path == "/raw/latest.json" else b""
+            self.send_response(200 if body else 404)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            asked.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            body = json.dumps({"code": 200, "data": {"raw_url": server.base + "/raw/latest.json"}}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.base = f"http://127.0.0.1:{server.server_port}"
+    threading.Thread(target=lambda: server.serve_forever(poll_interval=0.01), daemon=True).start()
+    try:
+        with update._open(f"http://127.0.0.1:{server.server_port}/d/pokeldn/latest.json") as reply:
+            assert update.read_bytes(reply, update.MAX_BYTES) == manifest
+        assert asked == [{"path": "/pokeldn/latest.json"}]
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_response_size_and_total_time_are_bounded(monkeypatch):

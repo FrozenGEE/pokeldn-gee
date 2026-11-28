@@ -43,7 +43,10 @@ def haystack(event: dict) -> str:
 class EventRaidPicker(EventGiftPicker):
     """The gift card's queue and tiles, over PKHeX's event raid tables instead of its Mystery Gifts."""
 
-    OFFERS_MAX = False   # a raid copy is finished for battle already: no switch
+    # The raid copy is finished for battle already; the switch asks for level 100 on top of that.
+    OFFERS_MAX = True
+    OFFERS_ITEM = False   # a caught raid boss keeps the item the game gives it
+
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -65,6 +68,12 @@ class EventRaidPicker(EventGiftPicker):
                 self._render()
             self._refresh()
         self.app.ui(show)
+
+    def _more(self, _e) -> None:
+        """Show more shows every match at once: the raid table is short enough to list whole."""
+        self.shown = 10 ** 9
+        self._render()
+        self._refresh()
 
     def _render(self) -> None:
         if self.events is None:
@@ -120,6 +129,31 @@ class EventRaidPicker(EventGiftPicker):
             *[self._result_card(value, n) for n, value in enumerate(self.values, start=1)],
         ], spacing=6)
 
+    def _request(self, key: str, trainer: dict) -> dict:
+        """The service's fresh caught copy of `key`: raised to level 100 while the Max out switch is on."""
+        return SERVICE.raid_event(self.game, key, trainer, maxed=self.maxed)
+
+    def _made(self, info: dict, key: str) -> dict:
+        """The queue's entry for a service reply, in the shape the gift card's queue uses."""
+        return {"file": info["file"], "event": key, "title": info["title"],
+                "species": info["species_id"], "shiny": info["shiny"],
+                "form_id": info.get("form_id", 0),
+                "summary": builder.summary(info), "legal": info["legal"],
+                "home_tracker": info.get("home_tracker", ""),
+                "encounter": info.get("canonical", info)["encounter"],
+                "moves": info.get("canonical", info)["moves"], "ot": info["ot"],
+                "your_ot": info.get("your_ot", True), "maxed": self.maxed}
+
+    def _max_help(self) -> str:
+        """A raid catch is finished already; the switch only takes it to level 100."""
+        return tr('event_raids.max_help',
+                  'Raises the catch to level 100. PP, Technical Records, friendship and ribbons are '
+                  'already maxed on a raid boss.')
+
+    def _remaking_note(self) -> str:
+        """The gift card says gifts; this card catches raid bosses again."""
+        return tr('event_raids.remaking_queued', 'Catching the queued copies again...')
+
     def _pick(self, key: str) -> None:
         """Makes a fresh caught copy and adds it to the queue, as the gift card does."""
         if self.busy:
@@ -140,15 +174,7 @@ class EventRaidPicker(EventGiftPicker):
 
         def work():
             try:
-                info = SERVICE.raid_event(self.game, key, trainer)
-                value, error = {"file": info["file"], "event": key, "title": info["title"],
-                                "species": info["species_id"], "shiny": info["shiny"],
-                                "form_id": info.get("form_id", 0),
-                                "summary": builder.summary(info), "legal": info["legal"],
-                                "home_tracker": info.get("home_tracker", ""),
-                                "encounter": info.get("canonical", info)["encounter"],
-                                "moves": info.get("canonical", info)["moves"], "ot": info["ot"],
-                                "your_ot": info.get("your_ot", True)}, ""
+                value, error = self._made(self._request(key, trainer), key), ""
             except Exception as exc:
                 value, error = None, error_message(exc) or type(exc).__name__
 

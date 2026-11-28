@@ -16,7 +16,7 @@ from gui.views.searchbox import SearchBox
 from gui.views.sprites import EDGE, MINI, SIZE as SPRITE_SIZE, WORKERS, Icon, Sprite, SpritePool
 from gui.views.widgets import (WAITING, DropZone, PixelActivity, after_frame, draw_in_steps, notice, one_per_frame, reloading, skeleton,
                                skeleton_chips, summary_line)
-from gui.localization import SERVICE, error_message, translate
+from gui.localization import SERVICE, encounter_name, error_message, translate
 from pokeldn.app.i18n import t as tr
 from pokeldn_mod import ev_sets
 
@@ -335,9 +335,10 @@ class PokemonPicker:
                 info = SERVICE.make(self.game, self.value["species"], self.owner(), level, bool(self.value.get("shiny")),
                                     self.value.get("nickname", ""), VERSIONS.get(self.version, ""), options)
                 settings = getattr(self.app, "settings", None)
-                if not info["legal"] and getattr(settings, "fixed_illegal", False):
+                if not info["legal"]:
                     # An illegal build never carries the player's own ID: it is remade as POKELDN with
-                    # IDs of all fives and its summary markings all red (settings.fixed_trainer).
+                    # IDs of all fives and its summary markings all red (settings.fixed_trainer). No
+                    # switch: an illegal record and the player's own ID must never be confused.
                     fixed = settings.fixed_trainer(self.game)
                     info = SERVICE.make(self.game, self.value["species"], fixed, level,
                                         bool(self.value.get("shiny")), self.value.get("nickname", ""),
@@ -561,15 +562,20 @@ class PokemonPicker:
             self.result.content = None
             return
         legal = self.value.get("legal", False)
-        lines = [ft.Row([
-            t.pixel_icon("shield" if legal else "warning-diamond",
-                    color=t.GREEN if legal else t.RED),
-            summary_line(self.value.get("summary", ""), 13, weight=ft.FontWeight.W_600, gender=self.value.get("gender"),
-                         expand=True),
-            t.badge(tr('pokemon.legal_4787ea', 'Legal') if legal else tr('pokemon.not_legal_c66729', 'Not legal'), t.GREEN if legal else t.RED,
-                    "check" if legal else "warning-diamond"),
-        ], spacing=8)]
-        detail = " · ".join(x for x in (translate(self.value.get("encounter", "")), self.value.get("place", ""),
+        verdict = t.badge(tr('pokemon.legal_4787ea', 'Legal') if legal else tr('pokemon.not_legal_c66729', 'Not legal'),
+                          t.GREEN if legal else t.RED, "check" if legal else "warning-diamond")
+        icon = t.pixel_icon("shield" if legal else "warning-diamond", color=t.GREEN if legal else t.RED)
+        summary = summary_line(self.value.get("summary", ""), 13, weight=ft.FontWeight.W_600,
+                               gender=self.value.get("gender"), wrap=t.compact,
+                               **({} if t.compact else {"expand": True}))
+        # A phone's card is narrow: the summary wraps inside its own width rather than splitting into
+        # columns beside the verdict (the sparkle is a glyph there, not an icon), and the verdict keeps
+        # a line of its own so the two never squeeze each other.
+        lines = ([ft.Row([icon, ft.Container(summary, expand=True)], spacing=8,
+                         vertical_alignment=ft.CrossAxisAlignment.START),
+                  ft.Row([verdict], alignment=ft.MainAxisAlignment.END)] if t.compact else
+                 [ft.Row([icon, summary, verdict], spacing=8)])
+        detail = " · ".join(x for x in (encounter_name(self.value.get("encounter", "")), self.value.get("place", ""),
             tr("presentation.list_separator", ", ").join(translate(move) for move in self.value.get("moves", []))) if x)
         if detail:
             lines.append(t.text(detail, 12, t.MUTED))
@@ -837,7 +843,8 @@ class RibbonPanel:
         self.refresh()
 
     def egg_changed(self, egg: bool) -> None:
-        """蛋生 takes no random marks: one already worn or picked comes off, and the list drops the rest."""
+        """蛋生 takes no random (先天) mark: one already worn or picked comes off, and the list drops the rest.
+        The size marks stay: a hatch can earn them from its scale."""
         self.loaded_for = None
         if egg:
             self._forget_random_picks()
@@ -863,8 +870,8 @@ class RibbonPanel:
         self.redraw()
 
     def _drop_random_marks(self) -> None:
-        """A random mark the player tapped while 蛋生 was off is taken off once it goes on: PKHeX gives a
-        hatched Pokemon none."""
+        """A random mark the player tapped while 蛋生 was off is taken off once it goes on: a hatch
+        rolls none."""
         path = self.picker.value.get("file")
         if not path:
             return
@@ -938,9 +945,9 @@ class RibbonPanel:
             pass
 
     def _offered(self, ribbons: list[dict], built: bool, picks: dict) -> list[dict]:
-        """The random marks (weather, time, personality) are one per record and none on an egg: an egg hides
-        them, and once one is on -- worn on the record or among the picks -- the rest are gone, since PKHeX
-        allows one."""
+        """The one-of random marks (weather, time, personality) are one per record and none on an egg: an egg
+        hides them (the size marks stay -- a hatch can earn one), and once one is on -- worn or among the
+        picks -- the rest are gone, since PKHeX allows one."""
         egg = bool((self.picker.value.get("options") or {}).get("egg"))
         random = [r for r in ribbons if r.get("random_mark")]
         if not random:
@@ -995,8 +1002,11 @@ class RibbonPanel:
         self._apply({ribbon["id"]: value})
 
     def _wear_all(self, _e=None) -> None:
-        """Every ribbon PKHeX allows on this Pokemon, in one press."""
-        self._apply({r["id"]: r["legal"] for r in self.shown if r["legal"]})
+        """Every ribbon PKHeX allows on this Pokemon, in one press. An egg keeps its size marks (its scale
+        earns them) but gets no random (先天) mark."""
+        egg = bool((self.picker.value.get("options") or {}).get("egg"))
+        self._apply({r["id"]: r["legal"] for r in self.shown
+                     if r["legal"] and not (egg and r.get("random_mark"))})
 
     def _clear_all(self, _e=None) -> None:
         """Every ribbon that can come off, in one press: a fixed one (an event's own) stays."""
@@ -1775,11 +1785,33 @@ class OfferOptions:
             self._label()
             self.control.update()
 
+        def preset() -> None:
+            """Settings' preset (Default markings): unmarked, all blue, all red, or its own shapes."""
+            settings = getattr(getattr(self.picker, "app", None), "settings", None)
+            choice = int(getattr(settings, "default_markings", 0) or 0)
+            if choice == 3:
+                pattern = list(getattr(settings, "custom_markings", []) or [])
+                pattern += [0] * (count - len(pattern))
+                values[:] = [int(v) for v in pattern[:count]]
+            else:
+                values[:] = [choice] * count
+            if not colour:      # the older games mark a shape or leave it: a colour is just "marked"
+                values[:] = [1 if v else 0 for v in values]
+            if any(values):
+                self.chosen["markings"] = list(values)
+            else:
+                self.chosen.pop("markings", None)
+            paint()
+            self._label()
+            self.control.update()
+
         paint()
         # Every shape at once: blue or red where the game knows colours, marked where it does not.
-        tools = ([t.pill_button(tr('pokemon.markings_blue', 'All blue'), lambda e: fill(1)),
-                  t.pill_button(tr('pokemon.markings_red', 'All red'), lambda e: fill(2))] if colour else
-                 [t.pill_button(tr('pokemon.markings_all', 'Mark all'), lambda e: fill(1))])
+        tools = [t.pill_button(tr('pokemon.markings_preset', 'Preset'), lambda e: preset(),
+                               tr('pokemon.markings_preset_tip', "Settings' default markings"))]
+        tools += ([t.pill_button(tr('pokemon.markings_blue', 'All blue'), lambda e: fill(1)),
+                   t.pill_button(tr('pokemon.markings_red', 'All red'), lambda e: fill(2))] if colour else
+                  [t.pill_button(tr('pokemon.markings_all', 'Mark all'), lambda e: fill(1))])
         tools.append(t.pill_button(tr('pokemon.clear_83b12c', 'Clear'), lambda e: fill(0)))
         head = tr('pokemon.markings', 'Markings') + ("" if colour else tr('pokemon.markings_plain',
                                                                          ' · marked or not in this game'))
@@ -1892,18 +1924,22 @@ class OfferOptions:
             t.text(tr('pokemon._e11f55', '{value0} ({value1})', value0=title, value1=limit), 12, t.MUTED,
                    expand=True)]
         if group == "ivs":
-            # 0 Atk and 0 Spe zero one stat each and combine; Max sets every stat to 31, so tapping it last
-            # replaces them, as the label reads.
+            # 0 Atk and 0 Spe zero one stat each and combine; 6V sets every stat to 31, so tapping it after
+            # them replaces them, as the label reads. Clear sits last, past 6V.
             head_items += [
                 t.pill_button(tr('pokemon.ivs_0_atk', '0 Atk'), lambda e: self._zero_iv("atk"),
                               tr('pokemon.ivs_0_atk_tip', 'Attack IV 0.')),
                 t.pill_button(tr('pokemon.ivs_0_spe', '0 Spe'), lambda e: self._zero_iv("spe"),
                               tr('pokemon.ivs_0_spe_tip', 'Speed IV 0.')),
+                self._max_pill(group, tip),
                 t.pill_button(tr('pokemon.ev_clear', 'Clear'), lambda e: self._min("ivs"),
                               tr('pokemon.ivs_clear_tip', "Empty: the encounter's own IVs."))]
-        if group == "effort":
-            head_items.append(self._min_pill(group))     # Clear, beside the Template
-        head_items.append(self._max_pill(group, tip))
+        elif group == "effort":
+            head_items.append(self._max_pill(group, tip))     # Template, then Clear
+            head_items.append(self._min_pill(group))
+        else:
+            head_items.append(self._min_pill(group))
+            head_items.append(self._max_pill(group, tip))
         head = ft.Row(head_items, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         return ft.Column([head, ft.Row(boxes, spacing=6)], spacing=6)
 

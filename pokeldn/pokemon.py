@@ -226,8 +226,27 @@ class Service:
         reply = self._ask({"cmd": "make", "game": game, "species": species, "level": level, "shiny": shiny,
                            "nickname": nickname, "trainer": trainer, "version": version,
                            "options": options or {}})
+        reply = self.battle_ready(game, reply)
         reply["file"] = self.keep(game, reply)
         return reply
+
+    def battle_ready(self, game: str, reply: dict) -> dict:
+        """A build is offered battle-ready, as a Max out gift arrives: every PP Up and each move's PP at the
+        top. PKHeX reads the edited record again and the edit is kept only while it stays legal -- Legends
+        Arceus and Z-A have no PP Ups -- so anything else about the build is untouched. `reply` itself when
+        the record is not legal or the edit is refused."""
+        if not reply.get("legal"):
+            return reply
+        try:
+            ready = self.check_bytes(game, base64.b64decode(reply["data"]), fields={"pp_ups": True})
+        except Exception:   # noqa: BLE001  - a refused edit keeps the record as built
+            return reply
+        if not ready.get("legal"):
+            return reply
+        # What the build's own request filled (a HOME tracker under "made") only it knows: a later check
+        # sees the tracker on the record and cannot say the build put it there.
+        ready["home_tracker"] = reply.get("home_tracker", "")
+        return ready
 
     def raid_boss(self, data: bytes, rank: int, shiny: bool | None = None) -> dict:
         """A Sword/Shield Max Raid boss as a den holds it, for the PK8 in `data` at star rank `rank` (0 to 4):
@@ -341,7 +360,7 @@ class Service:
         return self.species_cache[key]
 
     def gift_event(self, game: str, key: str, trainer: dict, version: str = "", keep: bool = True,
-                   maxed: bool = False) -> dict:
+                   maxed: bool = False, item: int = 0) -> dict:
         """A fresh copy of one of `gift_events`, as `trainer`'s save receives it, kept like a built Pokemon:
         check's reply with its key, its card's title, your_ot (the card gives the receiver's own trainer, so
         the copy carries `trainer`), refused and the file. refused says why no save like `trainer`'s received
@@ -349,10 +368,13 @@ class Service:
         kept. A gift HOME gave has the tracker the HOME tracker setting gives it. `version` (PKHeX's name, SL or
         VL) makes it on that version alone, as that save would receive it; without `keep` no file is written.
         `maxed` finishes the copy for battle (level 100, PP, records, friendship, the move reminder, ribbons),
-        each step dropped where PKHeX would refuse it."""
+        each step dropped where PKHeX would refuse it. `item` is the held item the Mystery Gift card's Held
+        item box names, in place of the one its card gives."""
         request = {"cmd": "gift_event", "game": game, "key": key, "trainer": trainer}
         if maxed:
             request["max"] = True
+        if item:
+            request["item"] = int(item)
         if version:
             request.update(version=version, only_version=True)
         reply = self._ask(request)
@@ -370,10 +392,12 @@ class Service:
                                                  "trainer": trainer})["events"]
         return self.species_cache[key]
 
-    def raid_event(self, game: str, key: str, trainer: dict, keep: bool = True) -> dict:
+    def raid_event(self, game: str, key: str, trainer: dict, keep: bool = True, maxed: bool = False) -> dict:
         """A fresh caught copy of one of `raid_events`, carrying `trainer` as its OT, kept like a built
-        Pokemon: check's reply with its key, its title, stars and the file."""
-        reply = self._ask({"cmd": "sv_raid_event", "game": game, "key": key, "trainer": trainer})
+        Pokemon: check's reply with its key, its title, stars and the file. `maxed` also raises the
+        copy to level 100 (the catch otherwise keeps the level the raid gave)."""
+        reply = self._ask({"cmd": "sv_raid_event", "game": game, "key": key, "trainer": trainer,
+                           "maxed": maxed})
         if keep and reply.get("legal"):
             reply["file"] = self.keep(game, reply)
         return reply

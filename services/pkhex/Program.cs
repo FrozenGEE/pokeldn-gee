@@ -421,8 +421,9 @@ static partial class Program
                 ["size"] = blank is IScaledSize || blank is IScaledSize3,
                 ["base"] = new JsonArray(detail.HP, detail.ATK, detail.DEF, detail.SPA, detail.SPD, detail.SPE),
                 ["natures"] = natures,
-                ["abilities"] = allowIllegal && game.Context != EntityContext.Gen9a && blank.Format >= 6
-                    ? Names(game, "abilities")["names"]!.DeepClone() : abilities,
+                // Only what this Pokemon and form can legally have, each proven by a build that PKHeX accepts:
+                // the fork's Allow non-legal widens a record, not the list of abilities it could come with.
+                ["abilities"] = abilities,
                 ["gendered"] = !detail.Genderless && !detail.OnlyFemale && !detail.OnlyMale,
                 // How the Smogon sets spell the species and form ("Rotom", "Wash"), for ev_sets.py's lookup.
                 ["name_en"] = English.specieslist[species],
@@ -782,7 +783,9 @@ static partial class Program
                         if (Accepted(pk, la) && unmet is null)
                         {
                             (pk, la) = Handed(pk, trainer, la);
-                            // Every ribbon and mark the game itself gives, as a finished catch has.
+                            // Every ribbon and mark the game itself gives, as a finished catch has. An egg-born
+                            // build keeps the size marks its scale earns; WearAll itself adds no random (先天)
+                            // mark to any build, egg or not.
                             WearAll(game, pk);
                             return Describe(game, pk, new LegalityAnalysis(pk));
                         }
@@ -1333,10 +1336,117 @@ static partial class Program
                             if (moves.Length == 0)
                                 throw new ArgumentException("A Pokemon knows at least one move.");
                             pk.SetMoves(moves);
+                            // A shorter moveset leaves slots empty: the PP Ups an earlier PP fill put on
+                            // them are refused there (MovePPVerifier), so clear them as PKHeX's own
+                            // move applicator does (FixMoves).
+                            pk.FixMoves();
                             pk.HealPP();
                             Permit(pk);
                             break;
                         case "held_item": pk.HeldItem = (int)value!; break;
+                        // The bank editor's effort boxes: EVs, Let's Go's AVs or Legends Arceus's effort
+                        // levels, written through PKM's own accessors; PKHeX decides what stays legal.
+                        case "effort":
+                            foreach (var (stat, amount) in value!.AsObject())
+                            {
+                                var number = checked((byte)(int)amount!);
+                                switch (stat)
+                                {
+                                    case "hp": pk.EV_HP = number; break;
+                                    case "atk": pk.EV_ATK = number; break;
+                                    case "def": pk.EV_DEF = number; break;
+                                    case "spa": pk.EV_SPA = number; break;
+                                    case "spd": pk.EV_SPD = number; break;
+                                    case "spe": pk.EV_SPE = number; break;
+                                    default: throw new ArgumentException($"Unknown stat {stat}.");
+                                }
+                            }
+                            break;
+                        // An edit leaves the record battle-ready: every PP Up and every move's PP at the top.
+                        case "pp_ups" when (bool)value!:
+                            pk.SetMaximumPPUps();
+                            pk.HealPP();
+                            break;
+                        // A mint (Sword/Shield onward): the stat alignment changes, the nature the record was
+                        // made with stays in its PID. Before Gen 8 the nature is the PID's, so it is not an edit.
+                        case "nature":
+                            var nature = (int)value!;
+                            if (nature is < 0 or > 24)
+                                throw new ArgumentException("Unknown nature.");
+                            if (pk.Format < 8)
+                                throw new ArgumentException("A nature is fixed by the PID before the mints of Sword/Shield.");
+                            pk.StatAlignment = (Nature)nature;
+                            break;
+                        // The original nature itself: a record without a HOME tracker can be re-made with
+                        // another; with one the tracker is tied to its ID and the change is refused.
+                        case "original_nature":
+                            if (pk.Format < 8)
+                                throw new ArgumentException("A nature is fixed by the PID before Gen 8.");
+                            if (pk is IHomeTrack { HasTracker: true })
+                                throw new ArgumentException("A HOME tracker ties the original nature; only a minted nature changes.");
+                            var original = (int)value!;
+                            if (original is < 0 or > 24)
+                                throw new ArgumentException("Unknown nature.");
+                            var unminted = pk.StatAlignment == pk.Nature;   // no mint was applied
+                            pk.Nature = (Nature)original;
+                            if (unminted)
+                                pk.StatAlignment = (Nature)original;        // the mint keeps following it
+                            break;
+                        // An ability capsule or patch: the ability the species may hold at its slot.
+                        case "ability":
+                            if (pk.Format < 5)
+                                throw new ArgumentException("A Gen 3 ability is the PID's, not an edit.");
+                            var ability = (int)value!;
+                            var slot = -1;
+                            for (var i = 0; i < pk.PersonalInfo.AbilityCount; i++)
+                                if (pk.PersonalInfo.GetAbilityAtIndex(i) == ability)
+                                {
+                                    slot = i;
+                                    break;
+                                }
+                            if (slot < 0)
+                                throw new ArgumentException($"This Pokemon cannot have {strings.abilitylist[ability]}.");
+                            pk.RefreshAbility(slot);
+                            break;
+                        // Dynamax Candy (Sword/Shield) and a Tera Shard (Scarlet/Violet): the post-hatch values
+                        // the games let a player change. A Tera type's own original type stays as it was made.
+                        case "dynamax_level":
+                            if (pk is not IDynamaxLevel dynamax)
+                                throw new ArgumentException("This record has no Dynamax level.");
+                            var dynamaxLevel = (int)value!;
+                            if (dynamaxLevel is < 0 or > 10)
+                                throw new ArgumentException("The Dynamax level is 0 to 10.");
+                            dynamax.DynamaxLevel = (byte)dynamaxLevel;
+                            break;
+                        case "tera":
+                            if (pk is not ITeraType teraType)
+                                throw new ArgumentException("This record has no Tera type.");
+                            var tera = (int)value!;
+                            if (!TeraTypeUtil.IsOverrideValid(checked((byte)tera)))
+                                throw new ArgumentException("Unknown Tera Type.");
+                            TeraTypeUtil.SetTeraType(teraType, (MoveType)tera);
+                            break;
+                        // Hyper training (a Bottle Cap): an IV is raised to 31 for the battle, never lowered.
+                        case "hyper_training":
+                            if (pk is not IHyperTrain trained || !pk.Context.IsHyperTrainingAvailable(pk.CurrentLevel))
+                                throw new ArgumentException("This record cannot be hyper trained (level 100 on a game with Bottle Caps).");
+                            int[] ivs = new int[6];
+                            pk.GetIVs(ivs);
+                            foreach (var (stat, on) in value!.AsObject())
+                            {
+                                var index = stat switch
+                                {
+                                    "hp" => 0, "atk" => 1, "def" => 2, "spa" => 3, "spd" => 4, "spe" => 5,
+                                    _ => throw new ArgumentException($"Unknown stat {stat}."),
+                                };
+                                var battle = index switch { 3 => 4, 4 => 5, 5 => 3, _ => index };
+                                var asked = (bool)on!;
+                                if (asked && ivs[battle] == 31)   // its own IV is 31 already: nothing to train
+                                    continue;
+                                if (asked != trained.IsHyperTrained(battle))
+                                    trained.HyperTrainInvert(battle);
+                            }
+                            break;
                         case "ribbons":
                             foreach (var (ribbon, count) in value!.AsObject())
                             {
@@ -1975,6 +2085,13 @@ static partial class Program
             // The card's one-click max (gui/views/event_gifts.py, the Max out switch): a gift ready to battle.
             if ((bool?)request["max"] == true)
                 (pk, la) = Finish(game, pk, versions[0], level: true);
+            // The card's Held item box (the fork): the copy carries that item instead of the card's own, and
+            // PKHeX's verdict is read again, so an item it refuses is shown as such rather than refused.
+            if ((int?)request["item"] is int heldItem && heldItem > 0)
+            {
+                pk.HeldItem = checked((ushort)heldItem);
+                la = new LegalityAnalysis(pk);
+            }
             var reply = Describe(game, pk, la);
             reply["key"] = key;
             reply["title"] = gift.CardTitle.Trim();
@@ -2137,8 +2254,10 @@ static partial class Program
                 throw new ArgumentException($"Unknown raid event {key}.");
             var (_, trainer) = Trainer(game, request);
             var raid = table[index];
-            // Finished like a built Pokemon (docs/architecture.md, the finished record), at the level the raid gave.
-            (PKM pk, var la) = Finish(game, raid.ConvertToPKM(trainer), game.Versions[0], level: false);
+            // Finished like a built Pokemon (docs/architecture.md, the finished record): at the level the raid gave,
+            // unless the card's Max out switch asked for level 100 too (gui/views/event_raids.py).
+            var maxed = (bool?)request["maxed"] ?? false;
+            (PKM pk, var la) = Finish(game, raid.ConvertToPKM(trainer), game.Versions[0], level: maxed);
             if (!Accepted(pk, la))
                 throw new InvalidDataException($"PKHeX made an illegal {strings.specieslist[pk.Species]}: "
                                                + Plain(la).Replace("\n", " "));
@@ -2607,10 +2726,17 @@ static partial class Program
                 ["trainer_id"] = pk.DisplayTID,
                 ["secret_id"] = pk.DisplaySID,
                 ["nature"] = strings.natures[(int)pk.StatAlignment],
+                ["nature_id"] = (int)pk.StatAlignment,
+                // The nature the record was made with (a HOME tracker holds its ID to it) beside the minted one.
+                ["original_nature"] = strings.natures[(int)pk.Nature],
+                ["original_nature_id"] = (int)pk.Nature,
                 ["ball"] = strings.balllist[pk.Ball],
                 ["ability"] = game.Context == EntityContext.Gen9a ? "" : strings.abilitylist[pk.Ability],
+                ["ability_id"] = pk.Ability,
                 ["held_item"] = pk.HeldItem == 0 ? "" : strings.GetItemStrings(game.Context, game.Versions[0])[pk.HeldItem],
                 ["held_item_id"] = pk.HeldItem,
+                ["dynamax_level"] = pk is IDynamaxLevel dynamax ? dynamax.DynamaxLevel : -1,
+                ["tera_id"] = pk is ITeraTypeReadOnly tera ? (int)tera.TeraType : -1,
                 // The shapes on the summary: 0 unmarked, 1 blue, 2 pink (older games: only 0 or 1).
                 ["markings"] = Wish.MarkingsOf(pk),
                 ["moves"] = moves,
@@ -2669,6 +2795,11 @@ static partial class Program
                 ["effort_kind"] = kind,
                 ["effort"] = Pick(effort),
                 ["stats"] = Pick(i => stats[i]),
+                // Bottle Cap training: which stats are trained, and whether this record could be here.
+                ["hyper_trained"] = new JsonArray(Enumerable.Range(0, 6)
+                    .Select(s => (JsonNode?)(pk is IHyperTrain hyper && hyper.IsHyperTrained(
+                        s switch { 3 => 4, 4 => 5, 5 => 3, _ => s }))).ToArray()),
+                ["hyper_train"] = pk is IHyperTrain && pk.Context.IsHyperTrainingAvailable(pk.CurrentLevel),
                 ["showdown"] = new ShowdownSet(pk).Text,
             };
         }

@@ -11,6 +11,7 @@
 "Starts a battle with a wild {term1}, level {message1}" = "与野生的{term1}开始对战，等级 {message1}"
 "Says “{message1}”" = "显示「{message1}」"
 "Holding {term1}" = "携带 {term1}"
+"holding {term1}" = "携带 {term1}"
 "Puts the {term1} in the wardrobe" = "将{term1}放入衣柜"
 "Adds {message1} Battle Points" = "增加 {message1} 点对战点数"
 "Adds {message1} to the player's money, up to {message2}" = "为玩家的金钱增加 {message1}，上限 {message2}"

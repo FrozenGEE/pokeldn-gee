@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 import types
 
-from pokeldn import pokemon
+from pokeldn import gen8, pokemon
 from pokeldn.app import bank, command, failure
 from pokeldn.app.catalog import GAMES
 from pokeldn.app.settings import Settings
@@ -31,9 +31,9 @@ FIXTURE = json.loads((Path(__file__).parent / "data" / "bank_import.json").read_
 TRAINERS = {game: OWNER for game in pokemon.EXTENSIONS}
 
 
-def receive(service, folder, game, species, options=None):
+def receive(service, folder, game, species, options=None, level=0):
     """A record written where a launcher writes what it received, banked as the session panel banks it."""
-    built = service.make(game, species, TRAINER, options=options)
+    built = service.make(game, species, TRAINER, level=level, options=options)
     path = folder / f"{game}-{species}-received.{pokemon.EXTENSIONS[game]}"
     path.write_bytes(base64.b64decode(built["data"]))
     return bank.deposit(game, str(path), service.check(game, str(path))), built
@@ -163,6 +163,38 @@ def test_a_completed_trade_takes_the_pokemon_out_of_the_bank_and_its_queue(vault
     for callback in pending:
         callback()
     assert panel.traded == 0 and bank.find(next_entry.id) is not None
+
+
+def test_a_completed_trade_leaves_the_offered_record_in_the_exchange_history(tmp_path, monkeypatch):
+    """The exchange history lists trades, not builds: the record appears only once the console takes it."""
+    ft = pytest.importorskip("flet")
+    from gui.views import games
+    from pokeldn.app import created
+    root = tmp_path / "history"
+    monkeypatch.setattr(created, "POKEMON", root)
+    offer = root / "sv" / "Pikachu-20260101-120000-aaaaaaaa.pk9"
+    offer.parent.mkdir(parents=True)
+    offer.write_bytes(b"record")
+    tool = TOOLS["swsh-host"]
+    settings = Settings(keys="", received=str(tmp_path))
+    settings.save = lambda: None
+    values = settings.tool_values.setdefault(tool.key, {"values": {}, "extra": {}})["values"]
+    values["--offer-file"] = [{"file": str(offer), "summary": "Pikachu · level 5", "species": 25,
+                               "shiny": False, "legal": True}]
+    panel = games.SessionPanel.__new__(games.SessionPanel)
+    panel.board_screen = types.SimpleNamespace(take=lambda line: False)
+    panel.__dict__.update(
+        app=SimpleNamespace(settings=settings, ui=lambda fn: fn()), tool=tool, traded=0, stopping=False,
+        restart=False, run=("process", "stamp", "sv"), games=SimpleNamespace(values=values, visible=False,
+        show_run_cards=lambda: None), log=SimpleNamespace(add=lambda line: None),
+        offering=SimpleNamespace(update=lambda: None), partner_state=None,
+        watch=failure.Watch(False), notice=ft.Container(), elapsed=0)
+    panel.render_offering = panel.refresh = panel.set_status = lambda *a, **k: None
+    panel.bank_trades = bank.TradeSession(panel.offered_entries())
+    assert created.entries() == []                     # built, still only offered
+    panel._line("[done] trade 1 complete")
+    [entry] = created.entries()
+    assert (entry.game, entry.species, entry.species_id, entry.source) == ("sv", "Pikachu", 25, "trade")
 
 
 def imported_from(entry):
@@ -440,3 +472,80 @@ def test_a_duplicate_outlives_its_original_and_a_completed_trade_takes_one(tmp_p
     assert copy.id != original.id and copy.tracker != original.tracker and bank.data(copy) == b"record"
     bank.TradeSession([{"bank": original.id}], folder=tmp_path).advance(1)
     assert [e.id for e in bank.entries(tmp_path)] == [copy.id]
+
+
+def test_an_edit_sets_effort_values_and_fills_the_pp(service, vault):
+    """The bank editor's effort boxes and its automatic PP: `check` takes both edits. The fill is read
+    against a record without PP Ups, as an older build or another game's Pokemon arrives."""
+    entry, _ = receive(service, vault, "sv", 25)
+    plain = bytearray(gen8.load(Path(entry.path).read_bytes()))
+    plain[gen8.OFF_MOVE_PP_UPS:gen8.OFF_MOVE_PP_UPS + 4] = bytes(4)
+    Path(entry.path).write_bytes(gen8.encrypt(bytes(plain)))
+    before = bank.data(entry)
+    filled = bank.edit(entry, {"pp_ups": True})
+    info = service.check_bytes("sv", bank.data(filled))
+    assert info["legal"] and bank.data(filled) != before        # the PP Ups went in
+    edited = bank.edit(entry, {"effort": {"hp": 252, "atk": 0, "def": 6, "spa": 0, "spd": 0, "spe": 0},
+                               "pp_ups": True})
+    info = service.check_bytes("sv", bank.data(edited))
+    assert info["legal"] and edited.legal
+    assert info["battle"]["effort"] == [252, 0, 6, 0, 0, 0]
+
+
+def test_an_edit_swaps_the_ability_nature_and_tera_and_trains_an_iv(service, vault):
+    """The post-hatch changes the bank editor offers: a Capsule/Patch ability, a Mint nature, a Tera
+    Shard type and one Bottle Cap; the PID and the original Tera type stay as made."""
+    entry, _ = receive(service, vault, "sv", 25, level=100)
+    info = service.check_bytes("sv", bank.data(entry))
+    choices = service.options("sv", 25, TRAINER)
+    ability = next(a["id"] for a in choices["abilities"] if a["id"] != info["ability_id"])
+    nature = next(n["id"] for n in choices["natures"]
+                    if n["id"] != info["nature_id"] and n["id"] not in (0, 6, 18, 24))
+    tera = next(t["id"] for t in choices["tera"] if t["id"] != info["tera_id"])
+    stat = next((i for i, iv in enumerate(info["battle"]["ivs"]) if iv < 31), 0)
+    key = ("hp", "atk", "def", "spa", "spd", "spe")[stat]
+    edited = bank.edit(entry, {"ability": ability, "nature": nature, "tera": tera,
+                               "hyper_training": {key: True}})
+    after = service.check_bytes("sv", bank.data(edited))
+    assert after["legal"] and edited.legal
+    assert (after["ability_id"], after["nature_id"], after["tera_id"]) == (ability, nature, tera)
+    assert after["battle"]["hyper_trained"][stat] is True
+    assert after["pid"] == info["pid"]          # the innate record is untouched
+
+
+def test_the_dynamax_level_is_an_edit_only_a_sword_shield_record_has(service, vault):
+    entry, _ = receive(service, vault, "swsh", 25, level=100)
+    edited = bank.edit(entry, {"dynamax_level": 8})
+    info = service.check_bytes("swsh", bank.data(edited))
+    assert info["legal"] and info["dynamax_level"] == 8
+    scarlet, _ = receive(service, vault, "sv", 25, level=100)
+    with pytest.raises(pokemon.BuilderError, match="no Dynamax"):
+        bank.edit(scarlet, {"dynamax_level": 8})
+
+
+def test_the_original_nature_is_editable_without_a_home_tracker(service, vault, monkeypatch):
+    """Two natures: the record's own (what it was made with) and the minted one; without a HOME
+    tracker the original can change, and the PID stays."""
+    monkeypatch.setattr(service, "home_tracker", "empty")
+    entry, _ = receive(service, vault, "sv", 25, level=100)
+    info = service.check_bytes("sv", bank.data(entry))
+    target = next(n for n in range(25)
+                  if n != info["original_nature_id"] and n not in (0, 6, 18, 24))
+    edited = bank.edit(entry, {"original_nature": target})
+    after = service.check_bytes("sv", bank.data(edited))
+    assert after["legal"] and after["original_nature_id"] == target
+    assert after["pid"] == info["pid"] and after["nature_id"] == target   # no mint was set: it follows
+
+
+def test_a_home_tracker_keeps_the_original_nature(service, vault, monkeypatch):
+    monkeypatch.setattr(service, "home_tracker", "made")
+    source, _ = receive(service, vault, "swsh", 25, level=100)
+    offer = bank.offer(source, "sv", OWNER)        # HOME moves it and fills the tracker
+    path = vault / "moved-with-tracker.pk9"
+    path.write_bytes(Path(offer["file"]).read_bytes())
+    entry = bank.deposit("sv", str(path), service.check("sv", str(path)))
+    info = service.check_bytes("sv", bank.data(entry))
+    assert int(info["tracker"]) != 0
+    target = next(n for n in range(25) if n != info["original_nature_id"])
+    with pytest.raises(pokemon.BuilderError, match="HOME tracker"):
+        bank.edit(entry, {"original_nature": target})

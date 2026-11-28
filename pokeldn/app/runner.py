@@ -207,21 +207,47 @@ class InProcess(Process):
             lines.write(traceback.format_exc())
             code = 1
         finally:
-            lines.flush()
-            environ, cwd, sys.argv[:], sys.path[:], sys.stdout, sys.stderr = saved
-            os.environ.clear()
-            os.environ.update(environ)
-            os.chdir(cwd)
-            for hook in _after_run:
-                try:
-                    hook()
-                except Exception:   # cleanup never hides the run's own exit code
-                    pass
+            # Stop raises this thread's KeyboardInterrupt where it likes: landing here, in the cleanup,
+            # would skip the state below, and the panel would keep saying Running with no Start ever
+            # coming back (Android runs sessions on this thread). The state is reset in its own finally,
+            # and `_settle` finishes the job should even that be interrupted.
+            try:
+                lines.flush()
+                environ, cwd, sys.argv[:], sys.path[:], sys.stdout, sys.stderr = saved
+                os.environ.clear()
+                os.environ.update(environ)
+                os.chdir(cwd)
+                for hook in _after_run:
+                    try:
+                        hook()
+                    except Exception:   # cleanup never hides the run's own exit code
+                        pass
+            finally:
+                self._ended(code)
+
+    def _ended(self, code: int) -> None:
+        """Reports a run's exit once: its code, the pop-ups' end and the app's on_exit."""
+        if self.code is not None:
+            return
+        self.code = code
+        if InProcess.current is self:
             InProcess.current = None
-            self.code = code
-            if self.popups is not None:
-                self.popups.ended()
-            self.on_exit(code)
+        if self.popups is not None:
+            self.popups.ended()
+        self.on_exit(code)
+
+    def _settle(self) -> None:
+        """A run whose thread is gone but whose exit was never reported -- the interrupt landed in its
+        cleanup, or the launcher ended it from another thread -- would stay "running" for the app,
+        holding the Start button off. Reads the thread and reports what it finds."""
+        for _ in range(6):      # 20 s a look: a stopped run ends at once, a slow one is given two minutes
+            self.thread.join(20)
+            if not self.thread.is_alive():
+                if self.code is None:
+                    self._ended(130)
+                return
+        if self.stopping:   # the run takes no interrupt here: say so rather than keep the app waiting
+            self.on_line("[app] The run did not stop: close pokeldn and start it again.")
 
     def send(self, message: dict) -> None:
         from pokeldn import popup
@@ -230,13 +256,22 @@ class InProcess(Process):
 
     def stop(self) -> None:
         """The KeyboardInterrupt a closed stdin raises in a child, raised in the run's thread instead."""
-        import ctypes
         if not self.running:
             return
         self.stopping = True
         for hook in list(_closing):
             hook()
-        ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(self.thread.ident), ctypes.py_object(KeyboardInterrupt))
+        try:
+            import ctypes
+            raised = ctypes.pythonapi.PyThreadState_SetAsyncExc(
+                ctypes.c_ulong(self.thread.ident or 0), ctypes.py_object(KeyboardInterrupt))
+        except Exception:   # an embedded Python without ctypes.pythonapi (Chaquopy may hide the symbol)
+            raised = 0
+        if raised != 1:
+            self.on_line("[app] This run does not take the stop interrupt: its thread is read for an exit.")
+        # A run already in its own cleanup when the interrupt lands can die before reporting it; the
+        # app would then keep the session Running and never offer Start again (Android).
+        threading.Thread(target=self._settle, name="pokeldn-settle", daemon=True).start()
 
 
 class _Lines:

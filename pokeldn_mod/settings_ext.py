@@ -2,8 +2,8 @@
 
 The archive is pokeldn.app.backup's own, so a cloud backup holds exactly the files the local Back up
 makes: settings, Pokemon, the bank, saves, GTS listings and macros. Console keys and plugin code are
-never in it. The WebDAV password stays in this object, for this session; it is never a setting and
-never reaches settings.json.
+never in it. The WebDAV password is saved encrypted (pokeldn_mod/webdav_secret.py): settings.json
+holds AES-256-GCM ciphertext with a random salt and nonce, and the key stays in the data folder.
 """
 import asyncio
 import os
@@ -13,9 +13,11 @@ from pathlib import Path
 import flet as ft
 
 from gui import theme as t
-from pokeldn_mod import github_ext, markings_ext, navigation_ext, webdav
+from pokeldn_mod import github_ext, markings_ext, navigation_ext, webdav, webdav_secret
 from pokeldn.app import backup, storage
 from pokeldn.app.i18n import t as tr
+
+DEFAULT_ADDRESS = "https://dav.jianguoyun.com/dav/pokeldn/"   # shown as real, editable text in the box
 
 
 def controls(view) -> list:
@@ -50,11 +52,14 @@ class WebDAVCard:
         settings = view.app.settings
         # Labels sit over the fields, not inside them: a floating label draws the box 6 px shorter
         # than every other field in the app, and a bare box under a label keeps its 300 px width.
-        self.url = t.field(value=settings.webdav_url, hint='https://server.example/dav/pokeldn/',
-                           on_blur=self._save_config)
+        # The example is real text in the box, editable at once (the setting stays empty until it is
+        # changed, so an untouched example is never mistaken for a chosen folder).
+        self.url = t.field(value=settings.webdav_url or DEFAULT_ADDRESS, on_blur=self._save_config)
         self.user = t.field(value=settings.webdav_user, on_blur=self._save_config)
-        self.password = t.field(password=True, can_reveal_password=True,
-                                hint=tr('mod.webdav_password_hint', 'Kept for this session; never saved.'))
+        # Saved encrypted (AES-256-GCM, pokeldn_mod/webdav_secret.py) and shown as dots only: no eye to
+        # reveal it and no hint line under the label.
+        self.password = t.field(value=webdav_secret.decrypt(settings.webdav_secret), password=True,
+                                on_blur=self._save_secret)
         self.state = t.text("", 12, t.MUTED, visible=False)
         self.test_button = t.secondary_button(tr('mod.webdav_test', 'Save and test'), self._test, "refresh")
         self.push_button = t.button(tr('mod.webdav_push', 'Local to cloud'), self._push, "upload", filled=False)
@@ -63,11 +68,9 @@ class WebDAVCard:
         self.title = tr('mod.webdav_title', 'WebDAV cloud backup')
         self.description = tr(
             'mod.webdav_detail',
-            'Keeps one pokeldn-backup.zip in a WebDAV folder. It is the same file the local Back up '
-            'makes: your settings, Pokemon, the bank, saves, GTS listings and macros; console keys and '
-            'plugins are never in it. The address and account are saved in settings.json, and a '
-            'restore replaces them with the backup\'s, because settings are restored too. The password '
-            'is kept for this session only and is never written to settings.json.')
+            'Keeps one pokeldn-backup.zip in a WebDAV folder: settings, Pokemon, the bank, saves, GTS '
+            'listings and macros; never console keys or plugins. The address, account and encrypted '
+            'password live in settings.json.')
         self.control = t.card(
             self.title,
             ft.Column([
@@ -99,13 +102,24 @@ class WebDAVCard:
 
     def _save_config(self, _=None) -> None:
         """The address and account are settings, saved as they are typed (on leaving the field), so a
-        restart keeps them. The password is deliberately not a setting."""
+        restart keeps them. The password is a setting too, but only as ciphertext (_save_secret)."""
         settings = self.view.app.settings
         url, user = (self.url.value or "").strip(), (self.user.value or "").strip()
+        if url == DEFAULT_ADDRESS and not settings.webdav_url:
+            url = ""    # the example, untouched: not a chosen folder
         if (settings.webdav_url, settings.webdav_user) == (url, user):
             return
         settings.webdav_url, settings.webdav_user = url, user
         settings.save()
+
+    def _save_secret(self, _=None) -> None:
+        """The password, encrypted at rest: settings.json holds v1:<salt>:<nonce>:<cipher>, and the key
+        stays in the data folder's webdav.key (DPAPI-wrapped on Windows)."""
+        settings = self.view.app.settings
+        secret = webdav_secret.encrypt((self.password.value or "").strip())
+        if secret != settings.webdav_secret:
+            settings.webdav_secret = secret
+            settings.save()
 
     def _remember(self, url: str) -> None:
         """Saves the normalized address with the account before an action."""

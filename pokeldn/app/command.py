@@ -87,6 +87,7 @@ def offers(value) -> list[dict]:
 
 GIFT_EVENT = "--gift-event"     # pokeldn.receiver_gift
 GIFT_MAX = "--gift-max"         # pokeldn.receiver_gift: a copy made for the console is finished too
+GIFT_ITEM = "--gift-item"       # pokeldn.receiver_gift: the held item the card's box names, for every copy
 
 
 def locked(field: Field, tool: Tool, values: dict) -> str:
@@ -128,6 +129,11 @@ def _args(field: Field, value, tool: Tool) -> list[str]:
         # The card's Max out switch: a copy made for the console during the trade is finished the same way.
         if gifts and GIFT_MAX in accepted(tool.script) and any(v.get("maxed") for v in chosen):
             gifts.append(GIFT_MAX)
+        # The card's Held item box: a copy the console's save remakes for itself carries it too.
+        if gifts and GIFT_ITEM in accepted(tool.script):
+            item = next((v["item"] for v in chosen if v.get("item")), 0)
+            if item:
+                gifts += [GIFT_ITEM, str(item)]
         return out + gifts + ([field.count, str(len(files))] if field.count else [])
     if field.kind == "rewards":
         return [part for row in (value or ())

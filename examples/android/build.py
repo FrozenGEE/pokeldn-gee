@@ -8,6 +8,7 @@ import argparse
 import glob
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,13 @@ WHEELS = HERE / 'wheels'
 LOCAL = (('python-netlink==0.0.15', {}), ('esptool==5.6.0', {}), ('esp-pylib==1.2.1', {}),
          ('intelhex==2.3.0', {}), ('reedsolo==1.7.0', {}),
          ('msgpack==1.2.4', {'MSGPACK_PUREPYTHON': '1'}))
+
+
+def package_version() -> str:
+    """pokeldn/__init__.py's __version__, read without importing the package."""
+    text = (HERE.parents[1] / 'pokeldn' / '__init__.py').read_text('utf-8')
+    match = re.search(r'^__version__ = "([^"]+)"', text, re.M)
+    return match.group(1) if match else '0.0.0'
 
 
 def android_home() -> str:
@@ -62,6 +70,9 @@ def main() -> int:
         subprocess.run([sys.executable, str(HERE / 'build_native.py')], check=True, env=env)
     subprocess.run([sys.executable, str(HERE / 'stage.py')], check=True, env=env)
     env.setdefault('POKELDN_ANDROID_BUILD_PYTHON', sys.executable)
+    # The name Android shows for the app: the package's own version (kept canonical for the
+    # updater) plus the fork's suffix, so a phone can tell the zh build apart.
+    env.setdefault('POKELDN_ANDROID_VERSION_NAME', f'{package_version()}-zh')
     task = 'assembleRelease' if args.release else 'assembleDebug'
     subprocess.run([gradle(), '-p', str(HERE), '--no-daemon', '--console=plain', task], check=True, env=env)
     kind = 'release' if args.release else 'debug'

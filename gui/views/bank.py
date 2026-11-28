@@ -7,14 +7,16 @@ import re
 import shutil
 import threading
 from dataclasses import replace
+from pathlib import Path
 
 import flet as ft
 
 from gui import drop, theme as t
 from gui.views.games import tool_role
+from gui.views.searchbox import SearchBox
 from gui.views.sprites import MINI, SIZE, Sprite
 from gui.views.widgets import draw_in_steps, open_folder, shiny_icon, skeleton_tiles, summary_line
-from gui.localization import SERVICE, date_time, summary_parts, summary_text, translate
+from gui.localization import SERVICE, date_time, summary_lines, summary_parts, summary_text, translate
 from pokeldn import pokemon
 from pokeldn.app import bank, created
 from pokeldn.app.settings import GEN3
@@ -28,6 +30,9 @@ DEX = "dex"   # the Pokedex: every species a bank game holds, and whether the ba
 CREATED = "created"   # Pokemon the program made, from the offer queue's folder
 FAVORITES = "favorites"   # starred bank or created records
 STATS = ["HP", "Atk", "Def", "SpA", "SpD", "Spe"]
+EFFORT_KEYS = ("hp", "atk", "def", "spa", "spd", "spe")   # the helper's order (Showdown's)
+MODERN = {"bdsp", "swsh", "pla", "sv", "za"}              # Gen 8 on: mints change the nature, not the PID
+NEUTRAL_NATURES = {0, 6, 18, 24}                          # Hardy, Docile, Bashful, Quirky: no mint makes these
 SORTS = {"newest": lambda e: (-e.created, e.id), "oldest": lambda e: (e.created, e.id),
          "dex": lambda e: (e.species_id, -e.created), "name": lambda e: (e.summary.split(" · ")[0].casefold(), -e.created)}
 ONLY = ("any", "shiny", "queued", "illegal")
@@ -85,7 +90,7 @@ class BankView:
         self.visible = False
         self.shown = ALL                  # the game whose Pokemon the grid shows
         self.items: list[bank.Entry] = []
-        self.created_items: list[created.Entry] = []   # programs' creations, newest first
+        self.created_items: list[created.Entry] = []   # completed trades, newest first
         self.created_named = False        # records without a species id are looked up once
         self.favorites: set[str] = created.favorites()
         self.selected: str = ""           # an Entry.id
@@ -312,7 +317,7 @@ class BankView:
         self.pick_button.visible, self.clear_history.visible = self.shown not in (CREATED, FAVORITES), self.shown == CREATED
         if self.shown == CREATED:
             heading = tr('bank.created_heading', 'Exchange history: {value0}', value0=len(shown)) if shown else \
-                tr('bank.no_created_yet', 'No exchange history yet. Pokemon created on the Games page and Mystery Gift copies leave a record here.')
+                tr('bank.no_created_yet', 'No exchanges yet. A Pokemon the console takes in a trade leaves a record here.')
         elif self.shown == FAVORITES:
             heading = tr('bank.favorites_heading', 'Favorites: {value0}', value0=len(shown)) if shown else \
                 tr('bank.no_favorites_yet', 'No favorites yet. Open the details of a Pokemon and choose Favorite; it appears here.')
@@ -710,11 +715,11 @@ class BankView:
             controls.append(t.section(tr('bank.battle_set', 'Battle set'), self._battle(battle)))
         controls.append(ft.Row([
             *([] if queued else [t.secondary_button(tr('bank.edit_464c4f', 'Edit'), lambda e: self._edit(entry), "edit")]),
+            self._favorite_button(entry.id),
             t.secondary_button(tr('bank.duplicate', 'Duplicate'), lambda e: self._duplicate(entry), "copy"),
             t.secondary_button(tr('bank.export_366489', 'Export'), lambda e: self.app.page.run_task(self._export, entry), "upload"),
             t.secondary_button(tr('bank.remove_c3812f', 'Remove'), lambda e: self._remove(entry), "trash"),
         ], spacing=8, wrap=True))
-        controls.append(self._favorite_button(entry.id))
         self.detail.controls = controls
 
     def render_created(self, entry: created.Entry) -> None:
@@ -742,34 +747,54 @@ class BankView:
         ]
 
     def _favorite_button(self, entry_id: str) -> ft.Control:
+        """A secondary button like the row's others: the star fills and the label turns to Unfavorite, so
+        the follow state reads without the dim icon that blended into the card."""
         favorite = entry_id in self.favorites
-        return t.icon_button("star-filled" if favorite else "star", lambda e: self._favorite(entry_id),
-                             tooltip=tr('bank.unfavorite', 'Remove from favorites') if favorite
-                             else tr('bank.favorite', 'Favorite'),
-                             color=t.AMBER if favorite else t.MUTED)
+        button = t.secondary_button(
+            tr('bank.unfavorite_label', 'Unfavorite') if favorite else tr('bank.favorite', 'Favorite'),
+            lambda e: self._favorite(entry_id),
+            tooltip=tr('bank.unfavorite', 'Remove from favorites') if favorite
+            else tr('bank.favorite', 'Favorite'))
+        # A Material star, not a bundled SVG: the same symmetric glyph on every platform, with nothing
+        # to look outdated in a package that still carries an old icon file.
+        button.icon = ft.Icon(ft.Icons.STAR if favorite else ft.Icons.STAR_BORDER, size=18,
+                              color=t.AMBER if favorite else t.TEXT)
+        return button
 
     def _load_created_names(self) -> None:
-        """Records without a sidecar get their species id from the game's name list."""
+        """Records without a species id get one from the game's name list, and when that name is not
+        English (the file name is the player's own language) from the record file itself."""
         wanted = {(e.game, _species_name(e.species)) for e in self.created_items if not e.species_id}
         if not wanted:
             self.created_named = True
             return
         ids: dict[tuple[str, str], int] = {}
+        failed = False
         for game in {game for game, _ in wanted}:
             try:
                 for item in SERVICE.species(game):
                     ids[(game, _species_name(item["name"]))] = int(item["id"])
             except (OSError, pokemon.BuilderError):
+                failed = True     # the helper was not ready: a later visit asks again
                 continue
         changed = False
         for index, entry in enumerate(self.created_items):
             if entry.species_id:
                 continue
             species_id = ids.get((entry.game, _species_name(entry.species)))
+            shiny = entry.shiny
+            if not species_id:
+                # The name list is English; a record named in Chinese has no match. PKHeX reads the
+                # species from the file itself, which works for every file name.
+                try:
+                    found = SERVICE.check_bytes(entry.game, Path(entry.path).read_bytes())
+                    species_id, shiny = int(found.get("species_id") or 0), bool(found.get("shiny"))
+                except (OSError, ValueError, pokemon.BuilderError):
+                    species_id = 0
             if species_id:
-                self.created_items[index] = replace(entry, species_id=species_id)
+                self.created_items[index] = replace(entry, species_id=species_id, shiny=shiny)
                 changed = True
-        self.created_named = True
+        self.created_named = not failed
         if changed:
             def done():
                 if self.visible and self.shown in (CREATED, FAVORITES):
@@ -811,10 +836,15 @@ class BankView:
 
     def _battle(self, battle: dict) -> ft.Control:
         effort = {"evs": tr('bank.evs', 'EVs'), "avs": tr('bank.avs', 'AVs'), "gvs": tr('bank.gvs', 'GVs')}
+        # A Bottle Cap trained stat reads green: its IV is 31 for the battle, whatever the record stores.
+        hyper = (list(battle.get("hyper_trained") or []) + [False] * 6)[:6]
+        trained = tr('bank.hyper_trained_iv', 'Hyper trained (Bottle Cap)')
         columns = [("", STATS), (tr('bank.ivs', 'IVs'), battle["ivs"]),
                    (effort[battle["effort_kind"]], battle["effort"]), (tr('bank.stat', 'Stat'), battle["stats"])]
         table = ft.Row([ft.Column([t.text(head, 11, t.MUTED, weight=ft.FontWeight.W_600),
-                                   *(t.text(str(v), 12, t.SOFT if n == 0 else t.TEXT) for v in values)],
+                                   *(t.text(str(v), 12, t.GREEN if n == 1 and hyper[i] else t.SOFT if n == 0 else t.TEXT,
+                                            tooltip=trained if n == 1 and hyper[i] else None)
+                                     for i, v in enumerate(values))],
                                   spacing=4, width=56 if n == 0 else 44,
                                   horizontal_alignment=ft.CrossAxisAlignment.START if n == 0 else ft.CrossAxisAlignment.END)
                         for n, (head, values) in enumerate(columns)], spacing=12)
@@ -901,14 +931,17 @@ class BankView:
                 info = SERVICE.check_bytes(entry.game, bank.data(entry))
                 moves = SERVICE.names(entry.game, "moves")
                 items = SERVICE.names(entry.game, "items")
+                found = SERVICE.options(entry.game, int(info.get("species_id") or 0),
+                                        self.app.settings.trainer(entry.game),
+                                        form=int(info.get("form_id") or 0))
                 problem = ""
             except (OSError, pokemon.BuilderError) as error:
-                info, moves, items, problem = {}, [], [], str(error)
+                info, moves, items, found, problem = {}, [], [], {}, str(error)
 
             def done():
                 self._say(problem, t.RED)
                 if not problem:
-                    EditDialog(self, entry, info, moves, items).show()
+                    EditDialog(self, entry, info, moves, items, found).show()
             self.app.ui(done)
         threading.Thread(target=work, daemon=True).start()
 
@@ -1097,34 +1130,157 @@ NONE = "-"
 
 
 class EditDialog:
-    """What a player could change in the game itself: nickname, level (only up), moves and held item. PKHeX
+    """What a player could change in the game itself: nickname, level (only up), moves, held item, effort
+    values, the ability (a Capsule or Patch), the nature (a Mint, Gen 8 on) and Bottle Cap training (an IV
+    up to 31, never down) -- never the innate record. The long lists are typed searches (a game's thousand
+    moves or items never go to the phone at once), and a save fills every PP Up and PP to the top. PKHeX
     checks the result, and a legal Pokemon is never saved illegal [pokeldn.app.bank.edit]."""
 
-    def __init__(self, view: BankView, entry: bank.Entry, info: dict, moves: list[dict], items: list[dict]):
+    def __init__(self, view: BankView, entry: bank.Entry, info: dict, moves: list[dict], items: list[dict],
+                 found: dict | None = None):
         self.view, self.entry, self.info = view, entry, info
+        found = found or {}
         self.nickname = t.field(value=info["nickname"], hint=info["species"], expand=True,
                                 limit=10 if entry.game in GEN3 else 12)
         self.level = t.field(value=str(info["level"]), mono=True, width=90, digits=True, limit=3)
-        move_options = [(NONE, tr('bank.none_dc937b', 'None'))] + [(str(n["id"]), n["name"]) for n in moves]
+        # The ability (a Capsule or Patch), the Tera type (a Shard, a Scarlet/Violet record) or, for a
+        # Sword/Shield record, the Dynamax level (a Candy), and in a game with mints the two natures: the
+        # record's original one (held by a HOME tracker) and the minted one. Never the PID itself.
+        self.ability = (t.dropdown([(str(a["id"]), a["name"]) for a in found.get("abilities") or []],
+                                   str(info.get("ability_id") or ""))
+                        if found.get("abilities") and entry.game not in GEN3 else None)
+        self.dynamax = (t.field(value=str(max(0, int(info.get("dynamax_level") or 0))), mono=True, digits=True,
+                                limit=2, width=90)
+                        if entry.game == "swsh" and found.get("dynamax") else None)
+        tera_current = int(info.get("tera_id") or 0)
+        self.tera = (t.dropdown([(str(t["id"]), t["name"]) for t in found.get("tera") or []],
+                                str(tera_current if tera_current >= 0 else 0))
+                     if entry.game == "sv" and found.get("tera") else None)
+        original = int(info.get("original_nature_id") or 0)
+        minted = int(info.get("nature_id") or 0)
+        has_tracker = int(str(info.get("tracker") or "0") or 0) != 0
+        self.original_nature = self.nature = None
+        if (found.get("natures") or []) and entry.game in MODERN:
+            self.original_nature = t.dropdown([(str(n["id"]), n["name"]) for n in found["natures"]], str(original))
+            # A HOME tracker, and Gen 8+'s record itself, keep the original nature: the field only reads.
+            self.original_nature.disabled = has_tracker
+            # The four natures no mint makes stay listed only when the record already is one (or holds it).
+            mintable = [n for n in found["natures"]
+                        if n["id"] not in NEUTRAL_NATURES or n["id"] in (original, minted)]
+            self.nature = t.dropdown([(str(n["id"]), n["name"]) for n in mintable], str(minted))
+        self.nature_locked = has_tracker
+        # Moves and the held item are typed searches, as the build form's 种类/携带道具 boxes are: nothing
+        # listed until a word is typed, any part of the name matching.
+        move_options = [ft.DropdownOption(key=NONE, text=tr('bank.none_dc937b', 'None')),
+                        *[ft.DropdownOption(key=str(n["id"]), text=n["name"]) for n in moves]]
         known = (list(info["move_ids"]) + [0] * 4)[:4]
-        self.moves = [t.dropdown(move_options, str(m) if m else NONE, enable_filter=True, editable=True,
-                                 menu_height=320) for m in known]
-        self.item = t.dropdown([(NONE, tr('bank.nothing_67e1bc', 'Nothing'))] + [(str(n["id"]), n["name"]) for n in items],
-                               str(info["held_item_id"]) if info["held_item_id"] else NONE,
-                               enable_filter=True, editable=True, menu_height=320)
+        self.moves = [SearchBox(options=move_options, value=str(m) if m else NONE,
+                                hint=tr('bank.search_a_move', 'Search a move'), on_pick=lambda e: None)
+                      for m in known]
+        item_options = [ft.DropdownOption(key=NONE, text=tr('bank.nothing_67e1bc', 'Nothing')),
+                        *[ft.DropdownOption(key=str(n["id"]), text=n["name"]) for n in items]]
+        self.item = SearchBox(options=item_options,
+                              value=str(info["held_item_id"]) if info["held_item_id"] else NONE,
+                              hint=tr('bank.search_an_item', 'Search an item'), on_pick=lambda e: None)
+        battle = info.get("battle") or {}
+        current = list(battle.get("effort") or [0] * 6)
+        self.effort = [t.field(value=str(v), mono=True, digits=True, limit=3, expand=True,
+                               content_padding=ft.Padding(6, 8, 6, 8), text_align=ft.TextAlign.CENTER)
+                       for v in (current + [0] * 6)[:6]]
+        kind = {"evs": "EV", "avs": "AV", "gvs": "GV"}.get(battle.get("effort_kind"), "EV")
+        effort_head = ft.Row([t.text(tr('bank.effort', 'Effort'), 11, t.MUTED),
+                              t.text(f"({kind})", 11, t.FAINT)], spacing=4)
+        effort_cells = [t.labeled_control(STATS[i], self.effort[i], expand=True) for i in range(6)]
+        # Bottle Cap training: a chip per stat, on where the record is trained (never below its own IV).
+        # A stat already at 31 has nothing to train, so its chip only reads.
+        self.hyper_on = [bool(v) for v in (list(battle.get("hyper_trained") or []) + [False] * 6)[:6]]
+        ivs = (list(battle.get("ivs") or []) + [0] * 6)[:6]
+        self.hyper_locked = [iv == 31 for iv in ivs]
+        self.hyper_buttons: list[ft.Container] = []
+
+        def paint_hyper() -> None:
+            for i, chip in enumerate(self.hyper_buttons):
+                on = self.hyper_on[i]
+                chip.bgcolor = (ft.Colors.with_opacity(0.18, t.BLUE) if on
+                                else ft.Colors.with_opacity(0.04, "#FFFFFF") if self.hyper_locked[i]
+                                else ft.Colors.with_opacity(0.06, "#FFFFFF"))
+                chip.border = ft.Border.all(1, t.BLUE if on else ft.Colors.TRANSPARENT)
+                chip.content.color = t.TEXT if on else t.FAINT if self.hyper_locked[i] else t.SOFT
+                chip.tooltip = (tr('bank.hyper_already_31', '31 already: nothing to train')
+                                if self.hyper_locked[i] else None)
+
+        def toggle_hyper(i: int) -> None:
+            if self.hyper_locked[i]:
+                return
+            self.hyper_on[i] = not self.hyper_on[i]
+            paint_hyper()
+            try:
+                self.dialog.update()
+            except RuntimeError:    # the dialog is not on the page yet
+                pass
+
+        for i in range(6):
+            self.hyper_buttons.append(ft.Container(
+                t.text(STATS[i], 12, t.SOFT), padding=ft.Padding(8, 5, 8, 5), border_radius=999,
+                alignment=ft.Alignment.CENTER,   # an even pill: the label sits in the middle
+                on_click=lambda e, i=i: toggle_hyper(i)))
+        paint_hyper()
+        chips = [ft.Container(chip, expand=True, alignment=ft.Alignment.CENTER)
+                 for chip in self.hyper_buttons]
+        # A phone fits three chips a line (six in one line wrapped "SpA" into "Sp A").
+        chip_rows = ([ft.Row(chips[:3], spacing=6), ft.Row(chips[3:], spacing=6)] if t.compact
+                     else [ft.Row(chips, spacing=6)])
+        self.hyper_row = ft.Column([
+            t.text(tr('bank.hyper', 'Bottle Cap training'), 11, t.MUTED),
+            t.text(tr('bank.hyper_help', 'Raises an IV to 31 for the battle; never lowers one.'),
+                   11, t.FAINT),   # its own line: beside the title the long hint ran past the dialog
+            *chip_rows,
+        ], spacing=4, tight=True, visible=bool(battle.get("hyper_train")))
+        # The ability sits beside the Tera type (Scarlet/Violet) or the Dynamax level (Sword/Shield).
+        pair = [cell for cell in (
+            t.labeled_control(tr('bank.ability', 'Ability'), self.ability, expand=True)
+            if self.ability is not None else None,
+            t.labeled_control(tr('bank.tera_type', 'Tera type'), self.tera, expand=True)
+            if self.tera is not None else None,
+            t.labeled_control(tr('bank.dynamax_level', 'Dynamax level'), self.dynamax, expand=True)
+            if self.dynamax is not None else None) if cell]
+        pair_row = ft.Row(pair, spacing=10) if pair else None
+        nature_rows = []
+        if self.original_nature is not None:
+            nature_rows.append(ft.Row([
+                t.labeled_control(tr('bank.original_nature', 'Original nature'), self.original_nature, expand=True),
+                t.labeled_control(tr('bank.minted_nature', 'Minted nature'), self.nature, expand=True)], spacing=10))
+            if self.nature_locked:
+                nature_rows.append(t.text(
+                    tr('bank.original_nature_locked',
+                       'A HOME tracker keeps the original nature; only the minted one changes.'),
+                    11, t.FAINT))
         self.message = t.text("", 12, t.MUTED)
         self.save = t.button(tr('bank.save_1509f5', 'Save'), self._save, "save")
+        fields_column = ft.Column([
+            ft.Row([t.labeled_control(tr('bank.nickname_d720f6', 'Nickname'), self.nickname, expand=True),
+                    t.labeled_control(tr('bank.level_170930', 'Level'), self.level)], spacing=10),
+            *([pair_row] if pair_row is not None else []),
+            *nature_rows,
+            t.labeled_control(tr('bank.moves_26c84a', 'Moves'),
+                              ft.Column([ft.Row([ft.Container(b.control, expand=True) for b in self.moves[:2]], spacing=6),
+                                         ft.Row([ft.Container(b.control, expand=True) for b in self.moves[2:]], spacing=6)], spacing=6)),
+            t.labeled_control(tr('bank.held_item_6af4a4', 'Held item'), self.item.control),
+            ft.Column([effort_head, ft.Row(effort_cells[:3], spacing=6),
+                       ft.Row(effort_cells[3:], spacing=6)], spacing=6, tight=True),
+            self.hyper_row,
+            t.text(tr('bank.pp_when_saved', 'Saving fills every PP Up and heals PP to the top.'),
+                   12, t.MUTED),
+            t.text(tr('bank.only_what_the_game_itself_lets_a_player_change_pkhex_ch_363411', 'Only what the game itself lets a player change. PKHeX checks every edit; one that would make it not legal is refused.'), 12, t.FAINT),
+            self.message,
+        ], spacing=14, tight=True, scroll=ft.ScrollMode.AUTO if t.compact else None,
+            width=None if t.compact else 420)
+        # A phone gets a bounded, scrolling body: the dialog is taller than the screen otherwise and the
+        # last lines ran under the buttons.
+        content: ft.Control = ft.Container(fields_column, height=560) if t.compact else fields_column
         self.dialog = t.dialog(
             title=t.text(tr('bank.edit_44b87f', 'Edit {value0}', value0=info['species']), 18),
-            content=ft.Column([
-                ft.Row([t.labeled_control(tr('bank.nickname_d720f6', 'Nickname'), self.nickname, expand=True),
-                        t.labeled_control(tr('bank.level_170930', 'Level'), self.level)], spacing=10),
-                t.labeled_control(tr('bank.moves_26c84a', 'Moves'), ft.Column([ft.Row(self.moves[:2], spacing=6),
-                                                      ft.Row(self.moves[2:], spacing=6)], spacing=6)),
-                t.labeled_control(tr('bank.held_item_6af4a4', 'Held item'), self.item),
-                t.text(tr('bank.only_what_the_game_itself_lets_a_player_change_pkhex_ch_363411', 'Only what the game itself lets a player change. PKHeX checks every edit; one that would make it not legal is refused.'), 12, t.FAINT),
-                self.message,
-            ], spacing=14, tight=True, width=420),
+            content=content,
             actions=[t.button(tr('bank.cancel_19766e', 'Cancel'), lambda e: view.app.page.pop_dialog(), filled=False), self.save])
 
     def show(self) -> None:
@@ -1145,11 +1301,42 @@ class EditDialog:
             return tr('bank.it_needs_at_least_one_move_7a18ff', 'It needs at least one move.')
         if len(set(moves)) < len(moves):
             return tr('bank.a_move_appears_twice_d477e7', 'A move appears twice.')
-        if moves != list(info["move_ids"]):
+        if moves != [m for m in info["move_ids"] if m]:
             fields["moves"] = moves
         item = 0 if self.item.value in (None, NONE) else int(self.item.value)
         if item != info["held_item_id"]:
             fields["held_item"] = item
+        current = dict(zip(EFFORT_KEYS, (info.get("battle") or {}).get("effort") or [0] * 6))
+        effort = {}
+        for key, box in zip(EFFORT_KEYS, self.effort):
+            raw = box.value.strip()
+            if raw and (not raw.isdigit() or int(raw) > 252):
+                return tr('bank.an_effort_value_is_0_to_252_1c3e2d', 'An effort value goes from 0 to 252.')
+            effort[key] = int(raw) if raw else 0
+        if effort != current:
+            fields["effort"] = effort
+        if self.ability is not None and self.ability.value and int(self.ability.value) != info.get("ability_id"):
+            fields["ability"] = int(self.ability.value)
+        if (self.original_nature is not None and self.original_nature.value and not self.original_nature.disabled
+                and int(self.original_nature.value) != int(info.get("original_nature_id") or 0)):
+            fields["original_nature"] = int(self.original_nature.value)
+        if self.nature is not None and self.nature.value and int(self.nature.value) != info.get("nature_id"):
+            fields["nature"] = int(self.nature.value)
+        if self.dynamax is not None:
+            raw = self.dynamax.value.strip()
+            if not raw.isdigit() or int(raw) > 10:
+                return tr('bank.the_dynamax_level_goes_from_0_to_10_4d8a11', 'The Dynamax level goes from 0 to 10.')
+            if int(raw) != int(info.get("dynamax_level") or 0):
+                fields["dynamax_level"] = int(raw)
+        if self.tera is not None and self.tera.value and int(self.tera.value) != int(info.get("tera_id") or 0):
+            fields["tera"] = int(self.tera.value)
+        if self.hyper_row.visible:
+            before = (list((info.get("battle") or {}).get("hyper_trained") or []) + [False] * 6)[:6]
+            trained = {key: self.hyper_on[i] for i, key in enumerate(EFFORT_KEYS) if self.hyper_on[i] != before[i]}
+            if trained:
+                fields["hyper_training"] = trained
+        # Every save fills the PP: the PP Ups and the moves' PP, no switch needed.
+        fields["pp_ups"] = True
         return fields
 
     def _say(self, text: str, color: str) -> None:

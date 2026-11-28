@@ -30,9 +30,11 @@ from pokeldn.app.sprites import _context
 from pokeldn.app import archives
 
 # The fork's update channel: the owner's OpenList serves a GitHub-shaped latest.json beside the
-# archives (scripts/make_update_manifest.py writes it). POKELDN_UPDATE_URL overrides it.
+# archives (scripts/make_update_manifest.py writes it). POKELDN_UPDATE_URL overrides it. The manifest
+# and the Android APK live on the Cloudflare R2 mount (it serves .apk; the 缤纷云/七牛 ones refuse it);
+# the Windows archive stays on the 缤纷云 mount, and the manifest names both addresses.
 LATEST = os.environ.get("POKELDN_UPDATE_URL",
-                        "http://8.138.185.87:5244/d/pokeldn/latest.json")
+                        "http://8.138.185.87:5244/d/cloudflare-R2/pokeldn/latest.json")
 TIMEOUT = 5.0
 MAX_BYTES = 1_000_000
 # A custom source (Settings -> Updates) may be plain HTTP, e.g. an OpenList on a LAN/VPS. Only the
@@ -63,9 +65,32 @@ def parse(version: str) -> tuple[int, ...] | None:
     return tuple(int(part) for part in match.groups()) if match else None
 
 
+def android() -> bool:
+    """The app runs on a phone (the Android shell sets this, examples/android)."""
+    return os.environ.get("POKELDN_PLATFORM") == "android"
+
+
+# Android installs by hand from the file its browser downloads: the APK itself; failing that the same
+# bytes stored as .xapk, which the clouds' .apk/.ipa download block leaves alone (the player renames it
+# back before installing); else the zip it comes in. A manifest names the one it serves. Release files
+# carry their architecture, GitHub-release style (pokeldn-windows-x64.zip); the phone build is
+# arm64-v8a only (build.gradle abiFilters), and the older arch-less names stay as fallbacks.
+ANDROID_ASSETS = ("pokeldn-android-arm64.apk", "pokeldn-android.apk",
+                  "pokeldn-android-arm64.xapk", "pokeldn-android.xapk",
+                  "pokeldn-android-arm64.zip", "pokeldn-android.zip")
+
+
 def asset_name(system: str = sys.platform, machine: str = platform.machine()) -> str:
     arch = "arm64" if machine.lower() in ("arm64", "aarch64") else "x64"
     return ASSETS.get(("linux" if system.startswith("linux") else system, arch), "")
+
+
+def asset_names() -> tuple[str, ...]:
+    """The archive names this copy looks for in a release, in order of preference."""
+    if android():
+        return ANDROID_ASSETS
+    name = asset_name()
+    return (name,) if name else ()
 
 
 def newer(reply: dict, current: str = __version__, name: str | None = None) -> Release | None:
@@ -76,11 +101,12 @@ def newer(reply: dict, current: str = __version__, name: str | None = None) -> R
     theirs, ours = parse(tag), parse(current)
     if theirs is None or ours is None or theirs <= ours:
         return None
-    name = asset_name() if name is None else name
+    names = asset_names() if name is None else (name,)
     assets = reply.get("assets")
     files = {a["name"]: a.get("browser_download_url") for a in assets if isinstance(a, dict)
              and isinstance(a.get("name"), str)} if isinstance(assets, list) else {}
-    download, sums = files.get(name), files.get("SHA256SUMS")
+    download = next((files[one] for one in names if isinstance(files.get(one), str)), None)
+    sums = files.get("SHA256SUMS")
     return Release(".".join(map(str, theirs)), page, download if isinstance(download, str) else page,
                    sums if isinstance(sums, str) else "")
 
@@ -240,7 +266,53 @@ def _open(url: str, timeout: float = 30.0):
         raise OSError("the download is not an HTTPS address (or a host the update source named)")
     request = urllib.request.Request(url, headers={"User-Agent": "pokeldn-desktop"})
     opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=_context()), Redirect())
-    return opener.open(request, timeout=timeout)
+    try:
+        return opener.open(request, timeout=timeout)
+    except urllib.error.HTTPError as error:
+        error.close()   # an HTTPError keeps its socket open until closed
+        direct = _openlist_direct(url, timeout) if error.code == 401 else ""
+        if not direct:
+            raise
+        if not allowed(direct):
+            raise OSError("the update source pointed to an unsafe address") from error
+        return opener.open(urllib.request.Request(direct, headers={"User-Agent": "pokeldn-desktop"}),
+                           timeout=timeout)
+
+
+def direct_url(url: str, timeout: float = TIMEOUT) -> str:
+    """An address a browser can download `url` from: an OpenList /d/ link that wants a sign is
+    answered with the file's own signed address by the same OpenList (what _open falls back to).
+    The address expires, so open it at once; anything else comes back unchanged."""
+    return _openlist_direct(url, timeout) or url
+
+
+def _openlist_direct(url: str, timeout: float) -> str:
+    """An OpenList direct link (/d/...) now wants a sign and answers 401 without one; the same
+    OpenList's API hands out the file's own address to a guest it lets read. A guest's paths are read
+    under the folder it was given (its 基本路径), so the file is asked for by its full path and then by
+    each shorter tail of it: /qiniuyun/pokeldn/latest.json, /pokeldn/latest.json, /latest.json. ""
+    when this is not such a link or the API names none."""
+    parts = urllib.parse.urlsplit(url)
+    if not parts.scheme.startswith("http") or not parts.path.startswith("/d/"):
+        return ""
+    segments = [one for one in urllib.parse.unquote(parts.path[len("/d/"):]).split("/") if one]
+    api = urllib.parse.urlunsplit((parts.scheme, parts.netloc, "/api/fs/get", "", ""))
+    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=_context()))
+    for start in range(len(segments)):
+        path = "/" + "/".join(segments[start:])
+        request = urllib.request.Request(api, data=json.dumps({"path": path}).encode(),
+                                         headers={"Content-Type": "application/json",
+                                                  "User-Agent": "pokeldn-desktop"})
+        try:
+            with opener.open(request, timeout=timeout) as reply:
+                data = json.loads(read_bytes(reply, MAX_BYTES, timeout))
+        except (OSError, ValueError):
+            continue
+        found = data.get("data") if isinstance(data, dict) else None
+        direct = found.get("raw_url") if isinstance(found, dict) else ""
+        if isinstance(direct, str) and direct:
+            return direct
+    return ""
 
 
 def release_asset(page: str, url: str, name: str) -> bool:

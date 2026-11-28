@@ -681,6 +681,63 @@ def test_start_on_another_tool_stops_the_running_session_then_starts(tmp_path, m
     assert shown_by == [("the app's pop-ups", first.name), ("the app's pop-ups", second.name)]
 
 
+def test_the_end_of_a_session_keeps_looking_until_the_board_is_back(monkeypatch):
+    """A trade session restarts the board, and a phone's USB can take several seconds to see it again:
+    the panel reads it until it is back so Start comes back by itself, and stops for a new run."""
+    from gui.views import games
+    from gui.views.games import SessionPanel
+    looks, redraws = [], []
+
+    class Timer:
+        def __init__(self, delay, fn, args=()):
+            self.fn, self.args = fn, args
+
+        def start(self):
+            self.fn(*self.args)
+
+    monkeypatch.setattr(games.threading, "Timer", Timer)
+
+    def panel(running):
+        found = SessionPanel.__new__(SessionPanel)
+        found.tool = SimpleNamespace(radio=True)
+        found.app = SimpleNamespace(
+            settings=SimpleNamespace(radio=""), process=SimpleNamespace(running=running),
+            check_if_unknown=lambda: looks.append(1),
+            board_status=lambda: SimpleNamespace(state="missing" if len(looks) < 4 else "ready"),
+            ui=lambda fn: fn())
+        found.refresh = lambda *a, **k: redraws.append(1)
+        return found
+
+    panel(False)._recheck_board_soon()
+    assert len(looks) == 4 and len(redraws) == 4     # three looks too early, one with the board back
+    looks.clear()
+    redraws.clear()
+    panel(True)._recheck_board_soon()                 # a new run opened the port: nothing to recheck
+    assert looks == [] and redraws == []
+
+
+def test_a_phone_build_card_wraps_its_summary_beside_the_verdict(monkeypatch):
+    """A phone's build card is narrow: the summary is one wrapping text with the sparkle as a glyph, so
+    the ball and held item no longer split into a column of their own beside the Legal badge."""
+    from gui.views import pokemon as view
+    monkeypatch.setattr(view.t, "compact", True)
+    picker = view.PokemonPicker.__new__(view.PokemonPicker)
+    picker.on_duplicate = None
+    picker.value = {"file": "built.pk9", "legal": True, "gender": 0,
+                    "summary": "Pikachu · level 100 · shiny · Adamant · Static · Poke Ball · holding Mind Plate",
+                    "encounter": "Egg", "place": "South Province", "moves": ["Discharge"]}
+    for name in ("retrain_row", "clear_button", "export_button", "duplicate_button", "ribbons", "result"):
+        setattr(picker, name, SimpleNamespace(visible=False, content=None))
+    picker.ribbons.refresh = lambda: None
+    picker._show_result()
+    name, verdict = picker.result.content.content.controls[:2]
+    wrapped = name.controls[1].content
+    assert isinstance(name, ft.Row) and isinstance(wrapped, ft.Text)
+    assert len(name.controls) == 2 and isinstance(verdict, ft.Row)      # the badge keeps its own line
+    shown = "".join(span.text for span in wrapped.spans)
+    assert "✦" in shown and "Holding Mind Plate" in shown and "♂" in shown
+
+
 def popup_page(monkeypatch):
     """A page whose dialogs open and close as Flet's do, and the app's pop-ups over it (gui.popups)."""
     from gui.popups import Dialogs
@@ -1630,6 +1687,70 @@ def test_size_marks_follow_the_size_and_one_drops_the_other(size, kept):
     assert options.chosen.get("ribbons", {}) == ({kept: 1} if kept else {})
 
 
+def bare_options(monkeypatch):
+    """Just the build form's More options over Settings, no picker around it."""
+    import flet as ft
+    from pokeldn.app.settings import Settings
+    monkeypatch.setattr(ft.Control, "update", lambda self: None, raising=False)
+    picker = SimpleNamespace(value={}, app=SimpleNamespace(settings=Settings()))
+    options = pokemon.OfferOptions(picker)
+    picker.options = options
+    options._label = lambda: None
+    return options, picker.app.settings
+
+
+def test_the_ivs_and_effort_pills_put_their_max_before_clear(monkeypatch):
+    """IVs read 0 Atk, 0 Spe, 6V, Clear and effort Template, Clear: the pill that fills comes before
+    the one that empties."""
+    import flet as ft
+    options, _ = bare_options(monkeypatch)
+    ivs = options._stats("ivs", "IVs", 31, "0-31")
+    assert [c.content for c in ivs.controls[0].controls if isinstance(c, ft.TextButton)] == \
+        ["0 Atk", "0 Spe", "6V", "Clear"]
+    effort = options._stats("effort", "EVs", 252, "0-252")
+    assert [c.content for c in effort.controls[0].controls if isinstance(c, ft.TextButton)] == \
+        ["Template", "Clear"]
+
+
+def test_the_markings_row_starts_with_preset_which_paints_settings_pattern(monkeypatch):
+    """Preset sits leftmost in the Markings row and applies Settings' preset: the player's own shapes
+    when that is what Settings holds, all blue or red otherwise."""
+    import flet as ft
+    options, settings = bare_options(monkeypatch)
+    settings.default_markings = 3
+    settings.custom_markings = [1, 0, 2, 0, 0, 1]
+    row = options._markings({"count": 6, "mode": "color"})
+    tools = [c for c in row.controls[0].controls if isinstance(c, ft.TextButton)]
+    assert [c.content for c in tools] == ["Preset", "All blue", "All red", "Clear"]
+    tools[0].on_click(None)
+    assert options.chosen["markings"] == [1, 0, 2, 0, 0, 1]
+    settings.default_markings = 0          # unmarked preset clears them again
+    tools[0].on_click(None)
+    assert "markings" not in options.chosen
+
+
+def test_an_egg_build_hides_only_the_random_marks_and_keeps_the_size_marks():
+    """蛋生: a hatch rolls no random (先天) mark, so the panel hides those and All leaves them off --
+    the size mark its scale earns stays, and so do the earned ribbons."""
+    ribbons = [
+        {"id": "RibbonEffort", "name": "Effort", "value": 0, "legal": 1, "fixed": False},
+        {"id": "RibbonMarkJumbo", "name": "Jumbo", "value": 0, "legal": 1, "fixed": False},
+        {"id": "RibbonMarkLunchtime", "name": "Lunchtime", "value": 0, "legal": 1, "fixed": False,
+         "random_mark": True},
+    ]
+    value = {"options": {"egg": True}}
+    picker = SimpleNamespace(value=value, options=SimpleNamespace(chosen=value["options"]))
+    panel = pokemon.RibbonPanel(picker)
+    assert [r["id"] for r in panel._offered(ribbons, False, {})] == ["RibbonEffort", "RibbonMarkJumbo"]
+    panel.shown = ribbons
+    applied = []
+    panel._apply = applied.append
+    panel._wear_all()
+    assert applied == [{"RibbonEffort": 1, "RibbonMarkJumbo": 1}]
+    value["options"] = {}     # without 蛋生 every mark is offered again
+    assert len(panel._offered(ribbons, False, {})) == 3
+
+
 def test_picking_one_size_mark_takes_the_other_off():
     value = {"options": {}}
     picker = SimpleNamespace(value=value)
@@ -1716,6 +1837,9 @@ GIFT_EVENTS = [
      "ot": "", "language": 0, "ball": "Poke Ball", "held_item": "", "moves": ["Fly", "Tail Whip"],
      "legal": True, "home_tracker": ""},
 ]
+ITEM_NAMES = [{"id": 1, "name": "Master Ball"}, {"id": 2, "name": "Ultra Ball"},
+              {"id": 795, "name": "Bottle Cap"}, {"id": 581, "name": "Big Nugget"},
+              {"id": 1231, "name": "Lonely Mint"}, {"id": 800, "name": "Potion"}]   # Potion: not offered
 GIFT_COPIES = {
     "0503-964-0-10": {"file": "palafin.pk9", "title": "Gavin’s Palafin Gift", "species": "Palafin",
                       "species_id": 964, "form": "", "level": 50, "shiny": False, "nature": "Adamant",
@@ -1750,8 +1874,10 @@ def gift_picker(monkeypatch, value=None, view=None):
     asked = []
     monkeypatch.setattr(DISPLAY_SERVICE, "gift_events",
                         lambda game, who: asked.append((game, who)) or GIFT_EVENTS)
-    monkeypatch.setattr(DISPLAY_SERVICE, "gift_event", lambda game, key, who, maxed=False:
-                        asked.append((game, key, who)) or GIFT_COPIES[key])
+    monkeypatch.setattr(DISPLAY_SERVICE, "gift_event", lambda game, key, who, maxed=False, item=0:
+                        asked.append((game, key, who) + ((item,) if item else ())) or GIFT_COPIES[key])
+    # The Held item box reads the game's items; only the ones it offers, and the pack's names, are kept.
+    monkeypatch.setattr(DISPLAY_SERVICE, "names", lambda game, kind: ITEM_NAMES)
     app = SimpleNamespace(settings=SimpleNamespace(sprites=False, trainer=lambda game: GIFT_TRAINER),
                           page=None, ui=lambda fn: fn())
     saved = []
@@ -1807,12 +1933,55 @@ def test_the_mystery_gift_card_finds_an_event_pokemon_and_offers_a_fresh_copy(mo
     assert gift_tile(control, "Palafin").border.top.color == t.BLUE
 
 
+def item_box(control):
+    """The Held item box's field: nothing is listed until a word is typed."""
+    import flet as ft
+    return next(c for c in raid_controls(control) if isinstance(c, ft.TextField) and c.hint_text == "Search an item")
+
+
+def pick_item(control, typed: str, name: str) -> None:
+    import flet as ft
+    field = item_box(control)
+    field.value = typed
+    field.on_change(SimpleNamespace(control=field))
+    row = next(c for c in raid_controls(control) if isinstance(c, ft.Container) and c.on_click
+               and any(isinstance(x, ft.Text) and x.value == name for x in raid_controls(c)))
+    row.on_click(None)
+
+
+def test_the_held_item_box_offers_the_cards_items_and_the_gifts_made_carry_the_one_picked(monkeypatch):
+    """The card's Held item box (the fork): any by default, nothing listed until a word is typed, only the
+    balls, PP Max, mints, caps, effort berries, Fresh-Start Mochi and Big Nugget the game has -- not every
+    item -- and the gift made after a pick carries it, queued ones remade with it and the Clear pill
+    handing them back their card's own."""
+    import flet as ft
+    control, run, asked, saved = gift_picker(monkeypatch)
+    assert item_box(control).value == "Any"
+    gift_tile(control, "Palafin").on_click(None)
+    run()
+    assert saved[-1][0]["item"] == 0
+    field = item_box(control)
+    field.value = "potion"          # an item the box leaves out is not found
+    field.on_change(SimpleNamespace(control=field))
+    assert "No match" in gift_texts(control)
+    pick_item(control, "bottle", "Bottle Cap")
+    run()
+    assert asked[-1] == ("sv", "0503-964-0-10", GIFT_TRAINER, 795)
+    assert saved[-1][0]["item"] == 795 and saved[-1][0]["item_name"] == "Bottle Cap"
+    assert "Bottle Cap" in gift_texts(control)
+    clear = next(c for c in raid_controls(control)
+                 if getattr(c, "tooltip", None) == "Keep the card's own item")
+    clear.on_click(None)
+    run()
+    assert saved[-1][0]["item"] == 0 and item_box(control).value == "Any"
+
+
 def test_max_out_makes_a_queued_gift_for_battle_and_remakes_the_ones_already_picked(monkeypatch):
     """The Max out switch: a gift picked after it is on is made finished for battle, and one already queued is
     made again that way; the result card says so."""
     calls = []
 
-    def make(game, key, who, maxed=False):
+    def make(game, key, who, maxed=False, item=0):
         calls.append((key, maxed))
         return dict(GIFT_COPIES[key], file=f"copy-{len(calls)}.pk9")
     control, run, asked, saved = gift_picker(monkeypatch)
@@ -1827,6 +1996,61 @@ def test_max_out_makes_a_queued_gift_for_battle_and_remakes_the_ones_already_pic
     assert calls == [("0503-964-0-10", False), ("0503-964-0-10", True)]
     assert saved[-1][0]["file"] == "copy-2.pk9" and saved[-1][0]["maxed"] is True
     assert "Maxed out" in gift_texts(control)
+
+
+RAID_EVENTS = [{"key": f"might:{n}", "title": f"Raid {n}", "species": "Charizard", "species_id": 6,
+                "level": 75, "stars": 7, "kind": "might", "shiny": "never", "tera": "Dragon",
+                "ball": "Poke Ball", "moves": ["Flamethrower"]} for n in range(30)]
+
+
+def raid_picker(monkeypatch):
+    """The Event Raids card over a stubbed builder: -> (picker, a call that runs its last worker,
+    the maxed flags the builder was asked for, the values it saved)."""
+    import flet as ft
+    from gui.views import event_gifts, event_raids
+    monkeypatch.setattr(ft.BaseControl, "update", lambda self: None)
+    work = []
+    fake = SimpleNamespace(Thread=lambda target, daemon=None, args=None, **_:
+                           SimpleNamespace(start=lambda: args is None and work.append(target)))
+    monkeypatch.setattr(event_gifts, "threading", fake)   # the base card and the raids card each start workers
+    monkeypatch.setattr(event_raids, "threading", fake)
+    EventRaidPicker = event_raids.EventRaidPicker
+    calls = []
+
+    def make(game, key, who, keep=True, maxed=False):
+        calls.append(maxed)
+        return {"file": f"{key.replace(':', '-')}.pk9", "title": "Charizard", "species": "Charizard",
+                "species_id": 6, "level": 100 if maxed else 75, "shiny": False, "legal": True,
+                "ot": "ASH", "your_ot": True, "moves": ["Flamethrower"],
+                "canonical": {"moves": ["Flamethrower"], "encounter": "Tera Raid"}}
+    monkeypatch.setattr(DISPLAY_SERVICE, "raid_events", lambda game, who: RAID_EVENTS)
+    monkeypatch.setattr(DISPLAY_SERVICE, "raid_event", make)
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False, gift_maxed=False, save=lambda: None,
+                                                   trainer=lambda game: GIFT_TRAINER),
+                          page=None, ui=lambda fn: fn())
+    saved = []
+    picker = EventRaidPicker(app, "sv", None, saved.append, limit=1)
+    work.pop()()        # the events load
+    return picker, lambda: work.pop()(), calls, saved
+
+
+def test_the_event_raid_card_maxes_its_catch_and_show_more_expands_every_match(monkeypatch):
+    """The Event Raids card's Max out switch asks the builder for a level 100 catch, its result card
+    says so, and Show more lists every matching raid instead of one page."""
+    picker, run, calls, saved = raid_picker(monkeypatch)
+    import flet as ft
+    assert picker.shown == 24 and picker.more.visible
+    picker._more(None)
+    assert picker.shown > len(RAID_EVENTS) and not picker.more.visible
+    switch = next(c for c in raid_controls(picker.control) if isinstance(c, ft.Switch))
+    assert switch.value is False and switch.visible
+    switch.value = True
+    picker._maxed(SimpleNamespace(control=switch))
+    picker._pick("might:0")
+    run()
+    assert calls == [True]
+    assert saved[-1]["maxed"] is True and saved[-1]["file"] == "might-0.pk9"
+    assert "Maxed out" in gift_texts(picker.control)
 
 
 def test_a_gift_the_trainer_could_not_receive_says_why_and_is_not_picked(monkeypatch):
@@ -1857,7 +2081,7 @@ def test_event_queue_restores_a_single_saved_gift_and_keeps_duplicates_in_trade_
     control, run, asked, saved = gift_picker(monkeypatch, legacy)
     calls = []
 
-    def make(game, key, who, maxed=False):
+    def make(game, key, who, maxed=False, item=0):
         calls.append(key)
         return dict(GIFT_COPIES[key], file=f"copy-{len(calls)}.pk9")
     monkeypatch.setattr(DISPLAY_SERVICE, "gift_event", make)
@@ -2606,3 +2830,107 @@ def test_a_new_species_replaces_the_shown_options_with_their_skeleton(monkeypatc
     picker.value["species"] = 26
     options.species_changed()
     assert options.body.controls[0].data == WAITING
+
+
+def test_the_bank_edit_dialog_searches_its_lists_and_saves_effort_with_full_pp():
+    """The bank's Edit dialog: moves and the held item are typed searches (nothing listed until a word
+    is typed), effort boxes are editable, and every save asks for full PP."""
+    from gui.views import bank as bank_view
+    from gui.views.searchbox import SearchBox
+    info = {"nickname": "Pika", "species": "Pikachu", "level": 50, "move_ids": [85],
+            "held_item_id": 0, "battle": {"effort": [1, 2, 3, 4, 5, 6], "effort_kind": "evs"}}
+    moves = [{"id": 85, "name": "Thunderbolt"}, {"id": 86, "name": "Thunder Wave"}]
+    items = [{"id": 1, "name": "Master Ball"}]
+    view = SimpleNamespace(app=SimpleNamespace(page=SimpleNamespace(pop_dialog=lambda: None)))
+    dialog = bank_view.EditDialog(view, SimpleNamespace(game="sv"), info, moves, items)
+    assert all(isinstance(box, SearchBox) for box in dialog.moves) and isinstance(dialog.item, SearchBox)
+    assert dialog._changes() == {"pp_ups": True}          # nothing changed but the PP
+    dialog.effort[0].value = "252"
+    assert dialog._changes()["effort"] == {"hp": 252, "atk": 2, "def": 3, "spa": 4, "spd": 5, "spe": 6}
+    dialog.effort[0].value = "300"
+    assert dialog._changes() == "An effort value goes from 0 to 252."
+
+
+def test_the_bank_favorite_button_is_a_secondary_button_beside_the_other_actions():
+    """The star is one of the row's buttons now, its label saying Unfavorite once on, instead of a dim
+    icon under the card."""
+    from gui.views import bank as bank_view
+    view = SimpleNamespace(favorites=set(), _favorite=lambda entry_id: None)
+    button = bank_view.BankView._favorite_button(view, "one")
+    assert isinstance(button, ft.Button) and button.content == "Favorite"
+    view.favorites.add("one")
+    assert bank_view.BankView._favorite_button(view, "one").content == "Unfavorite"
+
+
+def test_an_exchange_record_named_in_chinese_gets_its_species_from_the_file(monkeypatch):
+    """The name list is English, so a record whose file name is Chinese has no match; its species id
+    comes from PKHeX reading the file, and the tile draws its sprite."""
+    from gui.views import bank as bank_view
+    from pokeldn.app import created
+    record = created.Entry("皮卡丘-20261124-000000-abcdef12", r"D:\pokemon\sv\皮卡丘.pk9", "sv",
+                           "皮卡丘", 0, False, "皮卡丘 · 24 Nov 2026", True, 1.0, "built")
+    monkeypatch.setattr(bank_view.SERVICE, "species", lambda game: [{"id": 25, "name": "Pikachu"}])
+    monkeypatch.setattr(bank_view.SERVICE, "check_bytes",
+                        lambda game, data, fields=None: {"species_id": 25, "shiny": True})
+    monkeypatch.setattr(bank_view.Path, "read_bytes", lambda self: b"")
+    view = SimpleNamespace(created_items=[record], created_named=False, visible=False,
+                           app=SimpleNamespace(ui=lambda fn: fn()))
+    bank_view.BankView._load_created_names(view)
+    assert view.created_items[0].species_id == 25 and view.created_items[0].shiny
+
+
+def test_the_bank_edit_dialog_takes_the_post_hatch_swaps():
+    """Ability (a Capsule/Patch), nature (a Mint), Tera type (a Shard) and Bottle Cap training: the
+    dialog sends only what changed, and a save still fills the PP."""
+    from gui.views import bank as bank_view
+    info = {"nickname": "Pika", "species": "Pikachu", "level": 100, "move_ids": [85], "held_item_id": 0,
+            "ability_id": 9, "nature_id": 0, "dynamax_level": -1, "tera_id": 3,
+            "battle": {"effort": [0] * 6, "effort_kind": "evs", "hyper_train": True,
+                       "hyper_trained": [False, True, False, False, False, False]}}
+    found = {"abilities": [{"id": 9, "name": "Static"}, {"id": 31, "name": "Lightning Rod"}],
+             "natures": [{"id": 0, "name": "Hardy"}, {"id": 10, "name": "Timid"}],
+             "tera": [{"id": 3, "name": "Water"}, {"id": 9, "name": "Ground"}], "dynamax": False}
+    view = SimpleNamespace(app=SimpleNamespace(page=SimpleNamespace(pop_dialog=lambda: None)))
+    dialog = bank_view.EditDialog(view, SimpleNamespace(game="sv"), info, [{"id": 85, "name": "Thunderbolt"}],
+                                  [], found)
+    assert dialog._changes() == {"pp_ups": True}
+    dialog.ability.value = "31"
+    dialog.nature.value = "10"
+    dialog.tera.value = "9"
+    dialog.hyper_on[0] = True            # hp, from untrained
+    dialog.hyper_on[1] = False           # atk, from trained
+    fields = dialog._changes()
+    assert (fields["ability"], fields["nature"], fields["tera"]) == (31, 10, 9)
+    assert fields["hyper_training"] == {"hp": True, "atk": False}
+
+
+def test_a_home_tracker_greys_the_original_nature_of_the_edit_dialog():
+    """The dialog shows both natures; a tracker holds the original one, so it is disabled and only the
+    minted nature is sent."""
+    from gui.views import bank as bank_view
+    info = {"nickname": "Pika", "species": "Pikachu", "level": 100, "move_ids": [85], "held_item_id": 0,
+            "ability_id": 9, "original_nature_id": 8, "nature_id": 10, "tera_id": 3, "tracker": "123",
+            "battle": {"effort": [0] * 6, "effort_kind": "evs", "hyper_train": False}}
+    found = {"abilities": [{"id": 9, "name": "Static"}],
+             "natures": [{"id": 8, "name": "Impish"}, {"id": 10, "name": "Timid"}, {"id": 1, "name": "Lonely"}],
+             "tera": [{"id": 3, "name": "Water"}]}
+    view = SimpleNamespace(app=SimpleNamespace(page=SimpleNamespace(pop_dialog=lambda: None)))
+    dialog = bank_view.EditDialog(view, SimpleNamespace(game="sv"), info, [{"id": 85, "name": "Thunderbolt"}],
+                                  [], found)
+    assert dialog.original_nature.disabled and dialog.nature_locked
+    dialog.nature.value = "1"
+    fields = dialog._changes()
+    assert "original_nature" not in fields and fields["nature"] == 1
+
+
+def test_a_hyper_trained_iv_reads_green_in_the_battle_set():
+    """The bottle-capped stat's IV is green in the battle set, with a note of why."""
+    from gui.views import bank as bank_view
+    view = SimpleNamespace(app=SimpleNamespace(page=None))
+    battle = {"ivs": [31, 5, 6, 7, 8, 9], "effort_kind": "evs", "effort": [0] * 6, "stats": [1] * 6,
+              "hyper_trained": [False, True, False, False, False, False], "showdown": ""}
+    control = bank_view.BankView._battle(view, battle)
+    cells = [c for c in raid_controls(control) if isinstance(c, ft.Text) and c.value == "5"]
+    assert cells and cells[0].color == t.GREEN and "Bottle Cap" in (cells[0].tooltip or "")
+    plain = [c for c in raid_controls(control) if isinstance(c, ft.Text) and c.value == "6"]
+    assert plain and plain[0].color != t.GREEN

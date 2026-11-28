@@ -223,3 +223,56 @@ def test_settings_cleanup_requires_confirmation_and_rechecks_the_active_run(loca
     dialogs[-1].actions[1].on_click(None)
     assert not record.exists() and not dialogs and not app.busy
     assert view.clear_button.disabled and "Freed 6 B" in view.storage_result.value
+
+
+def test_a_packed_app_keeps_settings_and_player_folders_in_one_data_folder_beside_it(tmp_path, monkeypatch):
+    """The portable build: everything the player owns lives in <program folder>/data, and the first
+    launch copies the settings, plugins and Bank folders over from the platform locations."""
+    import importlib
+    import sys
+    from pokeldn.app import paths
+    program = tmp_path / "pokeldn"
+    program.mkdir()
+    (program / "pokeldn.exe").write_bytes(b"")
+    old_home = tmp_path / "old"
+    old_data = old_home / "AppData" / "pokeldn"
+    old_data.mkdir(parents=True)
+    (old_data / "settings.json").write_text("{}", encoding="utf-8")
+    (old_data / "plugins").mkdir()
+    (old_data / "plugins" / "mine.toml").write_text("", encoding="utf-8")
+    (old_home / "Documents").mkdir()
+    bank = old_home / "Documents" / "pokeldn" / "Bank"
+    bank.mkdir(parents=True)
+    (bank / "a.pk9").write_bytes(b"x")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(program / "pokeldn.exe"))
+    monkeypatch.setenv("APPDATA", str(old_home / "AppData"))
+    monkeypatch.setenv("HOME", str(old_home))
+    monkeypatch.setenv("USERPROFILE", str(old_home))
+    monkeypatch.delenv("POKELDN_DATA", raising=False)
+    portable = importlib.reload(paths)
+    try:
+        assert portable.DATA == program / "data"
+        assert portable.SESSION == program / "data" / "session"
+        assert portable.POKEMON == program / "data" / "pokemon" / "history"
+        assert (portable.BANK, portable.SAVES, portable.GTS) == (
+            program / "data" / "Bank", program / "data" / "Saves", program / "data" / "GTS")
+        assert (portable.DATA / "settings.json").is_file()
+        assert (portable.DATA / "plugins" / "mine.toml").is_file()
+        assert (portable.DATA / "Bank" / "a.pk9").is_file()
+    finally:
+        monkeypatch.undo()
+        importlib.reload(paths)
+
+
+def test_a_chosen_keys_file_is_copied_into_the_apps_own_folder(tmp_path, monkeypatch):
+    """adopt_keys: the setting points at the app's copy (DATA/keys), not the Downloads path."""
+    from pathlib import Path
+    from pokeldn.app import paths
+    monkeypatch.setattr(paths, "KEYS", tmp_path / "keys")
+    source = tmp_path / "prod.keys"
+    source.write_text("keys", encoding="utf-8")
+    adopted = paths.adopt_keys(str(source))
+    assert Path(adopted) == tmp_path / "keys" / "prod.keys"
+    assert Path(adopted).read_text(encoding="utf-8") == "keys"
+    assert paths.adopt_keys(adopted) == adopted          # already the app's copy

@@ -29,10 +29,11 @@ VERSION_GAME = {key: game for game, versions in VERSIONS.items() for key, _ in v
 class Settings:
     keys: str = str(Path.home() / ".switch" / "prod.keys")
     received: str = str(RECEIVED)
-    # Settings, WebDAV cloud backup (pokeldn_mod/settings_ext.py): the folder and account. The password
-    # is deliberately not here; it stays in memory for the session.
+    # Settings, WebDAV cloud backup (pokeldn_mod/settings_ext.py): the folder, the account, and the
+    # password as AES-256-GCM ciphertext (pokeldn_mod/webdav_secret.py) -- never the plaintext.
     webdav_url: str = ""
     webdav_user: str = ""
+    webdav_secret: str = ""
     # This fork's bundled language pack (pokeldn_mod/bundled.py): it is turned on and selected once.
     bundled_zh_seeded: bool = False
     # A GitHub accelerator prefix (pokeldn_mod/github_mirror.py); empty is a direct connection.
@@ -67,7 +68,6 @@ class Settings:
     bank_illegal: bool = True     # an import keeps a PKHeX-flagged Pokemon in the bank (docs/gui.md, Non-legal Pokemon)
     # An illegal build is remade under this trainer instead of the player's own: POKELDN, IDs of all
     # fives (GBA 55555/55555, the Switch titles 055555), English so the name fits, markings all red.
-    fixed_illegal: bool = True
     # Trainer used for generated encounters.
     ot: str = "POKELDN"
     tid: int = field(default_factory=lambda: random.randint(1, 65535))   # FireRed/LeafGreen, as shown

@@ -289,13 +289,40 @@ def prune_viewers() -> None:
         pass
 
 
-def offer_update(app: App) -> None:
-    """A newer release on GitHub: installed in place when this copy can replace itself, else its file."""
+def update_now(app: App) -> None:
+    """Settings' Check now found a newer version: its file is fetched at once. A computer installs it
+    in place and restarts; a phone, which cannot swap its APK, opens the browser on the APK (the
+    OpenList /d/ link is turned into the signed address a browser can download from); a copy that may
+    not replace itself opens the browser on the same file."""
     release = app.update
-    apk = (getattr(app.settings, "update_apk", "") or "").strip()
-    if apk and sys.platform.startswith("linux") and platform.machine() == "aarch64":
-        # Android cannot swap its own APK: the button opens the player's own file, when one is set.
-        release = update.Release(release.version, release.page, apk, "")
+    if release is None:
+        return
+
+    def open_file():
+        def work():
+            url = update.direct_url(release.download)
+            app.ui(lambda: app.page.run_task(app.open_url, url))
+        threading.Thread(target=work, daemon=True).start()
+
+    if update.android():        # the APK, downloaded by the browser and installed by hand
+        open_file()
+        return
+    root = update.install_root()
+    reason = update.blocker(root) if release.installable else "manual"
+    if reason or app.busy:
+        open_file()
+        return
+    install_update(app, release, update.needs_admin(root))
+
+
+def offer_update(app: App) -> None:
+    """A newer release on the update source: installed in place when this copy can replace itself, else
+    its file (Android always by hand: the phone cannot swap its own APK)."""
+    release = app.update
+    if update.android():
+        # Android cannot swap its own APK: the button opens the Android file the source names
+        # (update.ANDROID_ASSETS), and the phone installs it by hand.
+        release = update.Release(release.version, release.page, release.download, "")
     root = update.install_root()
     reason = update.blocker(root) if release.installable else "manual"
     admin = not reason and update.needs_admin(root)
@@ -443,7 +470,7 @@ def welcome(app: App) -> None:
         app.page.pop_dialog()
 
     def use(path: str) -> None:
-        app.settings.keys = path
+        app.settings.keys = paths.adopt_keys(path)   # the keys are copied into the app's own folder
         app.settings.save()
         app.page.pop_dialog()
         app.navigate("games")

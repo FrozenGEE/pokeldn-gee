@@ -10,6 +10,7 @@ from datetime import date
 import flet as ft
 
 from gui import theme as t
+from gui.views.searchbox import SearchBox
 from gui.views.sprites import MINI, Sprite, SpritePool
 from gui.views.widgets import PixelActivity, shiny_icon, skeleton_list
 from gui.localization import SERVICE, error_message, summary_text, translate
@@ -19,6 +20,17 @@ from pokeldn.app.command import offers
 PAGE = 24   # tiles shown at once, and how many Show more adds: each tile loads a sprite
 BOX = 440   # the height of the list's scroll box, for more tiles than FIT
 FIT = 10    # tiles that show whole without one: Legends Z-A has 8 gifts
+ANY = "-"   # the Held item box's "any": the copy keeps the item its card gives
+# The held items the card's Held item box offers (the fork): every ball, PP Max, every mint, the two Bottle
+# Caps, the six effort berries, the Fresh-Start Mochi and the Big Nugget, the dearest item to sell. PKHeX's
+# item ids are the same in every game that takes these gifts; a game without an item lists no line for it.
+ITEM_IDS = (*range(1, 17), 492, 493, 494, 495, 496, 497, 498, 499, 576, 851, 1785,   # every ball
+            53,                                                                      # PP Max
+            *range(1231, 1252),                                                     # every mint
+            795, 796,                                                                # Bottle Cap, Gold Bottle Cap
+            *range(169, 175),                                                        # Pomeg .. Tamato Berry
+            2479,                                                                    # Fresh-Start Mochi
+            581)                                                                     # Big Nugget
 LANGUAGES = {1: tr('event_gifts.japanese_be4ee9', 'Japanese'), 2: tr('event_gifts.english_ba118b', 'English'), 3: tr('event_gifts.french_745819', 'French'), 4: tr('event_gifts.italian_fe1d9c', 'Italian'), 5: tr('event_gifts.german_a659b6', 'German'), 7: tr('event_gifts.spanish_341105', 'Spanish'), 8: tr('event_gifts.korean_04656c', 'Korean'),
              9: tr("event_gifts.simplified_chinese", "Simplified Chinese"),
              10: tr("event_gifts.traditional_chinese", "Traditional Chinese")}
@@ -74,6 +86,8 @@ class EventGiftPicker:
 
     # The Event Raids card offers no switch: every raid copy is finished already.
     OFFERS_MAX = True
+    # The Event Raids card takes its catch's own item: no Held item box.
+    OFFERS_ITEM = True
 
     def __init__(self, app, game: str, value: dict | list[dict] | None, on_change, limit: int = 1):
         self.app, self.game, self.on_change = app, game, on_change
@@ -89,12 +103,27 @@ class EventGiftPicker:
         self.max_switch = t.switch(self.maxed, self._maxed)
         self.max_row = ft.Row([
             ft.Column([t.text(tr('event_gifts.max_title', 'Max out'), 13),
-                       t.text(tr('event_gifts.max_help',
-                                 'Level 100, full PP with PP Ups, every Technical Record, max friendship, the '
-                                 'move reminder\'s moves and the game\'s ribbons. A step PKHeX refuses is skipped.'),
-                              12, t.MUTED)], spacing=1, expand=True),
+                       t.text(self._max_help(), 12, t.MUTED)], spacing=1, expand=True),
             self.max_switch,
         ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, visible=self.OFFERS_MAX)
+        # The Held item box (the fork): every gift the card makes carries the item picked here, in place of
+        # its card's own; the box lists nothing until a word is typed, and starts as "any".
+        self.item = next((int(v["item"]) for v in self.values if v.get("item")), 0)
+        self.item_name = next((v.get("item_name", "") for v in self.values if v.get("item")), "")
+        self.item_box = SearchBox(options=[], value=ANY, on_pick=self._item_picked, disabled=True,
+                                  hint=tr('event_gifts.search_an_item', 'Search an item'))
+        self.item_clear = t.pill_button(tr('event_gifts.clear_item', 'Clear'), self._clear_item,
+                                        tr('event_gifts.keep_the_cards_own_item', "Keep the card's own item"))
+        self.item_clear.visible = bool(self.item)
+        self.item_cell = t.labeled_control(tr('event_gifts.held_item', 'Held item'), self.item_box.control,
+                                           trailing=self.item_clear, expand=True)
+        self.item_row = ft.Column([
+            ft.Row([self.item_cell], spacing=10),
+            t.text(tr('event_gifts.held_item_help',
+                      'Every gift the card makes carries this item instead of the one its card gives. '
+                      'Any keeps the card as it is.'),
+                   12, t.MUTED),
+        ], spacing=4, tight=True, visible=self.OFFERS_ITEM)
         self.count = t.text("", 12, t.MUTED)
         self.tiles = t.Flow([], 220, 6)
         self.more = t.secondary_button(tr('event_gifts.show_more_f5c9bd', 'Show more'), self._more, "chevron-down", visible=False)
@@ -103,19 +132,26 @@ class EventGiftPicker:
         self.scroller = ft.Column([self.tiles.control, ft.Row([self.more], alignment=ft.MainAxisAlignment.CENTER)],
                                   spacing=10)
         self.box = ft.Container(self.scroller)
-        self.control = ft.Column([self.result, self.status, ft.Row([self.search]), self.max_row, self.count,
-                                  self.box], spacing=10)
+        self.control = ft.Column([self.result, self.status, ft.Row([self.search]), self.max_row, self.item_row,
+                                  self.count, self.box], spacing=10)
         self.tiles.set([skeleton_list(4, label=tr('event_gifts.reading_the_events_1abdf0', 'Reading the events'))], single=True)
         self._show_result()
         threading.Thread(target=self._load, daemon=True).start()
 
     # The events
 
+    def _max_help(self) -> str:
+        """What the Max out switch changes; the Event Raids card already finishes its catches."""
+        return tr('event_gifts.max_help',
+                  'Level 100, full PP with PP Ups, every Technical Record, max friendship, the move '
+                  'reminder\'s moves and the game\'s ribbons. A step PKHeX refuses is skipped.')
+
     def _load(self) -> None:
         try:
             events, error = SERVICE.gift_events(self.game, self.app.settings.trainer(self.game)), ""
         except Exception as exc:
             events, error = [], error_message(exc) or type(exc).__name__
+        items = self._items() if self.OFFERS_ITEM and not error else []
 
         def show():
             if error:
@@ -123,8 +159,61 @@ class EventGiftPicker:
             else:
                 self.events = events
                 self._render()
+            self._show_items(items)
             self._refresh()
         self.app.ui(show)
+
+    def _items(self) -> list[dict]:
+        """The held items ITEM_IDS names that this game has, as the service lists them (its language's
+        names); a game whose item list the service cannot read asks for the holdable ones instead. Legends
+        Arceus holds no item at all: none."""
+        for kind in ("items", "held"):
+            try:
+                names = SERVICE.names(self.game, kind) or []
+            except Exception:
+                names = []
+            wanted = [n for n in names if int(n["id"]) in ITEM_IDS]
+            if wanted:
+                return wanted
+        return []
+
+    def _show_items(self, items: list[dict]) -> None:
+        if not self.OFFERS_ITEM:
+            return
+        if not items:
+            self.item_box.hint_text = tr('event_gifts.no_held_items', 'This game holds no item')
+            self.item_box.disabled = True
+        else:
+            self.item_box.options = [ft.DropdownOption(key=ANY, text=tr('event_gifts.any_item', 'Any')),
+                                     *[ft.DropdownOption(key=str(n["id"]), text=n["name"]) for n in items]]
+            self.item_box.value = str(self.item) if self.item else ANY
+            self.item_box.disabled = False
+        self.item_clear.visible = bool(self.item)
+        try:
+            self.item_box.control.update()
+            self.item_clear.update()
+        except RuntimeError:    # the card was redrawn away
+            pass
+
+    def _item_picked(self, e) -> None:
+        """The Held item box: a pick (or Any) is what the gifts made from now on carry, and the ones
+        already queued are made again with it."""
+        self._set_item(e.control.value)
+
+    def _clear_item(self, _e) -> None:
+        self.item_box.value = ANY
+        self._set_item(ANY)
+
+    def _set_item(self, key) -> None:
+        self.item = 0 if key in (None, "", ANY) else int(key)
+        self.item_name = self.item_box.label(key) if self.item else ""
+        self.item_clear.visible = bool(self.item)
+        try:
+            self.item_clear.update()
+        except RuntimeError:
+            pass
+        if self.values and not self.busy:
+            self._remake()
 
     def _render(self) -> None:
         if self.events is None:
@@ -201,8 +290,9 @@ class EventGiftPicker:
             self._remake()
 
     def _request(self, key: str, trainer: dict) -> dict:
-        """The service's fresh copy of the gift `key`: finished for battle while the switch is on."""
-        return SERVICE.gift_event(self.game, key, trainer, maxed=self.maxed)
+        """The service's fresh copy of the gift `key`: finished for battle while the switch is on, and
+        carrying the Held item box's item."""
+        return SERVICE.gift_event(self.game, key, trainer, maxed=self.maxed, item=self.item)
 
     def _made(self, info: dict, key: str) -> dict:
         """The queue's entry for a service reply."""
@@ -214,15 +304,19 @@ class EventGiftPicker:
                 "summary": builder.summary(info), "legal": info["legal"],
                 "home_tracker": info.get("home_tracker", ""),
                 "encounter": info.get("canonical", info)["encounter"], "moves": info.get("canonical", info)["moves"], "ot": info["ot"],
-                "your_ot": info["your_ot"], "handled": info.get("handled", False), "maxed": self.maxed}
+                "your_ot": info["your_ot"], "handled": info.get("handled", False), "maxed": self.maxed,
+                "item": self.item, "item_name": self.item_name if self.item else ""}
+
+    def _remaking_note(self) -> str:
+        """The status line of a remake; the Event Raids card catches its bosses again instead."""
+        return tr('event_gifts.remaking_queued', 'Making the queued gifts again...')
 
     def _remake(self) -> None:
         """Makes the queued gifts again under the switch's new setting."""
         self.busy = True
         trainer = self.app.settings.trainer(self.game)
         self.status.content = ft.Row([PixelActivity(tr('event_gifts.making_the_pokemon_3eb53d', 'Making the Pokemon')),
-                                      t.text(tr('event_gifts.remaking_queued', 'Making the queued gifts again...'),
-                                             12, t.MUTED)], spacing=8)
+                                      t.text(self._remaking_note(), 12, t.MUTED)], spacing=8)
         self._render()
         self._refresh()
 
@@ -306,7 +400,8 @@ class EventGiftPicker:
         title = value.get("title", "")
         if number is not None:
             title = tr('event_gifts._04903a', '{value0}. {value1}', value0=number, value1=title)
-        detail = " · ".join(p for p in (tr("presentation.list_separator", ", ").join(translate(move) for move in value.get("moves", ())), f"OT {value.get('ot', '')}") if p)
+        detail = " · ".join(p for p in (tr("presentation.list_separator", ", ").join(translate(move) for move in value.get("moves", ())),
+                                         f"OT {value.get('ot', '')}", value.get("item_name", "")) if p)
         lines = [ft.Row([t.text(title, 13, weight=ft.FontWeight.W_600, expand=True),
                          t.badge(tr('event_gifts.legal_4787ea', 'Legal') if legal else tr('event_gifts.not_legal_c66729', 'Not legal'), t.GREEN if legal else t.RED,
                                  "check" if legal else "warning-diamond")], spacing=8),
