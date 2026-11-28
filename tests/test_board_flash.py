@@ -121,7 +121,7 @@ def flasher(monkeypatch, tmp_path):
     monkeypatch.setattr(board, "FIRMWARE_C3", str(images["ESP32-C3"]))
     monkeypatch.setattr(board, "FIRMWARE_C6", str(images["ESP32-C6"]))
     # The released images are under test here: no GEE image beside them.
-    monkeypatch.setattr(board, "FIRMWARE_GEE_S3", str(tmp_path / "pokeldn-radio-gee-s3.bin"))
+    monkeypatch.setattr(board, "FIRMWARE_GEE_S3", str(tmp_path / "pokeldn-radio-gee-lckfb-xiaozhiai-s3.bin"))
     writes, connections = [], []
 
     def detect(port):
@@ -442,15 +442,17 @@ def test_a_board_that_never_takes_a_write_ends_the_check(monkeypatch):
     assert not worker.is_alive() and len(errors) == 2
 
 
-def test_the_s3_wireless_row_uses_the_gee_image_when_the_build_carries_it(tmp_path, monkeypatch):
-    """A build with gui/firmware/pokeldn-radio-gee-s3.bin flashes the FrozenGEE S3 image from the
-    Wireless row; other chips and a source checkout without it keep the released images."""
+def test_the_szpi_row_uses_the_gee_image_when_the_build_carries_it(tmp_path, monkeypatch):
+    """A build with gui/firmware/pokeldn-radio-gee-lckfb-xiaozhiai-s3.bin flashes the FrozenGEE image
+    from the 2-inch screen and speaker row; other rows, chips and a source checkout without it keep
+    the released images."""
     from gui import board
-    gee = tmp_path / "pokeldn-radio-gee-s3.bin"
+    gee = tmp_path / "pokeldn-radio-gee-lckfb-xiaozhiai-s3.bin"
     gee.write_bytes(b"\xe9gee")
     monkeypatch.setattr(board, "FIRMWARE_GEE_S3", str(gee))
     monkeypatch.setattr(board, "bundled_firmware", lambda chip: f"released-{chip}")
-    assert board.image_for("radio", "ESP32-S3") == str(gee)
-    assert board.image_for("radio", "ESP32-C3") == "released-ESP32-C3"
+    assert board.image_for("radio_szpi", "ESP32-S3") == str(gee)
+    assert board.image_for("radio", "ESP32-S3") == "released-ESP32-S3"       # the generic row keeps its own
+    assert board.image_for("radio_szpi", "ESP32") == board.FIRMWARE_SCREEN["radio_szpi"]
     monkeypatch.setattr(board, "gee_firmware", lambda: False)
-    assert board.image_for("radio", "ESP32-S3") == "released-ESP32-S3"
+    assert board.image_for("radio_szpi", "ESP32-S3") == board.FIRMWARE_SCREEN["radio_szpi"]

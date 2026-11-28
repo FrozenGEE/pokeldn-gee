@@ -534,11 +534,14 @@ the exchange page, and the 128x64 `scene.c` scenes scaled into the same canvas a
 Session panel (300x225). It draws at the firmware's 50 ms frame, dims with the board and turns off
 after its ten idle minutes.
 
-`gui/firmware/pokeldn-radio-gee-s3.bin`, when a build carries it locally, is the FrozenGEE v0.9.6
-ESP32-S3 image (320x240 screen, ES8311 speaker, ES7210 microphone, GC0308 camera, trade SFX at 75%).
-`gui.board.image_for` then uses it for the Wireless row on an ESP32-S3, so Install/Reinstall flashes
-it; the other chips, Controller and Bluetooth wireless keep the released images. A source checkout
-without the file uses the released S3 image and downloads it as usual. An installed firmware can be
+`gui/firmware/pokeldn-radio-gee-lckfb-xiaozhiai-s3.bin`, when a build carries it locally, is the
+FrozenGEE xiaozhiai ESP32-S3 image (320x240 screen, ES8311 speaker, ES7210 microphone, GC0308
+camera, trade SFX at 75%); it reports `display=szpi`, so the board is the **Wireless, 2-inch screen
+and speaker** row's. `gui.board.image_for` uses it for that row on an ESP32-S3, so its
+Install/Reinstall flashes it; the generic Wireless row, the other chips, Controller and Bluetooth
+wireless keep the released images. A source checkout without the file downloads it from the update
+channel's bitiful folder, beside the Windows zip (`GEE_FIRMWARE_URL`, the `/d/` link falls back to
+the OpenList API), and the released szpi image remains the fallback. An installed firmware can be
 flashed again from its Reinstall button.
 
 ## Pokemon sprites

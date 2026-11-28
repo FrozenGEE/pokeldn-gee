@@ -27,7 +27,7 @@ FIRMWARE_BLE = ROOT / "gui" / "firmware" / "pokeldn-radio-ble.bin"
 FIRMWARE_BLE_C6 = ROOT / "gui" / "firmware" / "pokeldn-radio-ble-c6.bin"
 # This fork's FrozenGEE ESP32-S3 image (320x240 screen, speaker, camera); optional, included when
 # present so the Board page can flash it from the packaged app.
-FIRMWARE_GEE = ROOT / "gui" / "firmware" / "pokeldn-radio-gee-s3.bin"
+FIRMWARE_GEE = ROOT / "gui" / "firmware" / "pokeldn-radio-gee-lckfb-xiaozhiai-s3.bin"
 FIRMWARE_SCREEN = (ROOT / "gui" / "firmware" / "pokeldn-radio-e32r40t.bin",
                    ROOT / "gui" / "firmware" / "pokeldn-radio-szpi.bin")
 APP_ID = "io.github.decryptu.pokeldn"

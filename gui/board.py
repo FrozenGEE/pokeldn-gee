@@ -46,10 +46,11 @@ DRIVER_STEPS = {   # Windows, docs/gui.md USB drivers
 FIRMWARE = os.path.join(ROOT, "gui", "firmware", "pokeldn-radio.bin")   # written by the release build
 FIRMWARE_S2 = os.path.join(ROOT, "gui", "firmware", "pokeldn-radio-s2.bin")
 FIRMWARE_S3 = os.path.join(ROOT, "gui", "firmware", "pokeldn-radio-s3.bin")
-# This build's ESP32-S3 image for the Wireless mode: the FrozenGEE v0.9.6 board firmware (320x240
-# screen, ES8311 speaker, ES7210 microphone, GC0308 camera, trade SFX at 75% volume). Absent in a
-# source checkout, where the released S3 image is used and the Board page downloads it as usual.
-FIRMWARE_GEE_S3 = os.path.join(ROOT, "gui", "firmware", "pokeldn-radio-gee-s3.bin")
+# This build's own image for the "Wireless, 2-inch screen and speaker" row on an ESP32-S3: the
+# FrozenGEE xiaozhiai board firmware (320x240 screen, ES8311 speaker, ES7210 microphone, GC0308
+# camera, trade SFX at 75% volume), reporting display=szpi so the board is that row's. Absent in a
+# source checkout, where the released szpi image is used as usual.
+FIRMWARE_GEE_S3 = os.path.join(ROOT, "gui", "firmware", "pokeldn-radio-gee-lckfb-xiaozhiai-s3.bin")
 FIRMWARE_C3 = os.path.join(ROOT, "gui", "firmware", "pokeldn-radio-c3.bin")
 FIRMWARE_C6 = os.path.join(ROOT, "gui", "firmware", "pokeldn-radio-c6.bin")
 # The Bluetooth host link for the iOS app (docs/hardware_esp32.md, Bluetooth); built for these two chips.
@@ -91,7 +92,7 @@ CHIP_NAMES = {"esp32": "ESP32", "esp32s2": "ESP32-S2", "esp32s3": "ESP32-S3", "e
 
 
 def gee_firmware() -> bool:
-    """Whether this build carries the FrozenGEE ESP32-S3 Wireless image."""
+    """Whether this build carries the FrozenGEE xiaozhiai image for the szpi row."""
     return os.path.isfile(FIRMWARE_GEE_S3)
 
 
@@ -100,10 +101,11 @@ def image_for(kind: str, chip: str) -> str:
         return FIRMWARE_PAD if chip == "ESP32-S3" else FIRMWARE_PAD_ESP32
     if kind == "radio_ble":
         return FIRMWARE_BLE[chip]
+    # This build's own build for the 2-inch screen and speaker row replaces the released szpi image.
+    if kind == "radio_szpi" and chip == "ESP32-S3" and gee_firmware():
+        return FIRMWARE_GEE_S3
     if kind in FIRMWARE_SCREEN:
         return FIRMWARE_SCREEN[kind]
-    if chip == "ESP32-S3" and gee_firmware():
-        return FIRMWARE_GEE_S3
     return bundled_firmware(chip)
 
 
@@ -144,6 +146,11 @@ def update_for(installed: str, kind: str, chip: str) -> str:
 
 
 RELEASES = os.environ.get("POKELDN_RELEASES_URL", "https://api.github.com/repos/Decryptu/pokeldn/releases")
+# The fork's own szpi-row image is not in the GitHub release: it is served beside the APK on the
+# update channel, so a checkout without it downloads it from there.
+GEE_FIRMWARE_URL = os.environ.get(
+    "POKELDN_GEE_FIRMWARE_URL",
+    "http://8.138.185.87:5244/d/bitiful/pokeldn/pokeldn-radio-gee-lckfb-xiaozhiai-s3.bin")
 IMAGE_BYTES = 4 * 1024 * 1024   # a merged image fills at most the 4 MB flash
 
 
@@ -366,6 +373,23 @@ def _get(url: str, limit: int) -> bytes:
     return data
 
 
+def download_gee_firmware(say=print, folder: str = os.path.dirname(FIRMWARE)) -> bool:
+    """The fork's 2-inch screen and speaker image lives beside the APK on the update channel, not in
+    the GitHub release; a checkout without it fetches it there. True when the file is present."""
+    path = os.path.join(folder, os.path.basename(FIRMWARE_GEE_S3))
+    if os.path.isfile(path):
+        return True
+    from pokeldn.app import update
+    update.allow_host(GEE_FIRMWARE_URL)
+    say(f"[app] Downloading {os.path.basename(path)} from the update channel.")
+    data = _get(GEE_FIRMWARE_URL, IMAGE_BYTES)
+    os.makedirs(folder, exist_ok=True)
+    with open(path + ".part", "wb") as out:
+        out.write(data)
+    os.replace(path + ".part", path)
+    return True
+
+
 def download_firmware(say=print, folder: str = os.path.dirname(FIRMWARE)) -> str:
     """A source checkout has no firmware image: fetch every image the newest published release carries
     (a release predating a chip lacks its image), check each against its SHA256SUMS, and write them
@@ -406,6 +430,10 @@ def download_firmware(say=print, folder: str = os.path.dirname(FIRMWARE)) -> str
             with open(path + ".part", "wb") as out:
                 out.write(data)
             os.replace(path + ".part", path)
+        try:
+            download_gee_firmware(say, folder)
+        except OSError as error:      # the channel is optional: the released images still work
+            say(f"[app] The fork's szpi image was not downloaded: {error}")
         return str(release.get("tag_name"))
     raise OSError(tr('board.no_published_release_carries_the_firmware_images_e3fd9f', 'No published release carries the firmware images'))
 
