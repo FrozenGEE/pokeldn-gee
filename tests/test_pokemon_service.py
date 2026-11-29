@@ -234,8 +234,8 @@ def test_a_built_pokemon_shows_the_trainer_typed_in_settings(service, game):
 @pytest.mark.parametrize("game", FORMATS)
 def test_a_file_imported_with_the_players_trainer_keeps_its_shine(service, game):
     """A file someone else made, offered as the player's own (the offer card's original trainer switch):
-    their name, IDs and gender replace the file's, and from Gen 7 the PID moves so a shiny stays shiny.
-    A PID the encounter fixes (Gen 3's nature, ability and gender; a Sword overworld seed) stays, with a note."""
+    their name, IDs and gender replace the file's and a shiny stays shiny: from Gen 7 the PID's high half moves;
+    an encounter tying the PID to its IVs (Gen 3, a Sword overworld seed) is rolled again for the new IDs."""
     settings = Settings(tid=4321, sid=8765, switch_tid=123456, switch_sid=789, gender=1, ot="PKLDN")
     built = service.make(game, 25, TRAINER, shiny=True)
     assert built["shiny"]
@@ -243,13 +243,32 @@ def test_a_file_imported_with_the_players_trainer_keeps_its_shine(service, game)
     shown = (4321, 8765) if game == "frlg" else (123456, 789)
     assert (retrained["ot"], retrained["trainer_id"], retrained["secret_id"], retrained["ot_gender"]) == \
         ("PKLDN", *shown, 1) and retrained["legal"]
-    before, after = (base64.b64decode(r["data"]) for r in (built, retrained))
-    if game == "frlg":
-        assert after[:4] == before[:4]                     # the personality value
-    elif game == "swsh":           # an overworld Pikachu's PID comes from its seed; PKHeX picks the encounter
-        assert retrained["shiny"] != ("no longer shiny" in retrained.get("note", ""))
-    else:
-        assert retrained["shiny"] and "note" not in retrained
+    assert retrained["shiny"] and ("note" not in retrained or game in ("frlg", "swsh"))
+
+
+@pytest.mark.parametrize("game, species, place", [("frlg", 3, "Pallet"), ("frlg", 144, "Seafoam"),
+                                                  ("swsh", 143, "Max Lair")])
+def test_an_encounter_bound_to_its_trainer_is_rolled_again_for_the_receiver(service, game, species, place):
+    """Gen 3 starters and statics tie the PID to the IVs and an evolved one's nickname bytes to the OT's length; a
+    Max Lair catch carries OT bytes of its trainer. Each was refused or lost its shine under a short new OT name."""
+    keys = [e["key"] for e in service.encounters(game, species, TRAINER) if place in e["place"] or place in e["kind"]]
+    for shiny in (True, False):
+        built = service.make(game, species, TRAINER, shiny=shiny, options={"encounter": keys[0]})
+        assert built["legal"] and built["shiny"] == shiny
+        retrained = service.check_bytes(game, base64.b64decode(built["data"]),
+                                        fields={"trainer": {"ot": "Ash", "tid": 777, "sid": 4242, "gender": 0}})
+        assert retrained["legal"] and retrained["shiny"] == shiny, retrained["report"]
+
+
+def test_a_seeded_static_encounter_stays_shiny_for_a_new_trainer(service):
+    """A shiny Virizion (Giant's Bed static, its EC, PID and IVs from one seed) made the receiver's own traded
+    as a plain one before: the old PID failed the seed check and was restored, shiny only for its first trainer."""
+    built = service.make("swsh", 640, TRAINER, shiny=True)
+    assert built["shiny"] and "Giant" in built["encounter_place"]
+    for tid in (1000, 8777, 16554):
+        retrained = service.check_bytes("swsh", base64.b64decode(built["data"]),
+                                        fields={"trainer": {"ot": "Ash", "tid": tid, "sid": 4242, "gender": 0}})
+        assert retrained["legal"] and retrained["shiny"] and retrained["trainer_id"] != built["trainer_id"]
 
 
 @pytest.mark.parametrize("game", FORMATS)

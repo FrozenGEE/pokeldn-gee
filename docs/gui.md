@@ -169,6 +169,13 @@ a Pokemon the app builds for a trade is. No trade screen asks.
 When the console names no save, or PKHeX refuses the Pokemon under that trainer (an event with a fixed
 one), the launcher sends it as built and the app says so in a pop-up (`for_receiver.own_text`).
 
+A shiny keeps its shine under the new trainer (services/pkhex `Retrain`). From Gen 7 the PID's high half
+moves. An encounter that ties the PID to other values (a Gen 3 PID method, a Sword/Shield overworld or static
+seed) or the record to its trainer's bytes (a Max Lair catch's OT name, an evolved Gen 3 Pokemon's nickname)
+is rolled again by the encounter for the new trainer, nature and gender kept where it can (`Reroll`); its
+IVs and size change. A Pokemon the new trainer could never have (an event, an in-game trade, a BDSP honey
+tree Munchlax) is refused and goes as built.
+
 With the setting on, the app passes each built offer as `--receiver-owns N`, its place in the
 queue from 1 (`command._args`); every trade launcher takes it (`tests/test_gui_catalog.py`). The
 console's own link data names its save before our offer goes out:

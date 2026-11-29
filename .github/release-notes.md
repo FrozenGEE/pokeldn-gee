@@ -5,7 +5,7 @@ through an ESP32 radio connected by USB. Nothing is installed on the console.
 
 ## What is new
 
-- Smaller desktop app bundles: unused dependencies (`cryptography`, bundled test suites and redundant native backends) and duplicate loose Python source files are no longer packed into desktop releases.
+- Android: the app opens again after an update. Since 0.65 an updated app could stay on "The interface has not started"; it now starts with a fresh copy of its screens. A fresh install was not affected.
 
 The radio firmware stays at 1.12.0; the controller firmware stays at 1.3.0.
 

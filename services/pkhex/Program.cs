@@ -1141,14 +1141,22 @@ static partial class Program
         string? Retrain(PKM pk, JsonObject trainer)
         {
             var (shiny, xor, pid) = (pk.IsShiny, (uint)pk.ShinyXor, pk.PID);
+            var encounter = new LegalityAnalysis(pk).EncounterOriginal;
             pk.OriginalTrainerTrash.Clear();
             pk.OriginalTrainerName = OtName(pk.Context, pk.Language, (string)trainer["ot"]!);
             pk.TID16 = checked((ushort)(int)trainer["tid"]!);
             pk.SID16 = checked((ushort)(int)trainer["sid"]!);
             pk.OriginalTrainerGender = (byte)(int)trainer["gender"]!;
-            if (pk.IsShiny == shiny)
+            // An evolved Gen 3 Pokemon's species name over its old one leaves bytes a short OT name makes illegal.
+            if (pk is G3PKM && !pk.IsNicknamed && !Accepted(pk, new LegalityAnalysis(pk)))
+            {
+                pk.NicknameTrash.Clear();
+                pk.ClearNickname();
+            }
+            pk.RefreshChecksum();
+            if (pk.IsShiny == shiny && Accepted(pk, new LegalityAnalysis(pk)))
                 return null;
-            if (pk.Format >= 7)
+            if (pk.IsShiny != shiny && pk.Format >= 7)
             {
                 var low = pid & 0xFFFF;
                 pk.PID = shiny ? ((uint)(pk.TID16 ^ pk.SID16) ^ low ^ xor) << 16 | low : pid ^ 0x10000000;
@@ -1156,7 +1164,12 @@ static partial class Program
                 if (Accepted(pk, new LegalityAnalysis(pk)))
                     return null;
                 pk.PID = pid;
+                pk.RefreshChecksum();
             }
+            if (Reroll(pk, encounter, shiny))
+                return pid == pk.PID ? null : "was rolled again for you: its encounter ties its PID to its IVs and trainer, so those changed";
+            if (pk.IsShiny == shiny)
+                return null;
             return shiny ? "is no longer shiny: its encounter fixes its PID, and the PID is shiny only for its first trainer"
                          : "is shiny for you: its encounter fixes its PID";
         }
