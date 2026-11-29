@@ -464,7 +464,10 @@ class BankView:
             threading.Thread(target=lambda: [self._find_routes(e) for e in missing], daemon=True).start()
         self.render_detail()
         self.detail.update()
-        if self.picked:
+        # A widened window shows the details beside the grid; a phone's single pane would jump away
+        # from the grid on the first tap, so there picking stays on the grid (its switcher still
+        # reaches the details).
+        if self.picked and not t.compact:
             self.panes.show(2)
 
     def _picked_entries(self) -> list[bank.Entry]:

@@ -94,10 +94,27 @@ def error_message(error: Exception | str) -> str:
 _ENCOUNTER_KINDS = {
     "Wild Encounter": lambda: tr('pokemon.encounter_wild', 'Wild encounter'),
     "Static Encounter": lambda: tr('pokemon.encounter_static', 'Static encounter'),
+    "Fixed Behavior Static Encounter": lambda: tr('pokemon.encounter_fixed_static', 'Fixed behaviour static encounter'),
     "Max Lair Encounter": lambda: tr('pokemon.encounter_max_lair', 'Max Lair'),
+    "Distribution Tera Raid Encounter": lambda: tr('pokemon.encounter_dist_tera', 'Distribution Tera Raid encounter'),
+    "7-Star Tera Raid Encounter": lambda: tr('pokemon.encounter_seven_star', '7-star Tera Raid encounter'),
+    "Tera Raid Encounter": lambda: tr('pokemon.encounter_tera', 'Tera Raid encounter'),
+    "Stock Raid Den Encounter": lambda: tr('pokemon.encounter_stock_den', 'Stock Raid Den encounter'),
+    "Distribution Raid Den Encounter": lambda: tr('pokemon.encounter_dist_den', 'Distribution Raid Den encounter'),
+    "Watchtower Crystal Den Encounter": lambda: tr('pokemon.encounter_watchtower_den', 'Watchtower crystal den encounter'),
+    "Distribution Outbreak Encounter": lambda: tr('pokemon.encounter_dist_outbreak', 'Distribution outbreak encounter'),
     "Mystery Gift": lambda: tr('pokemon.encounter_mystery_gift', 'Mystery gift'),
+    "Event Gift": lambda: tr('pokemon.encounter_event_gift', 'Event gift'),
+    "Gift Encounter": lambda: tr('pokemon.encounter_gift', 'Gift encounter'),
+    "PCJP Gift": lambda: tr('pokemon.encounter_pcjp_gift', 'PCJP gift'),
+    "PCNY Gift": lambda: tr('pokemon.encounter_pcny_gift', 'PCNY gift'),
+    "In-game Trade": lambda: tr('pokemon.encounter_in_game_trade', 'In-game trade'),
+    "Trade Encounter": lambda: tr('pokemon.encounter_trade_encounter', 'Trade encounter'),
+    "GO Encounter": lambda: tr('pokemon.encounter_go', 'GO encounter'),
+    # PKHeX's long name for a record that matched no encounter at all (an illegal build it forged).
+    "Invalid": lambda: tr('pokemon.encounter_invalid', 'No matching encounter'),
     "Trade": lambda: tr('pokemon.encounter_trade', 'Trade'),
-    "Egg": lambda: translate('Egg'),
+    "Egg": lambda: tr('pokemon.encounter_egg', 'Egg'),
 }
 _ENCOUNTER_GAMES = {
     "FR": lambda: tr('settings.game_firered', 'FireRed'),
@@ -125,8 +142,31 @@ _ENCOUNTER_METHODS = {
     "Surf": lambda: tr('pokemon.encounter_surf', 'Surf'),
     "Rock Smash": lambda: tr('pokemon.encounter_rock_smash', 'Rock Smash'),
     "Honey Tree": lambda: tr('pokemon.encounter_honey_tree', 'Honey Tree'),
+    "HoneyTree": lambda: tr('pokemon.encounter_honey_tree', 'Honey Tree'),
     "Standard": lambda: tr('pokemon.encounter_standard', 'Standard'),
     "Hyperspace": lambda: tr('pokemon.encounter_hyperspace', 'Hyperspace'),
+    "Fishing": lambda: tr('pokemon.encounter_fishing', 'Fishing'),
+    "ShakingTrees": lambda: tr('pokemon.encounter_shaking_trees', 'Shaking trees'),
+    "AllBallimere": lambda: tr('pokemon.encounter_all_ballimere', 'Ballimere Lake'),
+    "AllIoA": lambda: tr('pokemon.encounter_all_ioa', 'Isle of Armor'),
+    "AllCT": lambda: tr('pokemon.encounter_all_ct', 'Crown Tundra'),
+    "All": lambda: tr('pokemon.encounter_all', 'All'),
+    "Base": lambda: tr('pokemon.encounter_base', 'Base'),
+    "Distortion": lambda: tr('pokemon.encounter_distortion', 'Space-time distortion'),
+    "Landmark": lambda: tr('pokemon.encounter_landmark', 'Landmark'),
+    "MassOutbreakRegular": lambda: tr('pokemon.encounter_mass_outbreak', 'Mass outbreak'),
+    "MassOutbreakMassive": lambda: tr('pokemon.encounter_mass_outbreak_massive', 'Massive mass outbreak'),
+}
+_ENCOUNTER_GO = {
+    "Raid": lambda: tr('pokemon.encounter_go_raid', 'Raid'),
+    "Wild": lambda: tr('pokemon.encounter_go_wild', 'Wild'),
+    "Egg": lambda: tr('pokemon.encounter_go_egg', 'Egg'),
+    "MaxBattle": lambda: tr('pokemon.encounter_go_max_battle', 'Max Battle'),
+    "SpecialResearch": lambda: tr('pokemon.encounter_go_special_research', 'Special Research'),
+    "TimedResearch": lambda: tr('pokemon.encounter_go_timed_research', 'Timed Research'),
+    "CollectionChallenge": lambda: tr('pokemon.encounter_go_collection', 'Collection Challenge'),
+    "GBLEvent": lambda: tr('pokemon.encounter_go_gbl', 'GBL event'),
+    "PremierBallBug": lambda: tr('pokemon.encounter_go_premier_bug', 'Premier Ball quirk'),
 }
 _ENCOUNTER_WEATHER = {
     "Normal": lambda: tr('pokemon.encounter_weather_normal', 'Clear'),
@@ -141,6 +181,11 @@ _ENCOUNTER_WEATHER = {
 }
 
 
+def game_tag(tag: str) -> bool:
+    """Whether a parenthesised word inside a PKHeX encounter name is a game ("FR", "SW", "SV")."""
+    return tag in _ENCOUNTER_GAMES
+
+
 def encounter_name(value: str) -> str:
     """A PKHeX encounter's name as the app shows it: "Wild Encounter (FR) Grass" reads
     "野生遭遇（火红 · 草丛）". A part the pack has no word for stays as PKHeX wrote it."""
@@ -152,20 +197,32 @@ def encounter_name(value: str) -> str:
         return translate(value)
     rest = value[len(kind):].strip()
     extras = []
-    if match := re.match(r"^\(([^)]{1,12})\)\s*(.*)$", rest):
+    table = _ENCOUNTER_GO if kind == "GO Encounter" else _ENCOUNTER_GAMES
+    if match := re.match(r"^\(([^)]{1,24})\)\s*(.*)$", rest):
         tag, rest = match.group(1), match.group(2)
-        extras.append(_ENCOUNTER_GAMES[tag]() if tag in _ENCOUNTER_GAMES else tag)
+        extras.append(table[tag]() if tag in table else tag)
     weather = ""
     if " - " in rest:
         rest, weather = rest.rsplit(" - ", 1)
+
+    def words(text: str) -> str:
+        """A line's tail: one word, or a comma list (a whole SW/SH season's weather, a den's slots)."""
+        parts = [part.strip() for part in text.split(",")]
+        return "、".join(next((words_map[part]() for words_map in (_ENCOUNTER_WEATHER, _ENCOUNTER_METHODS)
+                               if part in words_map), part) for part in parts)
+
     if match := re.search(r"\[([^\]]+)\]", rest):
         slot = match.group(1)
         rest = (rest[:match.start()] + rest[match.end():]).strip()
-        extras.append(tr('pokemon.encounter_symbol', 'Symbol') if slot.startswith("Symbol") else slot)
+        extras.append(tr('pokemon.encounter_symbol', 'Symbol') if slot.startswith("Symbol")
+                      else tr('pokemon.encounter_hidden', 'Hidden') if slot.startswith("Hidden")
+                      else words(slot))
+
+    rest = rest.lstrip("- ").strip()
     if rest:
-        extras.append(_ENCOUNTER_METHODS[rest]() if rest in _ENCOUNTER_METHODS else rest)
+        extras.append(words(rest))
     if weather:
-        extras.append(_ENCOUNTER_WEATHER[weather]() if weather in _ENCOUNTER_WEATHER else weather)
+        extras.append(words(weather))
     label = _ENCOUNTER_KINDS[kind]()
     return (tr('pokemon.encounter_parts', '{value0} ({value1})', value0=label, value1=" · ".join(extras))
             if extras else label)

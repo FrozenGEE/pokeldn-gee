@@ -1,10 +1,10 @@
 """Which pages the rail and the phone's tab bar show (gui/main.py, Settings' Navigation bar card)."""
 from __future__ import annotations
 
-# Pages the app is unusable without: Games picks what to trade, Board connects it, Plugins holds the
-# language packs. They are always shown and are left out of the Navigation bar card; an old settings
-# file that hid one still shows it.
-PINNED = ("games", "board", "plugins")
+# Pages the app is unusable without: Games picks what to trade and Board connects it. They are always
+# shown and are left out of the Navigation bar card; an old settings file that hid one still shows it.
+# Plugins can be hidden: the language packs it carries stay chosen, and Settings still reaches them.
+PINNED = ("games", "board")
 
 
 def visible(pages: tuple, hidden) -> tuple:
@@ -14,5 +14,5 @@ def visible(pages: tuple, hidden) -> tuple:
 
 
 def show_plugins(hidden) -> bool:
-    """Plugins carries the language packs, so its page is pinned on."""
-    return True
+    """Whether the Plugins page shows: hidden from Settings' Navigation bar card like any other."""
+    return "plugins" not in set(hidden or ())

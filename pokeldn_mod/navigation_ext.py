@@ -31,8 +31,8 @@ class NavigationCard:
         self.title = tr('mod.navigation_title', 'Navigation bar')
         self.description = tr(
             'mod.navigation_detail',
-            'Choose the pages that appear in the phone tab bar and the desktop rail. Games, Board, '
-            'Plugins and Settings always stay. Restart pokeldn to apply.')
+            'Choose the pages that appear in the phone tab bar and the desktop rail. Games, Board and '
+            'Settings always stay. Restart pokeldn to apply.')
         hidden = set(view.app.settings.hidden_pages)
         rows, self.switches = [], []
         for key, label in PAGES:

@@ -44,6 +44,18 @@ def show_link(state: str) -> None:
     print(f"{LINK_PREFIX}{state}", flush=True)
 
 
+def reset_run() -> None:
+    """Forget what an earlier run in this process counted. A child process would start empty; the app
+    on Android and iOS runs each launcher on its own thread of its own interpreter, so a second Start
+    otherwise still saw the first trade in `trades_done()` and closed at once ("the console left after
+    the trade") before the console could join."""
+    global _done_at, _radio_lost, _waiting
+    _done.clear()
+    _done_at = None
+    _radio_lost = ""
+    _waiting = False
+
+
 def trades_done() -> int:
     """Trades this process completed, as show_done counted them."""
     return _done.get("trade", 0)

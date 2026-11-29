@@ -16,7 +16,7 @@ from gui.views.searchbox import SearchBox
 from gui.views.sprites import EDGE, MINI, SIZE as SPRITE_SIZE, WORKERS, Icon, Sprite, SpritePool
 from gui.views.widgets import (WAITING, DropZone, PixelActivity, after_frame, draw_in_steps, notice, one_per_frame, reloading, skeleton,
                                skeleton_chips, summary_line)
-from gui.localization import SERVICE, encounter_name, error_message, translate
+from gui.localization import SERVICE, encounter_name, error_message, game_tag, translate
 from pokeldn.app.i18n import t as tr
 from pokeldn_mod import ev_sets
 
@@ -157,6 +157,52 @@ class PokemonPicker:
 
     def owner(self) -> dict:
         return self.trainer or self.app.settings.trainer(self.game)
+
+    def _from_gift(self, options: dict, automatic: bool = False) -> dict | None:
+        """A build from a Mystery Gift card, or None. PKHeX reproduces a card only from the card
+        itself — its level, ball, nature, moves, friendship and size are fixed, and make() would have
+        to match every one of them — so the card's own gift_event makes it, exactly as the Mystery
+        Gift page does (its Max out switch and Settings' preset markings included).
+
+        `automatic` is the "any legal encounter" fallback: no card was picked, so the species' cards
+        are tried newest first, one whose shininess is the one asked for (a card that is always shiny
+        only for a shiny build, and the other way round)."""
+        species = int(self.value.get("species") or 0)
+        key = str(options.get("encounter") or "")
+        card = 0
+        if key.startswith("gift|"):
+            parts = key.split("|")
+            card = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0
+        elif not automatic:
+            return None
+        try:
+            events = SERVICE.gift_events(self.game, self.owner())
+        except Exception:      # no event database for this game: nothing to match
+            return None
+        shiny = bool(self.value.get("shiny"))
+        wanted = [e for e in events if int(e.get("species_id") or 0) == species
+                  and (not key.startswith("gift|") or int(e.get("card_id") or 0) == card)
+                  and (e.get("shiny") == "always") == shiny and e.get("legal", True)]
+        if not wanted:
+            if key.startswith("gift|"):
+                raise ValueError(tr('pokemon.the_gift_card_is_not_in_pkhex_s_event_database',
+                                    'This gift card is not in PKHeX\'s event database: pick another encounter.'))
+            return None
+        from gui.views.event_gifts import preset_markings
+        settings = getattr(self.app, "settings", None)
+        reply = None
+        for event in wanted:
+            reply = SERVICE.gift_event(self.game, event["key"], self.owner(),
+                                       maxed=bool(getattr(settings, "gift_maxed", False)),
+                                       markings=preset_markings(settings),
+                                       card_ribbons=not bool(getattr(settings, "gift_card_ribbons", False)))
+            if reply.get("refused"):
+                if key.startswith("gift|"):
+                    raise ValueError(translate(reply["refused"]))
+                continue
+            if reply["legal"]:
+                return reply
+        return None if automatic else reply
 
     def load_variants(self) -> None:
         """The form and sweet choices beside the species, from what PKHeX lists for it."""
@@ -325,18 +371,40 @@ class PokemonPicker:
         def work():
             try:
                 options = dict(self.value.get("options") or {})
+                ribbons_chosen = "ribbons" in options      # the panel decided: its set, even none
                 ribbons = options.pop("ribbons", None)    # the panel's picks, put back on every build
-                info = SERVICE.make(self.game, self.value["species"], self.owner(), level, bool(self.value.get("shiny")),
-                                    self.value.get("nickname", ""), VERSIONS.get(self.version, ""), options)
+                gift_info = self._from_gift(options)      # an encounter the player picked from a card
+                info = gift_info
+                refused = None
+                if info is None:
+                    try:
+                        info = SERVICE.make(self.game, self.value["species"], self.owner(), level,
+                                            bool(self.value.get("shiny")), self.value.get("nickname", ""),
+                                            VERSIONS.get(self.version, ""), options,
+                                            **({} if not ribbons_chosen else {"wear_ribbons": False}))
+                    except Exception as exc:      # no legal build: a card of the species may still have one
+                        refused, info = exc, None
+                if info is None or not info["legal"]:
+                    # "Any legal encounter" with no legal source left: PKHeX's card data for the species
+                    # is the source (Scarlet/Violet's shiny Koraidon, Z-A's shiny Xerneas), and only the
+                    # card itself can reproduce it (its level, ball, nature, moves and stats are fixed).
+                    card = self._from_gift(options, automatic=True)
+                    if card is not None and card["legal"]:
+                        info, gift_info = card, card
+                    elif info is None:
+                        raise refused or ValueError(tr('pokemon.no_legal_build', 'No legal build is possible.'))
+                if gift_info is not None:
+                    ribbons = None        # the card carries its own ribbons
                 settings = getattr(self.app, "settings", None)
-                if not info["legal"]:
+                if not info["legal"] and info is not gift_info:
                     # An illegal build never carries the player's own ID: it is remade as POKELDN with
                     # IDs of all fives and its summary markings all red (settings.fixed_trainer). No
                     # switch: an illegal record and the player's own ID must never be confused.
                     fixed = settings.fixed_trainer(self.game)
                     info = SERVICE.make(self.game, self.value["species"], fixed, level,
                                         bool(self.value.get("shiny")), self.value.get("nickname", ""),
-                                        VERSIONS.get(self.version, ""), self._fixed_options(options))
+                                        VERSIONS.get(self.version, ""), self._fixed_options(options),
+                                        **({} if not ribbons_chosen else {"wear_ribbons": False}))
                 dropped = []
                 if ribbons:
                     info, dropped = wear_ribbons(self.game, info, ribbons)
@@ -556,7 +624,7 @@ class PokemonPicker:
                          vertical_alignment=ft.CrossAxisAlignment.START),
                   ft.Row([verdict], alignment=ft.MainAxisAlignment.END)] if t.compact else
                  [ft.Row([icon, summary, verdict], spacing=8)])
-        detail = " · ".join(x for x in (encounter_name(self.value.get("encounter", "")), self.value.get("place", ""),
+        detail = " · ".join(x for x in (encounter_name(self.value.get("encounter", "")), translate(self.value.get("place", "")),
             tr("presentation.list_separator", ", ").join(translate(move) for move in self.value.get("moves", []))) if x)
         if detail:
             lines.append(t.text(detail, 12, t.MUTED))
@@ -755,15 +823,24 @@ def enumerate_names(names) -> list[tuple[str, str]]:
 
 def encounter_label(found: dict, versions: bool) -> str:
     """One encounters() group as a line: where, what kind, its levels and what sets it apart."""
-    kind = re.sub(r"\s*\([A-Z0-9]{1,5}\)", "", translate(found["kind"])).strip()   # the version or card format
+    # A game tag inside the kind ("(SW)", "(SL)") is left out: the version goes after the level, once,
+    # as it always did. A card's own tag ("(WC9)") stays with the gift's words.
+    kind_source = re.sub(r"\s*\(([A-Z0-9]{1,5})\)",
+                         lambda m: "" if game_tag(m.group(1)) else m.group(0), found["kind"]).strip()
+    kind = encounter_name(kind_source)
     low, high = found["level_min"], found["level_max"]
-    parts = [found["place"], kind, tr('pokemon.encounter_level', 'Lv {value0}', value0=low if low == high else f"{low}-{high}")]
+    parts = [translate(found["place"]), kind, tr('pokemon.encounter_level', 'Lv {value0}', value0=low if low == high else f"{low}-{high}")]
     if versions and found["version"] in VERSION_NAMES:
         parts.append(translate(VERSION_NAMES[found["version"]]))
     if found["species"]:
         parts.append(tr('pokemon.encounter_as', 'as {value0}', value0=found["species"]))
     if not found["shiny"]:
         parts.append(tr('pokemon.encounter_never_shiny', 'never shiny'))
+    # PKHeX reproduces a card only from the card itself (its Fateful Encounter and fixed stats); the
+    # builder cannot, so a gift that shows here is made on the Mystery Gift page and queued for trade.
+    if found["kind"].startswith(("Event Gift", "Mystery Gift", "Gift Encounter", "PCJP Gift", "PCNY Gift")):
+        parts.append(tr('pokemon.encounter_make_on_mystery_gift',
+                        'made from the card as it is'))
     return " · ".join(p for p in parts if p)
 
 
@@ -969,8 +1046,7 @@ class RibbonPanel:
                 picks.pop(other, None)
         else:
             picks.pop(ribbon["id"], None)
-        if not picks:
-            chosen.pop("ribbons", None)
+        chosen["ribbons"] = picks      # empty is a decision too: build without any
         self.picker.options.relabel()
 
     def _flip(self, ribbon: dict) -> None:
@@ -1011,10 +1087,7 @@ class RibbonPanel:
                         picks.pop(other, None)
                 else:
                     picks.pop(ribbon, None)
-            if picks:
-                chosen["ribbons"] = picks
-            else:
-                chosen.pop("ribbons", None)
+            chosen["ribbons"] = picks      # empty is a decision too: build without any
             picker.options.relabel()
             picker.on_change(dict(picker.value))
             self._show(self.shown, "")
@@ -1327,6 +1400,15 @@ class OfferOptions:
         if raid:              # nor one kept from a record this picker showed before
             for key in ("friendship", "markings", "ribbons"):
                 self.chosen.pop(key, None)
+        elif not self.picker.value.get("file") and not self.picker.value.get("source"):
+            # Every fresh build starts at friendship 255 and, in Sword/Shield, Dynamax level 10; a value
+            # an earlier form left as null is no value at all.
+            if self.chosen.get("friendship") in (None, ""):
+                self.chosen["friendship"] = 255
+        # Sword/Shield's Dynamax level fills in at 10 whenever the form has none — a built record kept
+        # from an earlier build (a file) carries no Dynamax level either.
+        if not raid and found.get("dynamax") and self.chosen.get("dynamax_level") in (None, ""):
+            self.chosen["dynamax_level"] = 10
         # A choice the new species cannot have is dropped rather than sent.
         for key, names in (("ability", found["abilities"]), ("ball", found["balls"]), ("held_item", found["held"])):
             if self.chosen.get(key) is not None and all(n["id"] != self.chosen[key] for n in names):
@@ -1336,7 +1418,7 @@ class OfferOptions:
         if not found.get("alpha"):     # None: the game has no Alphas; False: the species is never one
             self.chosen.pop("alpha", None)
         for key, offered in (("gigantamax", found.get("gigantamax")), ("dynamax_level", found.get("dynamax")),
-                             ("tera", found.get("tera")), ("size", found.get("size"))):
+                             ("tera", found.get("tera")), ("size", found.get("size")), ("weight", found.get("weight"))):
             if not offered:
                 self.chosen.pop(key, None)
         if self.chosen.get("tera") is not None and all(n["id"] != self.chosen["tera"] for n in found["tera"]):
@@ -1357,36 +1439,49 @@ class OfferOptions:
         # a phone (the label read 友… and the field was a stub of its hint).
         friendship = self._number("friendship", 255, hint="0-255")
         friendship.expand = True
-        friendship_cell = t.labeled_control(tr('pokemon.friendship', 'Friendship'), ft.Row([friendship]),
-                                            trailing=ft.Row([self._min_pill("friendship"),
-                                                              self._max_pill("friendship")], spacing=4))
+        friendship_cell = t.labeled_control(
+            tr('pokemon.friendship', 'Friendship'), ft.Row([friendship]),
+            trailing=ft.Row([self._min_pill("friendship"), self._max_pill("friendship")], spacing=4))
         if found.get("tera"):
             second.append(t.labeled_control(tr('pokemon.tera_type', 'Tera Type'), self._choice(
                 "tera", found["tera"], any_label=tr('pokemon.tera_own', 'Its own')), expand=True))
         if found.get("gigantamax"):
             second.append(t.labeled_control(tr('pokemon.gigantamax', 'Gigantamax'), self._yes_no("gigantamax"), expand=True))
         if found.get("dynamax"):
-            second.append(t.labeled_control(tr('pokemon.dynamax_level', 'Dynamax level (0-10)'),
-                                            self._number("dynamax_level", 10), width=130))
-        if found.get("size"):
-            second.append(t.labeled_control(tr('pokemon.size', 'Size'), self._number("size", 255, hint="0-255"),
-                                            trailing=ft.Row([self._min_pill("size"), self._max_pill("size")],
-                                                            spacing=4), expand=True))
+            dynamax = self._number("dynamax_level", 10)
+            dynamax.expand = True      # the box fills its cell like the others
+            second.append(t.labeled_control(tr('pokemon.dynamax_level', 'Dynamax level (0-10)'), dynamax))
+        # Alpha, Size, Weight and Friendship keep their own rows: Alpha first, then Size, then Weight
+        # beside Friendship on a desktop; a phone gives Weight and Friendship a row each.
+        alpha_cell = None
         if found.get("alpha"):
-            second.append(t.labeled_control(tr('pokemon.alpha_b1a96d', 'Alpha'), self._yes_no("alpha"), expand=True))
+            alpha_cell = t.labeled_control(tr('pokemon.alpha_b1a96d', 'Alpha'), self._yes_no("alpha"), expand=True)
         elif found.get("alpha") is False:
-            second.append(t.labeled_control(tr('pokemon.alpha_b1a96d', 'Alpha'), t.field_line(t.text(
+            alpha_cell = t.labeled_control(tr('pokemon.alpha_b1a96d', 'Alpha'), t.field_line(t.text(
                 tr('pokemon.never_an_alpha_in_this_game_883ade', 'Never an Alpha in this game'), 12, t.MUTED),
-                ft.Alignment.CENTER_LEFT), expand=True))
+                ft.Alignment.CENTER_LEFT), expand=True)
+        size_cell = self._scale_cell("size", tr('pokemon.size', 'Size')) if found.get("size") else None
+        weight_cell = self._scale_cell("weight", tr('pokemon.weight', 'Weight')) if found.get("weight") else None
         if found["held"]:
             second.insert(0, t.labeled_control(tr('pokemon.held_item_6af4a4', 'Held item'), self._choice("held_item", found["held"], search=True, any_label=tr('pokemon.default', 'Default')),
                                                expand=True))
         effort = found["effort"]
         self.total = effort.get("total")
         limit = f"0-{effort['max']}" + (tr('pokemon.in_all_09ffde', ', {value0} in all', value0=effort['total']) if effort.get("total") else "")
-        effort_tip = tr('pokemon.max_evs_tip', '252 in the two highest base stats, the rest in the third') \
-            if effort.get("total") else ""
-        grids = [t.field_grid(first + second, 150)] + ([] if raid else [t.field_grid([friendship_cell], 150)])
+        effort_tip = tr('pokemon.max_evs_tip', '252 in the two highest base stats, the rest in the third')             if effort.get("total") else ""
+        # Three to a row at most, as the trade options ask: a fourth squeezes the dropdowns' text.
+        if raid:
+            grids = [t.field_grid(first + second, 150, max_columns=3)]
+        else:
+            first_row = [cell for cell in (alpha_cell, size_cell) if cell is not None]
+            second_row = [cell for cell in (weight_cell, friendship_cell) if cell is not None]
+            grids = [t.field_grid(first + second, 150, max_columns=3)]
+            if t.compact:      # a phone's width: Alpha, Size, Weight and Friendship take a row each
+                grids += [t.field_grid([cell], 150, max_columns=1) for cell in first_row + second_row]
+            elif first_row or second_row:
+                # Two a row on a desktop: Alpha beside Size, then Weight beside Friendship (a game with
+                # no Weight pairs Size with Friendship). A phone keeps one a row.
+                grids.append(t.field_grid(first_row + second_row, 260, max_columns=2))
         parts = [
             self._encounter(encounters),
             ft.Column(grids, spacing=10, tight=True),
@@ -1432,6 +1527,14 @@ class OfferOptions:
 
     def _encounter(self, encounters: list[dict]) -> ft.Control:
         """Where the Pokemon comes from: any legal encounter, or one PKHeX lists for the species."""
+        # An encounter that is never shiny would leave a shiny build illegal although the game has a shiny
+        # source (Rayquaza in Scarlet/Violet: the Area Zero static is shiny-locked, its event raid is not).
+        # Turning Shiny on, or coming back to the form with it on, goes back to any legal encounter.
+        key = self.chosen.get("encounter")
+        if self.picker.value.get("shiny") and key and any(
+                n["key"] == key and not n["shiny"] for n in encounters):
+            self.chosen.pop("encounter", None)
+
         def picked(e):
             if e.control.value == ANY:
                 self.chosen.pop("encounter", None)
@@ -1551,6 +1654,34 @@ class OfferOptions:
         self._label()
         self.control.update()
 
+    def _scale_cell(self, key: str, title: str) -> ft.Control:
+        """Size or Weight: the box with Random (the encounter's own roll), Mid (128), Min and Max."""
+        box = self._number(key, 255, hint="0-255")
+        box.expand = True      # the box fills its cell, as Friendship's does
+        pills = ft.Row([t.pill_button(tr('pokemon.random_pill', 'Random'), lambda e, k=key: self._scale(k, None),
+                                      tr('pokemon.weight_random_tip', "The encounter's own roll")),
+                        t.pill_button(tr('pokemon.mid_pill', 'Mid'), lambda e, k=key: self._scale(k, 128),
+                                      tr('pokemon.weight_mid_tip', 'Half the scale, 128')),
+                        self._min_pill(key), self._max_pill(key)], spacing=4, wrap=True, run_spacing=4)
+        return t.labeled_control(title, ft.Row([box]), trailing=pills)
+
+    def _scale(self, key: str, value) -> None:
+        if value is None:
+            self.chosen.pop(key, None)
+        else:
+            self.chosen[key] = int(value)
+        if key == "size":
+            self._size_marks(self.chosen.get("size"))
+        self._fill_fields()
+
+    def _weight(self, value) -> None:
+        """Weight's pills: Random leaves the encounter's own roll (no value), Mid writes 128."""
+        if value is None:
+            self.chosen.pop("weight", None)
+        else:
+            self.chosen["weight"] = int(value)
+        self._fill_fields()
+
     def _min(self, group: str) -> None:
         """Effort goes back to empty ('-', the encounter's own); friendship and size to 0."""
         if group in ("ivs", "effort"):
@@ -1581,6 +1712,8 @@ class OfferOptions:
         self._size_marks(size)
 
     def _max_pill(self, group: str, tip: str = "") -> ft.Control:
+        if group == "friendship":
+            return t.pill_button(tr('pokemon.friendship_max', 'Highest'), lambda e: self._max(group), tip)
         # Effort gets Template rather than Max: a published spread when the species has one, else the local
         # rule. It never fills every stat at its top. IVs read 6V: all six at 31.
         if group == "effort":
@@ -1592,6 +1725,8 @@ class OfferOptions:
         return t.pill_button(tr('pokemon.max_pill', 'Max'), lambda e: self._max(group), tip)
 
     def _min_pill(self, group: str) -> ft.Control:
+        if group == "friendship":
+            return t.pill_button(tr('pokemon.friendship_min', 'Lowest'), lambda e: self._min(group))
         # Clear empties the boxes back to "-", the effort group's own wording.
         if group == "effort":
             return t.pill_button(tr('pokemon.ev_clear', 'Clear'), lambda e: self._min(group))
@@ -1818,6 +1953,21 @@ class OfferOptions:
                 self.chosen.pop(key, None)
             else:
                 self.chosen[key] = value == "yes"
+            if key == "alpha" and value == "yes":
+                # An Alpha is the largest it can be: PKHeX wants height 255 (Legends Arceus's
+                # HeightVerifier, and Z-A's own record), and Legends Arceus weighs it too. Choosing one
+                # writes both, so the build does not come back illegal.
+                for field in ("size", "weight"):
+                    if field == "weight" and not (self.fields.get("weight")):
+                        continue
+                    self.chosen[field] = 255
+                    if box := (self.fields.get(field) or {}).get(field):
+                        box.value = "255"
+                        try:
+                            box.update()
+                        except RuntimeError:
+                            pass
+                self._size_marks(255)
             self._label()
             self.head.update()
         current = self.chosen.get(key)
@@ -1903,7 +2053,7 @@ class OfferOptions:
             self.chosen.pop(group, None)
         head_items: list[ft.Control] = [
             t.text(tr('pokemon._e11f55', '{value0} ({value1})', value0=title, value1=limit), 12, t.MUTED,
-                   expand=True)]
+                   expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)]
         if group == "ivs":
             # 0 Atk and 0 Spe zero one stat each and combine; 6V sets every stat to 31, so tapping it after
             # them replaces them, as the label reads. Clear sits last, past 6V.
@@ -1921,6 +2071,8 @@ class OfferOptions:
         else:
             head_items.append(self._min_pill(group))
             head_items.append(self._max_pill(group, tip))
+        # The title on the left, its pills at the row's right end; the title shortens rather than
+        # pushing them onto a line of their own.
         head = ft.Row(head_items, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         return ft.Column([head, ft.Row(boxes, spacing=6)], spacing=6)
 

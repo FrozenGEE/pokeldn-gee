@@ -192,6 +192,9 @@ class InProcess(Process):
             os.environ.update(env)
             os.chdir(cwd)
             sys.stdout = sys.stderr = lines
+            # A child process starts empty; this one kept the last run's trade counts (Android, iOS).
+            from pokeldn.ldn import reset_run
+            reset_run()
             for hook in _before_run:
                 hook()
             execute(argv)

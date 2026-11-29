@@ -491,7 +491,7 @@ def test_ribbons_marked_before_a_build_are_worn_after_every_build_and_a_refused_
                 "icon": None, "icon_set": None}]
     worn: dict[str, dict] = {}
 
-    def make(game, species, owner, level, shiny, nickname, version, options):
+    def make(game, species, owner, level, shiny, nickname, version, options, wear_ribbons=True):
         # The picker's preview carries the panel's picks now, so what a pick makes illegal drops out.
         worn["built.pk8"] = {}
         return {"file": "built.pk8", "species": "Pikachu", "level": 5, "legal": True, "report": "",
@@ -736,7 +736,7 @@ def test_a_phone_build_card_wraps_its_summary_beside_the_verdict(monkeypatch):
     assert isinstance(name, ft.Row) and isinstance(wrapped, ft.Text)
     assert len(name.controls) == 2 and isinstance(verdict, ft.Row)      # the badge keeps its own line
     shown = "".join(span.text for span in wrapped.spans)
-    assert "✦" in shown and "Holding Mind Plate" in shown and "♂" in shown
+    assert "★" in shown and "Holding Mind Plate" in shown and "♂" in shown
 
 
 def popup_page(monkeypatch):
@@ -1448,12 +1448,13 @@ def test_an_illegal_build_is_remade_as_pokeldn_with_all_fives_and_red_markings(m
     from pokeldn.app.settings import Settings
     calls = []
 
-    def make(game, species, trainer, level, shiny, nickname, version, options):
+    def make(game, species, trainer, level, shiny, nickname, version, options, wear_ribbons=True):
         calls.append((dict(trainer), dict(options)))
         return {"file": f"f{len(calls)}.pk9", "species": "Pikachu", "level": 5,
                 "legal": len(calls) > 1, "report": "" if len(calls) > 1 else "bad",
                 "encounter": "", "moves": [], "canonical": {"encounter": "", "moves": []}}
     monkeypatch.setattr(pokemon.SERVICE, "make", make)
+    monkeypatch.setitem(pokemon.SERVICE.__dict__, "gift_events", lambda game, who: [])
     monkeypatch.setattr(pokemon.SERVICE, "species", lambda game: [{"id": 25, "name": "Pikachu"}])
     monkeypatch.setattr(pokemon.threading, "Thread",
                         lambda target, daemon=None, args=None, **_: SimpleNamespace(start=target))
@@ -1877,7 +1878,7 @@ def gift_picker(monkeypatch, value=None, view=None):
     asked = []
     monkeypatch.setattr(DISPLAY_SERVICE, "gift_events",
                         lambda game, who: asked.append((game, who)) or GIFT_EVENTS)
-    monkeypatch.setattr(DISPLAY_SERVICE, "gift_event", lambda game, key, who, maxed=False, item=0:
+    monkeypatch.setattr(DISPLAY_SERVICE, "gift_event", lambda game, key, who, maxed=False, item=0, markings=None, card_ribbons=True:
                         asked.append((game, key, who) + ((item,) if item else ())) or GIFT_COPIES[key])
     # The Held item box reads the game's items; only the ones it offers, and the pack's names, are kept.
     monkeypatch.setattr(DISPLAY_SERVICE, "names", lambda game, kind: ITEM_NAMES)
@@ -1984,7 +1985,7 @@ def test_max_out_makes_a_queued_gift_for_battle_and_remakes_the_ones_already_pic
     made again that way; the result card says so."""
     calls = []
 
-    def make(game, key, who, maxed=False, item=0):
+    def make(game, key, who, maxed=False, item=0, markings=None, card_ribbons=True):
         calls.append((key, maxed))
         return dict(GIFT_COPIES[key], file=f"copy-{len(calls)}.pk9")
     control, run, asked, saved = gift_picker(monkeypatch)
@@ -2020,7 +2021,7 @@ def raid_picker(monkeypatch):
     EventRaidPicker = event_raids.EventRaidPicker
     calls = []
 
-    def make(game, key, who, keep=True, maxed=False):
+    def make(game, key, who, keep=True, maxed=False, markings=None, card_ribbons=True):
         calls.append(maxed)
         return {"file": f"{key.replace(':', '-')}.pk9", "title": "Charizard", "species": "Charizard",
                 "species_id": 6, "level": 100 if maxed else 75, "shiny": False, "legal": True,
@@ -2084,7 +2085,7 @@ def test_event_queue_restores_a_single_saved_gift_and_keeps_duplicates_in_trade_
     control, run, asked, saved = gift_picker(monkeypatch, legacy)
     calls = []
 
-    def make(game, key, who, maxed=False, item=0):
+    def make(game, key, who, maxed=False, item=0, markings=None, card_ribbons=True):
         calls.append(key)
         return dict(GIFT_COPIES[key], file=f"copy-{len(calls)}.pk9")
     monkeypatch.setattr(DISPLAY_SERVICE, "gift_event", make)

@@ -342,7 +342,7 @@ class Scene:
 
     def cable(self, x0, x1, y):
         # x0/x1 may be in either order; the order only sets the packet direction.
-        # 2 px dash / 3 px gap; after the 304x157 blit this matches the native 5/7 dashes.
+        # 2 px dash / 3 px gap, as the fork always drew it.
         lo, hi = min(x0, x1), max(x0, x1)
         for x in range(lo, hi + 1, 5):
             self.pixel(x, y)

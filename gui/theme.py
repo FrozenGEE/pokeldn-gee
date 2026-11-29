@@ -283,10 +283,11 @@ class Flow:
     measured: dict[float, float] = {}
 
     def __init__(self, controls: list[ft.Control], min_width: float = 160, spacing: float = 10,
-                 stretch_last: bool = False):
+                 stretch_last: bool = False, max_columns: int = 0):
         # The last width a Flow of this tile size measured: a new one laid out at 0 re-lays itself, a walk
         # of its whole subtree, at its first size event.
         self.min_width, self.spacing, self.stretch_last = min_width, spacing, stretch_last
+        self.max_columns = max_columns
         self.width = Flow.measured.get(min_width, 0.0)
         self.box = ft.Column(spacing=spacing, tight=True)
         self.control = ft.Container(self.box, size_change_interval=50, on_size_change=self._resized)
@@ -296,7 +297,8 @@ class Flow:
     def _fit(self) -> int:
         if not self.width:
             return max(1, len(self.items))
-        return max(1, min(len(self.items), int((self.width + self.spacing) // (self.min_width + self.spacing))))
+        columns = max(1, min(len(self.items), int((self.width + self.spacing) // (self.min_width + self.spacing))))
+        return min(columns, self.max_columns) if self.max_columns else columns
 
     def set(self, controls: list[ft.Control], single: bool = False) -> None:
         """New tiles; `single` lays them one to a row, as a message in place of tiles."""
@@ -316,9 +318,9 @@ class Flow:
             self.control.update()
 
 
-def field_grid(controls: list[ft.Control], min_width: float = 160) -> ft.Container:
-    """Labelled fields in a Flow; a short last row's fields share its width."""
-    return Flow(controls, min_width, 10, stretch_last=True).control
+def field_grid(controls: list[ft.Control], min_width: float = 160, max_columns: int = 0) -> ft.Container:
+    """Labelled fields in a Flow; a short last row's fields share its width; `max_columns` caps a row."""
+    return Flow(controls, min_width, 10, stretch_last=True, max_columns=max_columns).control
 
 
 def card(title: str, body: ft.Control | None = None, description: str = "",

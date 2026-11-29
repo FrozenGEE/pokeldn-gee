@@ -253,7 +253,9 @@ class GiftBuilder:
 
         def render(update=True):
             words = translate(search.value).casefold().split()
-            shown = [c for c in cards if (not group["value"] or c["group"] == group["value"])
+            shown = [c for c in cards if (not group["value"]
+                                         or (official.from_home(c["record"]) if group["value"] == "missing"
+                                             else c["group"] == group["value"]))
                      and all(w in tr('gifts._8320f6', '{value0} {value1} {value2}', value0=translate(c['label']), value1=translate(c['group']), value2=translate(c['summary'])).casefold() for w in words)]
             tiles.set([self._event_tile(c) for c in shown])
             count.value = tr('gifts.of_cards_d600f0', '{value0} of {value1} cards', value0=len(shown), value1=len(cards))
@@ -270,7 +272,8 @@ class GiftBuilder:
         search.on_change = lambda e: filtered("event_search", search.value)
         count = t.text("", 12, t.MUTED)
         render(update=False)
-        groups = _chips([("", tr('gifts.all_a52ace', 'All'))] + [(g, translate(g)) for g in official.GROUPS], group["value"],
+        groups = _chips([("", tr('gifts.all_a52ace', 'All'))] + [(g, translate(g)) for g in official.GROUPS]
+                        + [("missing", tr('gifts.no_home_tracker', 'No HOME tracker'))], group["value"],
                         lambda k: filtered("event_group", k))
         intro = t.text(tr('gifts.real_event_cards_from_the_projectpokemon_eventsgallery__1172ec', "Real event cards from the projectpokemon EventsGallery archive, and under Pokemon HOME the community's cards of the gifts Pokemon HOME gave. Each one passed the game's own card check."), 12, t.MUTED)
         listing = ft.Container(ft.Column([tiles.control], scroll=ft.ScrollMode.AUTO), height=440)

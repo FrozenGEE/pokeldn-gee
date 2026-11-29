@@ -52,6 +52,7 @@ class EventRaidPicker(EventGiftPicker):
         super().__init__(*args, **kwargs)
         self.search.hint_text = tr('event_raids.search_hint',
                                    'Search: Charizard, Mightiest, Tera Dragon, shiny, 7...')
+        self.ribbon_row.visible = False    # a raid catch's ribbons are its own; the card switch is gifts' 
 
     def _load(self) -> None:
         try:
@@ -75,11 +76,20 @@ class EventRaidPicker(EventGiftPicker):
         self._render()
         self._refresh()
 
+    def _group_choices(self) -> list[tuple[str, str]]:
+        """The 7-star "mightiest" series apart from the distribution raids, or both."""
+        return [("", tr('event_raids.all', 'All')),
+                ("might", tr('event_raids.group_might', 'Mightiest series')),
+                ("dist", tr('event_raids.group_dist', 'Event raids'))]
+
+    def _in_group(self, event: dict) -> bool:
+        return not self.group or event.get("kind") == self.group
+
     def _render(self) -> None:
         if self.events is None:
             return
         words = self.search.value.casefold().split()
-        matches = [e for e in self.events if all(w in haystack(e) for w in words)]
+        matches = [e for e in self.events if self._in_group(e) and all(w in haystack(e) for w in words)]
         self.tiles.set([self._tile(e) for e in matches[:self.shown]])
         if not matches:
             self.tiles.set([t.text(tr('event_raids.no_match', 'No raid Pokemon matches.'), 12, t.MUTED)], single=True)

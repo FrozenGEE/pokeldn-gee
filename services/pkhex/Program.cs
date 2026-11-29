@@ -419,6 +419,7 @@ static partial class Program
                 ["tera"] = teras,
                 // Gen 7b to 9: the size a player sees, read from HeightScalar or, where the format has one, Scale.
                 ["size"] = blank is IScaledSize || blank is IScaledSize3,
+                ["weight"] = blank is PA8,
                 ["base"] = new JsonArray(detail.HP, detail.ATK, detail.DEF, detail.SPA, detail.SPD, detail.SPE),
                 ["natures"] = natures,
                 // Only what this Pokemon and form can legally have, each proven by a build that PKHeX accepts:
@@ -783,10 +784,13 @@ static partial class Program
                         if (Accepted(pk, la) && unmet is null)
                         {
                             (pk, la) = Handed(pk, trainer, la);
-                            // Every ribbon and mark the game itself gives, as a finished catch has. An egg-born
-                            // build keeps the size marks its scale earns; WearAll itself adds no random (先天)
-                            // mark to any build, egg or not.
-                            WearAll(game, pk);
+                            // Every ribbon and mark the game itself gives, as a finished catch has, unless the
+                            // request says the ribbon panel decided ("wear_ribbons": false, gui/views/pokemon.py):
+                            // then the panel's own set is put on afterwards, and clearing them all means none.
+                            // An egg-born build keeps the size marks its scale earns; WearAll itself adds no
+                            // random (先天) mark to any build, egg or not.
+                            if ((bool?)request["wear_ribbons"] ?? true)
+                                WearAll(game, pk);
                             return Describe(game, pk, new LegalityAnalysis(pk));
                         }
                         if (unmet is null)
@@ -1363,6 +1367,12 @@ static partial class Program
                             }
                             break;
                         // An edit leaves the record battle-ready: every PP Up and every move's PP at the top.
+                        // The fork's contest finish (BDSP and the Gen 3 games keep contest stats): every
+                        // stat and the sheen at 255, which PKHeX accepts or the caller drops.
+                        case "contest" when (bool)value! && pk is IContestStats contest:
+                            contest.ContestCool = contest.ContestBeauty = contest.ContestCute = 255;
+                            contest.ContestSmart = contest.ContestTough = contest.ContestSheen = 255;
+                            break;
                         case "pp_ups" when (bool)value!:
                             pk.SetMaximumPPUps();
                             pk.HealPP();
@@ -2161,14 +2171,27 @@ static partial class Program
                 throw new InvalidDataException($"PKHeX made an illegal {strings.specieslist[gift.Species]} from card "
                                                + $"{gift.CardID}: {Plain(la).Replace("\n", " ")}");
             // The card's one-click max (gui/views/event_gifts.py, the Max out switch): a gift ready to battle.
+            // "card_ribbons" false keeps only the ribbons the card itself gives (its page's switch).
             if ((bool?)request["max"] == true)
-                (pk, la) = Finish(game, pk, versions[0], level: true);
+                (pk, la) = Finish(game, pk, versions[0], level: true,
+                                  ribbons: (bool?)request["card_ribbons"] ?? true);
             // The card's Held item box (the fork): the copy carries that item instead of the card's own, and
             // PKHeX's verdict is read again, so an item it refuses is shown as such rather than refused.
             if ((int?)request["item"] is int heldItem && heldItem > 0)
             {
                 pk.HeldItem = checked((ushort)heldItem);
                 la = new LegalityAnalysis(pk);
+            }
+            // The fork's preset markings (Settings -> Default markings): every gift the card makes wears the
+            // shapes a built Pokemon starts with. Cosmetic, so PKHeX's verdict is read again and the marks
+            // dropped where it refuses them.
+            if (Wish.ReadMarkings(request) is { Length: > 0 } preset)
+            {
+                var marked = pk.Clone();
+                Wish.ApplyMarkings(marked, preset);
+                var markedLa = Refresh(marked);
+                if (Accepted(marked, markedLa))
+                    (pk, la) = (marked, markedLa);
             }
             var reply = Describe(game, pk, la);
             reply["key"] = key;
@@ -2187,7 +2210,7 @@ static partial class Program
         // four level-up moves, and every ribbon and mark the game itself gives. Each step runs on a copy and is kept
         // only while PKHeX still accepts it, so a card that fixes a value (its own friendship, its relearn moves)
         // keeps it.
-        (PKM, LegalityAnalysis) Finish(Game game, PKM pk, GameVersion version, bool level)
+        (PKM, LegalityAnalysis) Finish(Game game, PKM pk, GameVersion version, bool level, bool ribbons = true)
         {
             PKM Step(Action<PKM> change)
             {
@@ -2235,7 +2258,15 @@ static partial class Program
                 else
                     p.OriginalTrainerFriendship = 255;
             });
-            WearAll(game, pk);
+            // Sword/Shield's Max out takes the Dynamax level to 10 as well, where the species may have one.
+            if (pk is IDynamaxLevel dynamax && dynamax.CanHaveDynamaxLevel(pk))
+                pk = Step(p =>
+                {
+                    if (p is IDynamaxLevel d)
+                        d.DynamaxLevel = 10;
+                });
+            if (ribbons)
+                WearAll(game, pk);      // the card's own ribbons stay either way: they were on the record
             return (pk, new LegalityAnalysis(pk));
         }
 
@@ -2916,7 +2947,7 @@ static partial class Program
 record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effort, int? Item, byte? Ball,
             byte? Form, byte? Friendship, ushort[] Moves, bool? Alpha, string? Encounter, byte? Sweet,
             bool? Gigantamax, byte? DynamaxLevel, byte? Tera, byte? Size = null, bool? Egg = null,
-            int[]? Markings = null)
+            int[]? Markings = null, byte? Weight = null)
 {
     static readonly string[] Stats = ["hp", "atk", "def", "spa", "spd", "spe"];
     static readonly string[] StatNames = ["HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed"];
@@ -2959,12 +2990,12 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
             Number("form") is { } f ? checked((byte)f) : null, (byte?)Number("friendship"), moves, (bool?)o?["alpha"],
             (string?)o?["encounter"] is { Length: > 0 } encounter ? encounter : null, (byte?)Number("sweet"),
             (bool?)o?["gigantamax"], (byte?)Number("dynamax_level"), (byte?)Number("tera"),
-            (byte?)Number("size"), (bool?)o?["egg"], ReadMarkings(o));
+            (byte?)Number("size"), (bool?)o?["egg"], ReadMarkings(o), (byte?)Number("weight"));
     }
 
     // The six shapes a player marks a record with: 0 unmarked, 1 blue, 2 pink (the older games only know
     // marked or not, and take any non-zero as marked).
-    static int[]? ReadMarkings(JsonObject? o)
+    public static int[]? ReadMarkings(JsonObject? o)
     {
         if (o?["markings"] is not JsonArray array)
             return null;
@@ -2975,7 +3006,7 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
     }
 
     // The player's shapes on the record's summary: six in colour from Gen 7 on, four or six marked/not before.
-    static void ApplyMarkings(PKM pk, int[] marks)
+    public static void ApplyMarkings(PKM pk, int[] marks)
     {
         static MarkingColor Colour(int value) => value switch
         {
@@ -3053,10 +3084,13 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
                 pb7.ResetCalculatedValues();
                 break;
             case PA8 pa8:
-                pa8.ResetHeight();
-                pa8.ResetWeight();
+                // Legends Arceus keeps height and weight as absolutes of their own [PA8]; 255 is an Alpha.
+                pa8.HeightAbsolute = size;
                 break;
         }
+        // Scaling rewrites Z-A's height and weight, and PKHeX wants the Alpha Mark on an Alpha: keep it.
+        if (pk is PA9 scaledAlpha && scaledAlpha.IsAlpha)
+            scaledAlpha.RibbonMarkAlpha = true;
     }
 
     static byte? SizeOf(PKM pk) => pk switch
@@ -3125,6 +3159,8 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
             TeraTypeUtil.SetTeraType(t, (MoveType)tera);
         if (Size is { } size)
             ApplySize(pk, size);
+        if (Weight is { } weight && pk is PA8 weighed)
+            weighed.WeightAbsolute = weight;
         if (Markings is { Length: > 0 } markings)
             ApplyMarkings(pk, markings);
         ApplyEffort(pk);
@@ -3180,7 +3216,12 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
                     3 => pk.IV_SPA = IVs[i], 4 => pk.IV_SPD = IVs[i], _ => pk.IV_SPE = IVs[i],
                 };
         if (Alpha is { } alpha && pk is IAlpha a)
+        {
             a.IsAlpha = alpha;
+            // Z-A's Alpha is also its Alpha Mark [RibbonVerifier]; without it the record is illegal.
+            if (alpha && pk is PA9 zalpha)
+                zalpha.RibbonMarkAlpha = true;
+        }
     }
 
     public void ApplyEffort(PKM pk)

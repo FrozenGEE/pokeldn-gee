@@ -78,3 +78,16 @@ def test_a_launcher_runs_in_process_as_the_app_starts_it(tmp_path):
     assert done.wait(60)
     assert codes == [0], lines
     assert any(p.name.startswith("gift") for p in tmp_path.iterdir())
+
+
+def test_a_second_run_starts_with_no_trades_counted_by_the_first(tmp_path):
+    """Android runs every launcher on this interpreter: the first run's show_done() must not end the
+    next one at once as "the console left after the trade" before its console could join."""
+    body = ("from pokeldn.ldn import show_done, trades_done, left_after_trade\n"
+            "print('before', trades_done(), left_after_trade(set()), flush=True)\n"
+            "show_done()\n"
+            "print('after', trades_done(), flush=True)\n")
+    first, code, _ = _run(tmp_path, body)
+    second, code2, _ = _run(tmp_path, body)
+    assert (first, code) == (["before 0 False", "[done] trade 1 complete", "after 1"], 0)
+    assert (second, code2) == (first, code)

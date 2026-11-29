@@ -218,14 +218,17 @@ class Service:
         return self._ask({"cmd": "gender_ratio", "game": game, "species": species, "form": form})["ratio"]
 
     def make(self, game: str, species: int, trainer: dict, level: int = 0, shiny: bool = False,
-             nickname: str = "", version: str = "", options: dict | None = None) -> dict:
+             nickname: str = "", version: str = "", options: dict | None = None,
+             wear_ribbons: bool = True) -> dict:
         """options: form, nature, ability, gender, held_item, ball (ids), friendship (0-255), moves (up to four
         ids), alpha (Legends Arceus and Z-A; true or false), ivs / effort as {hp, atk, def, spa, spd, spe},
         encounter (an encounters() key), sweet (Alcremie, 0-6), gigantamax and dynamax_level (Sword/Shield),
         size (0-255, Let's Go onward), tera (Scarlet/Violet, a type id or 99 for Stellar)."""
-        reply = self._ask({"cmd": "make", "game": game, "species": species, "level": level, "shiny": shiny,
-                           "nickname": nickname, "trainer": trainer, "version": version,
-                           "options": options or {}})
+        request = {"cmd": "make", "game": game, "species": species, "level": level, "shiny": shiny,
+                   "nickname": nickname, "trainer": trainer, "version": version, "options": options or {}}
+        if not wear_ribbons:      # the build form's ribbon panel decided; it puts on its own set
+            request["wear_ribbons"] = False
+        reply = self._ask(request)
         reply = self.battle_ready(game, reply)
         reply["file"] = self.keep(game, reply)
         return reply
@@ -246,6 +249,14 @@ class Service:
         # What the build's own request filled (a HOME tracker under "made") only it knows: a later check
         # sees the tracker on the record and cannot say the build put it there.
         ready["home_tracker"] = reply.get("home_tracker", "")
+        if game in CONTEST_GAMES:      # the fork's contest finish: every stat and the sheen at 255
+            try:
+                polished = self.check_bytes(game, base64.b64decode(ready["data"]), fields={"contest": True})
+                if polished.get("legal"):
+                    polished["home_tracker"] = ready["home_tracker"]
+                    return polished
+            except Exception:   # noqa: BLE001  - a refused edit keeps the record as built
+                pass
         return ready
 
     def raid_boss(self, data: bytes, rank: int, shiny: bool | None = None) -> dict:
@@ -360,7 +371,8 @@ class Service:
         return self.species_cache[key]
 
     def gift_event(self, game: str, key: str, trainer: dict, version: str = "", keep: bool = True,
-                   maxed: bool = False, item: int = 0) -> dict:
+                   maxed: bool = False, item: int = 0, markings: list[int] | None = None,
+                   card_ribbons: bool = True) -> dict:
         """A fresh copy of one of `gift_events`, as `trainer`'s save receives it, kept like a built Pokemon:
         check's reply with its key, its card's title, your_ot (the card gives the receiver's own trainer, so
         the copy carries `trainer`), refused and the file. refused says why no save like `trainer`'s received
@@ -369,12 +381,17 @@ class Service:
         VL) makes it on that version alone, as that save would receive it; without `keep` no file is written.
         `maxed` finishes the copy for battle (level 100, PP, records, friendship, the move reminder, ribbons),
         each step dropped where PKHeX would refuse it. `item` is the held item the Mystery Gift card's Held
-        item box names, in place of the one its card gives."""
+        item box names, in place of the one its card gives. `markings` is the Settings preset's six shapes
+        (0 unmarked, 1 blue, 2 red), worn as a built Pokemon wears them."""
         request = {"cmd": "gift_event", "game": game, "key": key, "trainer": trainer}
         if maxed:
             request["max"] = True
         if item:
             request["item"] = int(item)
+        if markings:
+            request["markings"] = [int(m) for m in markings]
+        if not card_ribbons:      # keep only the ribbons the card itself gives
+            request["card_ribbons"] = False
         if version:
             request.update(version=version, only_version=True)
         reply = self._ask(request)
@@ -462,6 +479,9 @@ atexit.register(SERVICE.close)
 
 
 # What a reply's "home_tracker" means for HOME (docs/gui.md, The bank).
+# The games that keep contest stats, which a build fills to 255 (battle_ready).
+CONTEST_GAMES = ("bdsp", "frlg", "rse")
+
 HOME_TRACKER_WARNINGS = {"empty": "PKHeX flags the missing HOME tracker", "made": "Can't be deposited in HOME"}
 
 

@@ -172,7 +172,7 @@ def summary_line(summary: str, size: float = 13, color: str = t.TEXT, weight=Non
     if wrap:
         for n, part in enumerate(shown[1:], start=1):
             if n == at:
-                spans.append(ft.TextSpan(" ✦", ft.TextStyle(color=t.AMBER,
+                spans.append(ft.TextSpan(" ★", ft.TextStyle(color=t.AMBER,
                                                             font_family_fallback=t.FALLBACK_FONTS)))
             spans.append(ft.TextSpan(" · " + part))
         return t.text("", size, color, weight, spans=spans, **kwargs)

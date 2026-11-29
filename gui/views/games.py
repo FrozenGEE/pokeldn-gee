@@ -29,6 +29,7 @@ from gui.views.encounter import EncounterPicker
 from gui.views.raid_partners import RaidPartnersPicker
 from gui.views.raid_seed import RaidSeedPicker
 from gui.views.lair_seed import LairSeedPicker
+from gui.views import rewards
 from gui.views.rewards import RewardPicker
 from gui.views.gifts import GiftBuilder
 from gui.views.board_screen import BoardScreen
@@ -513,6 +514,10 @@ class GamesView:
                 queue.card = t.card(item.label, queue.control, self.description(item))
                 out.append(queue.card)
                 out.append(queue.footer)
+            elif kind == "field" and item.kind == "rewards":
+                # The reward card's Clear sits in its header corner, beside the title.
+                control = self.input(item)
+                out.append(t.card(item.label, control, self.description(item), trailing=self.reward_picker.clear))
             elif kind == "field":
                 out.append(t.card(item.label, self.input(item), self.description(item),
                                   trailing=self.species_sprite([item])))
@@ -521,8 +526,9 @@ class GamesView:
                 sprite = self.species_sprite(fields)
                 # A raid seed's boss card takes the full row: in a grid cell its six IV tiles squeeze to one letter wide.
                 wide = [f for f in fields if f.kind == "raidseed"]
+                # Three fields a row on a desktop card, two on a phone's: the widest the text still fits.
                 rows = [t.field_grid([t.labeled_control(f.label, self.input(f, grouped=True))
-                                      for f in fields if f not in wide], 200)]
+                                      for f in fields if f not in wide], 160, max_columns=3)]
                 rows += [t.labeled_control(f.label, self.input(f, grouped=True)) for f in wide]
                 out.append(t.card(item, ft.Column(rows, spacing=10),
                                   " ".join(f.help for f in fields if f.help), trailing=sprite))
@@ -638,6 +644,12 @@ class GamesView:
                                  raid=raid, level100=raid and field.key != "--raid-boss").control
         if field.kind == "rewards":
             den = (lambda: command.reward_den(self.tool, self.values)) if self.tool.key in command.SWSH_RAID_HOSTS else None
+            if den is None and not value and self.tool.activity == "tera-raid":
+                # A fresh Tera Raid host starts on the Herba Mystica bundle rather than empty: the
+                # phone has no remembered values, and an empty rewards list is never what is wanted.
+                value = rewards.default_rows(self.game.key)
+                if value:
+                    self.values[field.key] = value
             self.reward_picker = RewardPicker(self.app, self.game.key, value, lambda v: self.set_value(field, v), den=den)
             return self.reward_picker.control
         if field.kind == "raidseed":

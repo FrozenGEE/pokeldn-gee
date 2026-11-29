@@ -76,9 +76,42 @@ def warning(event: dict) -> str:
     return translate(builder.HOME_TRACKER_WARNINGS.get(event.get("home_tracker", ""), ""))
 
 
+def preset_markings(settings) -> list[int]:
+    """Settings' Default markings (mod/markings_ext.py: 0 unmarked, 1 all blue, 2 all red, 3 the custom
+    pattern), as the six shapes a gift wears; [] while unmarked, as a built Pokemon starts."""
+    mode = int(getattr(settings, "default_markings", 0) or 0) if settings is not None else 0
+    if not mode:
+        return []
+    if mode != 3:
+        return [mode] * 6
+    pattern = [int(v) for v in (getattr(settings, "custom_markings", []) or [])][:6]
+    return (pattern + [0] * 6)[:6]
+
+
 def haystack(event: dict) -> str:
     return " ".join([event["title"], facts(event), origin(event), translate(event.get("ball", "")), *(translate(m) for m in event.get("moves", ())),
                      str(event.get("card_id", "")), problem(event), warning(event)]).casefold()
+
+
+def _chips(choices, picked) -> ft.Row:
+    """A row of pickable capsules, one per (key, label); the picked one is outlined."""
+    row = ft.Row(spacing=6, wrap=True, run_spacing=6)
+
+    def render(selected, options=None):
+        row.controls = [ft.Container(
+            t.text(label, 12, t.TEXT if key == selected else t.MUTED, weight=ft.FontWeight.W_600),
+            padding=ft.Padding(12, 6, 12, 6), border_radius=15,
+            border=ft.Border.all(1, t.BLUE if key == selected else t.BORDER),
+            bgcolor=t.SELECTED if key == selected else None, on_click=lambda e, k=key: pick(k))
+            for key, label in (options if options is not None else choices)]
+
+    def pick(key):
+        picked(key)
+        render(key)
+
+    render(getattr(picked, "selected", ""))
+    row.render = render
+    return row
 
 
 class EventGiftPicker:
@@ -101,11 +134,24 @@ class EventGiftPicker:
                               on_change=self._searched)
         self.maxed = self.OFFERS_MAX and bool(getattr(getattr(app, "settings", None), "gift_maxed", False))
         self.max_switch = t.switch(self.maxed, self._maxed)
+        # The card's own ribbons are kept either way; this switch keeps them the only ones (no WearAll).
+        settings = getattr(app, "settings", None)
+        self.card_ribbons = bool(getattr(settings, "gift_card_ribbons", False)) if settings is not None else False
+        self.ribbon_switch = t.switch(self.card_ribbons, self._ribbons_only)
         self.max_row = ft.Row([
             ft.Column([t.text(tr('event_gifts.max_title', 'Max out'), 13),
                        t.text(self._max_help(), 12, t.MUTED)], spacing=1, expand=True),
             self.max_switch,
         ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, visible=self.OFFERS_MAX)
+        self.ribbon_row = ft.Row([
+            ft.Column([t.text(tr('event_gifts.ribbons_only_title', "Only the card's ribbons"), 13),
+                       t.text(tr('event_gifts.ribbons_only_help',
+                                 "Keeps the card's own ribbons and marks and adds none of the game's others, "
+                                 'even with Max out on.'),
+                              12, t.MUTED)], spacing=1, expand=True),
+            self.ribbon_switch,
+        ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            visible=self.OFFERS_MAX and game not in ("za", "lgpe"))   # these two games have no ribbons
         # The Held item box (the fork): every gift the card makes carries the item picked here, in place of
         # its card's own; the box lists nothing until a word is typed, and starts as "any".
         self.item = next((int(v["item"]) for v in self.values if v.get("item")), 0)
@@ -124,6 +170,8 @@ class EventGiftPicker:
                       'Any keeps the card as it is.'),
                    12, t.MUTED),
         ], spacing=4, tight=True, visible=self.OFFERS_ITEM)
+        self.group = ""          # the category chip picked; "" is every card
+        self.group_row = _chips(self._group_choices(), self._group_picked)
         self.count = t.text("", 12, t.MUTED)
         self.tiles = t.Flow([], 220, 6)
         self.more = t.secondary_button(tr('event_gifts.show_more_f5c9bd', 'Show more'), self._more, "chevron-down", visible=False)
@@ -132,13 +180,75 @@ class EventGiftPicker:
         self.scroller = ft.Column([self.tiles.control, ft.Row([self.more], alignment=ft.MainAxisAlignment.CENTER)],
                                   spacing=10)
         self.box = ft.Container(self.scroller)
-        self.control = ft.Column([self.result, self.status, ft.Row([self.search]), self.max_row, self.item_row,
-                                  self.count, self.box], spacing=10)
+        self.control = ft.Column([self.result, self.status, ft.Row([self.search]), self.group_row, self.max_row,
+                                  self.ribbon_row, self.item_row, self.count, self.box], spacing=10)
         self.tiles.set([skeleton_list(4, label=tr('event_gifts.reading_the_events_1abdf0', 'Reading the events'))], single=True)
         self._show_result()
         threading.Thread(target=self._load, daemon=True).start()
 
     # The events
+
+    def _group_choices(self) -> list[tuple[str, str]]:
+        """The category chips above the cards: every card, or one kind of them."""
+        labels = {
+            "home": tr('event_gifts.group_home', 'Pokemon HOME'),
+            "official": tr('event_gifts.group_official', 'Official distribution'),
+            "missing": tr('event_gifts.group_missing', 'No HOME tracker'),
+            "shiny": tr('event_gifts.group_shiny', 'Shiny'),
+            "spewpa": tr('event_gifts.group_spewpa', 'Spewpa patterns'),
+            "mine": tr('event_gifts.group_mine', 'Your OT'),
+        }
+        keys = {"za": ("home", "official", "missing", "shiny", "spewpa", "mine"),   # half its list is patterns
+                "bdsp": ("official", "missing", "shiny", "mine"),
+                "pla": ("official", "missing", "shiny", "mine")}.get(
+                    self.game, ("home", "official", "missing", "shiny", "mine"))
+        return [("", tr('event_gifts.all_a52ace', 'All'))] + [(key, labels[key]) for key in keys]
+
+    @staticmethod
+    def _home_card(event: dict) -> bool:
+        """A card Pokemon HOME gave: PKHeX keeps them from card id 9000 (pokeldn.swsh.events.HOME_CARDS)."""
+        return int(event.get("card_id") or 0) >= 9000 or "HOME" in str(event.get("title", ""))
+
+    def _in_group_key(self, event: dict, key: str) -> bool:
+        if not key:
+            return True
+        if key == "official":
+            return not self._home_card(event)
+        if key == "home":
+            return self._home_card(event)
+        if key == "missing":
+            return event.get("home_tracker") == "empty"
+        if key == "shiny":
+            return event.get("shiny") == "always"
+        if key == "spewpa":
+            return int(event.get("species_id") or 0) == 665
+        if key == "mine":
+            return not event.get("ot")
+        return True
+
+    def _in_group(self, event: dict) -> bool:
+        return self._in_group_key(event, self.group)
+
+    def _live_groups(self) -> list[tuple[str, str]]:
+        """The chips worth showing: one whose cards exist in this game (an empty filter is no filter)."""
+        events = self.events or []
+        return [(key, label) for key, label in self._group_choices()
+                if not key or any(self._in_group_key(event, key) for event in events)]
+
+    def _group_picked(self, key: str) -> None:
+        self.group = key
+        self._render()
+        self._refresh()
+
+    def _ribbons_only(self, e) -> None:
+        """The card's ribbons stay; the game's other ribbons and marks are not put on."""
+        self.card_ribbons = bool(e.control.value)
+        settings = getattr(self.app, "settings", None)
+        if settings is not None and hasattr(settings, "gift_card_ribbons"):
+            settings.gift_card_ribbons = self.card_ribbons
+            settings.save()
+        if self.values and not self.busy:
+            self._remake()
 
     def _max_help(self) -> str:
         """What the Max out switch changes; the Event Raids card already finishes its catches."""
@@ -220,7 +330,8 @@ class EventGiftPicker:
             return
         self.sprites.sweep()
         words = self.search.value.casefold().split()
-        matches = [e for e in self.events if all(w in haystack(e) for w in words)]
+        matches = [e for e in self.events if self._in_group(e) and all(w in haystack(e) for w in words)]
+        self.group_row.render(self.group, self._live_groups())
         self.tiles.set([self._tile(e) for e in matches[:self.shown]])
         if not matches:
             self.tiles.set([t.text(tr('event_gifts.no_event_pokemon_matches_ab000b', 'No event Pokemon matches.'), 12, t.MUTED)], single=True)
@@ -290,9 +401,11 @@ class EventGiftPicker:
             self._remake()
 
     def _request(self, key: str, trainer: dict) -> dict:
-        """The service's fresh copy of the gift `key`: finished for battle while the switch is on, and
-        carrying the Held item box's item."""
-        return SERVICE.gift_event(self.game, key, trainer, maxed=self.maxed, item=self.item)
+        """The service's fresh copy of the gift `key`: finished for battle while the switch is on,
+        carrying the Held item box's item, and wearing Settings' preset markings."""
+        return SERVICE.gift_event(self.game, key, trainer, maxed=self.maxed, item=self.item,
+                                  markings=preset_markings(getattr(self.app, "settings", None)),
+                                  card_ribbons=not self.card_ribbons)
 
     def _made(self, info: dict, key: str) -> dict:
         """The queue's entry for a service reply."""
@@ -397,7 +510,7 @@ class EventGiftPicker:
 
     def _result_card(self, value: dict, number: int | None = None) -> ft.Control:
         legal = value.get("legal", False)
-        title = value.get("title", "")
+        title = translate(value.get("title", ""))
         if number is not None:
             title = tr('event_gifts._04903a', '{value0}. {value1}', value0=number, value1=title)
         detail = " · ".join(p for p in (tr("presentation.list_separator", ", ").join(translate(move) for move in value.get("moves", ())),

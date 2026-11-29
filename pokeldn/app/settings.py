@@ -45,8 +45,11 @@ class Settings:
     default_markings: int = 0
     custom_markings: list = field(default_factory=list)   # six values, 0 unmarked, 1 blue, 2 red
     # Mystery Gift - Simulated's "Max out" switch (gui/views/event_gifts.py): the gifts it makes are finished
-    # for battle. Off by default, remembered once turned on.
-    gift_maxed: bool = False
+    # for battle. On by default; turning it off is remembered.
+    gift_maxed: bool = True
+    # The same card's "Only the card's ribbons" switch: the gift keeps the ribbons its card gives and gets
+    # none of the game's others. Off by default.
+    gift_card_ribbons: bool = False
     radio_port: str = ""
     radio: str = ""         # external radio scheme (pokeldn.ldn.radios); empty: the board
     plugins: list = field(default_factory=list)   # plugin ids turned on

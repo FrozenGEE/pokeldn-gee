@@ -99,6 +99,7 @@ def test_a_pkhex_encounter_name_is_shown_in_the_pack_language(monkeypatch):
         "pokemon.encounter_parts": "{value0}（{value1}）",
         "pokemon.encounter_wild": "野生遭遇",
         "pokemon.encounter_static": "定点遭遇",
+        "pokemon.encounter_egg": "蛋",
         "pokemon.encounter_grass": "草丛",
         "pokemon.encounter_symbol": "可见",
         "pokemon.encounter_weather_raining": "雨天",
@@ -122,7 +123,7 @@ def test_a_pkhex_encounter_name_is_shown_in_the_pack_language(monkeypatch):
 def test_an_encounter_label_and_the_retraining_note_follow_the_pack(french_copy, monkeypatch):
     from gui.views.pokemon import encounter_label
     monkeypatch.setattr(localization, "_game_names", {"fr": {}})
-    i18n._pack.resources["messages"].update({"Wild (SL)": "Sauvage (SL)", "Scarlet": "Écarlate",
+    i18n._pack.resources["messages"].update({"Wild": "Sauvage", "Scarlet": "Écarlate",
                                             "is shiny for you": "est chromatique pour vous"})
     encounter = {"key": "slot|SL|25|0|6", "kind": "Wild (SL)", "place": "Zone Sud",
                  "version": "SL", "species": "", "level_min": 10, "level_max": 12, "shiny": True}

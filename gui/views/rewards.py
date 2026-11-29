@@ -8,8 +8,26 @@ from pokeldn.app.i18n import t as tr
 
 
 
+# The fork's recommended bundle: the balls no shop sells, the five Herba Mystica, PP Max, both Bottle
+# Caps, every mint and the six EV-lowering berries — 49 rows, so it comes as two presets (45 is the top).
+RECOMMENDED_BALLS = (1, 851, 576, 5, 499, 492, 493, 494, 495, 496, 497, 498)   # Master, Beast, Dream,
+# Safari, Sport and the seven Apricorn balls. Park and Cherish are left out: no raid catch may wear them.
+RECOMMENDED_TREASURE = (581,)      # Weighted Nugget: the most a reward item sells for, one stack is enough.
+RECOMMENDED_SHARDS = tuple(range(1862, 1880)) + (2549,)   # every Tera shard, the type change's price.
+RECOMMENDED_MINTS = tuple(range(1231, 1252))
+# Arceus' plates and the legendaries' own items: the Diamond/Pearl orbs (and their origin forms), the
+# weather trio's orbs, Zekrom/Reshiram's stones, Zacian/Zamazenta's swords, Kyurem's splicers and the
+# reins Calyrex takes.
+LEGENDARY_ITEMS = tuple(range(298, 314)) + (644, 1828) + (135, 136, 112, 1777, 1778, 1779, 532, 534, 535,
+                                                    616, 617, 1103, 1104, 628, 1590, 1591, 1607)
+
 TEMPLATES = {
     "sv": (
+        ("recommend1", tr('rewards.recommended_1', 'Recommended (1 of 2)'),
+         RECOMMENDED_BALLS + (1904, 1905, 1906, 1907, 1908) + (645,) + RECOMMENDED_SHARDS),
+        ("recommend2", tr('rewards.recommended_2', 'Recommended (2 of 2)'),
+         RECOMMENDED_MINTS + tuple(range(169, 175)) + (53, 795, 796, 1606, 581, 1128)),
+        ("legendary", tr('rewards.legendary_bundle', 'Plates and legendary items'), LEGENDARY_ITEMS),
         ("training", tr('rewards.training_bundle_514868', 'Training bundle'),
          (1128, 50, 45, 46, 47, 49, 52, 48) + tuple(range(169, 175)) + (51, 53, 795, 796, 645, 1606)),
         ("mints", tr('rewards.mint_bundle_457074', 'Mint bundle'), tuple(range(1231, 1252))),
@@ -32,6 +50,14 @@ TEMPLATES = {
 }
 
 
+
+
+def default_rows(game: str) -> list[dict]:
+    """A fresh Tera Raid host's rewards: Recommended (1 of 2) at 100 each — the balls no shop sells,
+    the Herba Mystica, PP Max, both caps, both ability items and the Weighted Nugget. Empty where the
+    game has no such bundle (a Sword/Shield den keeps its own rewards)."""
+    items = dict((key, items) for key, _, items in TEMPLATES.get(game, ())).get("recommend1")
+    return [{"item_id": str(item), "quantity": "100"} for item in items or ()]
 
 
 def quantity_error(value: str) -> str | None:
@@ -65,7 +91,12 @@ class RewardPicker:
         ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.START)
         self.problem = t.text("", 12, t.RED)
         self.add = t.secondary_button(tr('rewards.add_reward_974066', 'Add reward'), self._add, "plus")
-        self.control = ft.Column([self.template_controls, self.problem, self.rows, self.add],
+        self.clear = t.secondary_button(tr('rewards.clear_rewards', 'Clear'), self._clear, "close",
+                                        tooltip=tr('rewards.clear_rewards_tip',
+                                                   'Take every reward row off: the raid keeps its own rewards'))
+        # Clear is handed to the card's header as its trailing control (gui/views/games.py); Add stays
+        # under the rows.
+        self.control = ft.Column([self.template_controls, self.problem, self.rows, ft.Row([self.add])],
                                  spacing=10, tight=True)
         self._render(update=False)
 
@@ -108,7 +139,7 @@ class RewardPicker:
             quantity = quantities.pop()
             if quantity_error(quantity) is None:
                 return quantity
-        return "50"
+        return "100"
 
     def _set(self, index: int, key: str, value: str) -> None:
         self.value[index][key] = value
@@ -179,6 +210,15 @@ class RewardPicker:
         text = event.control.value
         t.mark_invalid(event.control, bool(quantity_error(text)))
         self._set(index, "quantity", text)
+
+    def _clear(self, _event=None) -> None:
+        """Every reward row off in one press: the raid keeps its own rewards, an empty list."""
+        if not self.value:
+            return
+        self.value = []
+        self.template = "custom"
+        self.on_change([])
+        self._render()
 
     def _add(self, _event) -> None:
         if len(self.value) < self.max_rows and (self.den_of is None or self.den):
