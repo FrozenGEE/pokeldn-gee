@@ -3817,6 +3817,241 @@
      "nickname": "飄綿綿"
     }
    }
+  },
+  {
+   "species": 999,
+   "level": 5,
+   "version": "ZA",
+   "key": "EncounterGift9a|ZA|999|0|30033|Gift Encounter",
+   "kind": "gift",
+   "ot": "Thelo",
+   "nickname": "Chestly",
+   "names": {
+    "1": {
+     "ot": "セロ",
+     "nickname": "はこいり"
+    },
+    "2": {
+     "ot": "Thelo",
+     "nickname": "Chestly"
+    },
+    "3": {
+     "ot": "Thélo",
+     "nickname": "Trésor"
+    },
+    "4": {
+     "ot": "Petens",
+     "nickname": "Bauletto"
+    },
+    "5": {
+     "ot": "Will",
+     "nickname": "Schätzchen"
+    },
+    "6": {
+     "ot": "Thelo",
+     "nickname": "Chestly"
+    },
+    "7": {
+     "ot": "Thelo",
+     "nickname": "Tesorina"
+    },
+    "9": {
+     "ot": "法才",
+     "nickname": "千金"
+    },
+    "10": {
+     "ot": "法才",
+     "nickname": "千金"
+    }
+   }
+  },
+  {
+   "species": 448,
+   "level": 50,
+   "version": "ZA",
+   "key": "EncounterGift9a|ZA|448|0|30026|Gift Encounter",
+   "kind": "gift",
+   "ot": "Korrina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "コルニ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Korrina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Cornélia",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Ornella",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Connie",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Korrina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Corelia",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "可尔妮",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "可爾妮",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 670,
+   "level": 72,
+   "version": "ZA",
+   "key": "EncounterGift9a|ZA|670|5|30026|Gift Encounter",
+   "kind": "gift",
+   "ot": "AZ",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ＡＺ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "AZ",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "A.Z.",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "AZ",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Azett",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "AZ",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "A. Z.",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "ＡＺ",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "ＡＺ",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 801,
+   "level": 80,
+   "version": "ZA",
+   "key": "EncounterGift9a|ZA|801|0|30035|Gift Encounter",
+   "kind": "gift",
+   "ot": "Jett",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ジェット",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Jett",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Bridjet",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Aviona",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Jette",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Jett",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Viona",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "捷朵",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "捷朵",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 618,
+   "level": 38,
+   "version": "ZA",
+   "key": "EncounterGift9a|ZA|618|1|30028|Gift Encounter",
+   "kind": "gift",
+   "ot": "Terri",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "グラウン",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Terri",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Gad",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Terrence",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Terry",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Terri",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Terry",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "帝尚",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "帝尚",
+     "nickname": ""
+    }
+   }
   }
  ]
 }

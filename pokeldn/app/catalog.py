@@ -878,10 +878,10 @@ def _with_npc_trades(game: Game) -> Game:
     field = replace(offer, kind="npctrade")
     npc = replace(host, key=f"{game.key}-npc-trades", name=tr('catalog.npc_trades', 'NPC Pokemon'),
                   summary=tr('catalog.npc_trades_summary',
-                             "The Pokemon this game's NPCs trade: pick them, then start the host; each "
-                             "trade hands one over."),
+                             "The Pokemon this game's NPCs trade or give away: pick them, then start "
+                             "the host; each one is handed over."),
                   steps=(tr('catalog.npc_trades_steps',
-                            'Pick the trades to hand over, then start the host; each trade hands one over.'),),
+                            'Pick the NPC Pokemon to hand over, then start the host; each one is handed over.'),),
                   fields=tuple(field if f is offer else f for f in host.fields),
                   activity="npc", variant=())
     return replace(game, tools=game.tools + (npc,))

@@ -1,6 +1,7 @@
-"""NPC交换: the in-game trades a game offers, as a queue a trade host hands over (PKHeX's trade
-encounters). Laid out like the Mystery Gift card: the queue, a search, version chips and one card a
-trade; a click makes the Pokemon with the NPC's own record and queues it."""
+"""NPC交换: the in-game trades a game offers, and the Pokemon its NPCs hand over for nothing, as a
+queue a trade host hands over (PKHeX's trade and gift encounters). Laid out like the Mystery Gift
+card: the queue, a search, version chips and one card each; a click makes the Pokemon with the
+NPC's own record and queues it."""
 import json
 import threading
 from pathlib import Path
@@ -276,6 +277,12 @@ class NpcTradePicker:
         self.more.visible = len(shown) > self.shown
         self.render_queue()
 
+    def _line(self, row: dict) -> str:
+        """Level, version and, for one an NPC hands over without a trade, that it is a gift."""
+        line = tr('npc_trades.line', 'Lv {value0} · {value1}', value0=row.get("level", 0),
+                  value1=version_name(str(row.get("version") or "")))
+        return f"{line} · {tr('npc_trades.gift', 'gift')}" if row.get("kind") == "gift" else line
+
     def _row_name(self, row: dict, key: str) -> str:
         """The trade's trainer (or nickname) as the chosen language's game names it."""
         names = row.get("names") or {}
@@ -288,8 +295,7 @@ class NpcTradePicker:
             Sprite(self.app, species, False, size=MINI).control,
             ft.Column([t.text(self._species_name(species), 13, weight=ft.FontWeight.W_600, max_lines=1,
                               overflow=ft.TextOverflow.ELLIPSIS),
-                       t.text(tr('npc_trades.line', 'Lv {value0} · {value1}', value0=row.get("level", 0),
-                                 value1=version_name(str(row.get("version") or ""))), 12, t.MUTED, max_lines=1,
+                       t.text(self._line(row), 12, t.MUTED, max_lines=1,
                               overflow=ft.TextOverflow.ELLIPSIS),
                        t.text(tr('npc_trades.trainer_line', 'OT {value0}', value0=self._row_name(row, "ot")),
                               11, t.FAINT, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
