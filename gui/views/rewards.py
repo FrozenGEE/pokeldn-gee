@@ -21,6 +21,15 @@ RECOMMENDED_MINTS = tuple(range(1231, 1252))
 LEGENDARY_ITEMS = (tuple(range(298, 314)) + (644,) + (135, 136, 112, 1777, 1778, 1779) + (1103, 1104)
                   + (2406, 2407, 2408))   # Ogerpon's three masks
 
+# The 56 items a Scarlet/Violet battle can hand a Pokemon, in one order: the plain bundle's 40
+# first, then Metronome, Shell Bell and the rest of the tricks.
+BATTLE_ITEMS = ((214, 219, 220, 232, 234) + tuple(range(265, 274))
+                + (275, 281, 287, 297, 326, 538, 540, 541, 542, 547, 639, 640, 650)
+                + tuple(range(1118, 1124)) + tuple(range(1880, 1887))
+                + (277, 253, 217, 213, 296, 544, 286, 648, 649, 545, 546, 846, 880, 295, 278, 279))
+WEATHER_ITEMS = (282, 283, 284, 285, 879)   # Icy, Smooth, Heat, Damp Rock and the Terrain Extender
+SEED_ITEMS = (881, 882, 883, 884)           # the four terrain seeds
+
 TEMPLATES = {
     "sv": (
         ("recommend1", tr('rewards.recommended_1', 'Recommended (1 of 2)'),
@@ -31,17 +40,11 @@ TEMPLATES = {
         ("training", tr('rewards.training_bundle_514868', 'Training bundle'),
          (1128, 50, 45, 46, 47, 49, 52, 48) + tuple(range(169, 175)) + (51, 53, 795, 796, 645, 1606)),
         ("mints", tr('rewards.mint_bundle_457074', 'Mint bundle'), tuple(range(1231, 1252))),
-        ("battle", tr('rewards.battle_item_bundle_6c7167', 'Battle item bundle'),
-         (214, 219, 220, 232, 234) + tuple(range(265, 274)) + (275, 281, 287, 297, 326, 538, 540, 541, 542, 547,
-          639, 640, 650) + tuple(range(1118, 1124)) + tuple(range(1880, 1887))),
-        # The fighting items the plain bundle above leaves out: Metronome and Shell Bell first,
-        # then the tricks a raid boss rarely hands over but a hosted raid may.
-        ("battle_plus", tr('rewards.battle_item_bundle_extras_2c8f41', 'Battle item bundle (extras)'),
-         (277, 253, 217, 213, 296, 544, 286, 648, 649, 545, 546, 846, 880, 295, 278, 279)),
-        # The four weather rocks and the Terrain Extender: the items that decide how long a field lasts.
-        ("weather", tr('rewards.weather_rock_bundle_9a3d07', 'Weather rock bundle'),
-         (282, 283, 284, 285, 879)),
-        ("seeds", tr('rewards.terrain_seed_bundle_4f1b62', 'Terrain seed bundle'), (881, 882, 883, 884)),
+        # The 56 battle items in two presets: 45 fit one, so the last 11 ride with the weather rocks
+        # and the terrain seeds rather than in bundles of their own.
+        ("battle", tr('rewards.battle_item_bundle_6c7167', 'Battle item bundle'), BATTLE_ITEMS[:45]),
+        ("battle2", tr('rewards.battle_item_bundle_extras_2c8f41', 'Battle item bundle (continued)'),
+         BATTLE_ITEMS[45:] + WEATHER_ITEMS + SEED_ITEMS),
         # One item per type: the 18 that boost a move of their own type by 20%.
         ("type_boost", tr('rewards.type_boost_bundle_7d20c9', 'Type-boost item bundle'),
          (222, 233, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 2401)),
