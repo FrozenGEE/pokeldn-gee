@@ -13,7 +13,7 @@ from pokeldn.app.paths import DATA
 
 BUNDLED = Path(__file__).resolve().parent / "bundled" / "icons.zip"
 # The bundle is unpacked once; a later build with a newer archive uses another name.
-MARKER = "bundled-icons-2"
+MARKER = "bundled-icons-3"
 STAMP = DATA / "sprites" / MARKER
 
 

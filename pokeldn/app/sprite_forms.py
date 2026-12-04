@@ -53,6 +53,10 @@ FORM_SPRITES = {
     (386, 1): 10001, (386, 2): 10002, (386, 3): 10003,
     (412, 1): "412-sandy", (412, 2): "412-trash", (413, 1): 10004, (413, 2): 10005,
     (483, 1): 10245, (484, 1): 10246, (492, 1): 10006,
+    # Floette's flower colours, and form 5, AZ's Eternal Flower, whose sprite only PokeAPI's shiny folder
+    # names; the bundle supplies the plain one under the same name.
+    (670, 1): "670-yellow", (670, 2): "670-orange", (670, 3): "670-blue", (670, 4): "670-white",
+    (670, 5): "670-eternalflower",
     # Pikachu's game index 8 is the Let's Go partner, not the World Cap (9).
     (25, 1): 10094, (25, 2): 10095, (25, 3): 10096, (25, 4): 10097,
     (25, 5): 10098, (25, 6): 10099, (25, 7): 10148, (25, 9): 10160,

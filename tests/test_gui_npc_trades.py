@@ -30,5 +30,29 @@ def test_a_gift_keeps_the_npcs_own_name_in_every_language():
         assert {str(language) for language in npc_trades.LANGS} <= set(names)
 
 
+def test_the_eternal_flower_floette_keeps_its_form():
+    floette = [row for row in npc_trades.trades("za") if row["species"] == 670][0]
+    assert floette["form"] == 5        # AZ's Eternal Flower, not the red one
+
+
+def test_a_form_is_drawn_from_its_own_sprite():
+    """A card of a form shows the form's sprite, which the bundled icons have to carry."""
+    import zipfile
+    from pokeldn.app.sprite_forms import sprite_key
+
+    assert sprite_key(670, 5) == "670-eternalflower"
+    with zipfile.ZipFile(npc_trades.__file__.rsplit("gui", 1)[0] + "pokeldn_mod/bundled/icons.zip") as archive:
+        assert "sprites/normal/670-eternalflower.png" in archive.namelist()
+
+
+def test_a_form_names_the_pokemon_with_the_form():
+    """A trade of a form reads "Floette (Eternal)" rather than "Floette", in the pack's own parentheses."""
+    from types import SimpleNamespace
+
+    picker = SimpleNamespace(names={670: "Floette"}, forms={(670 << 8) | 5: "Eternal"})
+    assert npc_trades.NpcTradePicker._species_name(picker, 670, 5) == "Floette (Eternal)"
+    assert npc_trades.NpcTradePicker._species_name(picker, 670) == "Floette"
+
+
 def test_the_five_games_keep_their_trade_counts():
     assert [len(npc_trades.trades(game)) for game in ("frlg", "swsh", "bdsp", "sv", "za")] == [19, 22, 4, 33, 10]

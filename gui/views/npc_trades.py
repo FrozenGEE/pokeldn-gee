@@ -115,6 +115,8 @@ class NpcTradePicker:
         self.values = [dict(v) for v in command.offers(value)[:self.limit] if v.get("file")]
         self.rows = trades(game)
         self.names: dict[int, str] = {}
+        # Form names keyed (species << 8) | form: a trade of a form is named for it (Floette's Eternal Flower).
+        self.forms: dict[int, str] = {}
         self.shown = PAGE
         self.version = ""       # the version chip; "" is all of them
         self.busy = False
@@ -182,14 +184,22 @@ class NpcTradePicker:
 
     # The queue and the cards
 
-    def _species_name(self, species: int) -> str:
-        return translate(self.names.get(species, str(species)))
+    def _species_name(self, species: int, form: int = 0) -> str:
+        name = translate(self.names.get(species, str(species)))
+        form_name = self.forms.get((species << 8) | form) if form else None
+        if not form_name:
+            return name
+        return tr('npc_trades.form_name', '{value0} ({value1})', value0=name, value1=translate(form_name))
 
     def _load_names(self) -> None:
         try:
             self.names = {n["id"]: n["name"] for n in SERVICE.names(self.game, "species")}
         except Exception:      # a name is not worth the card
             self.names = {}
+        try:
+            self.forms = {n["id"]: n["name"] for n in SERVICE.names(self.game, "forms")}
+        except Exception:      # a card without its form's name still names the Pokemon
+            self.forms = {}
 
     def _language(self, code: int) -> None:
         self.language = code if code in LANGS else 2
@@ -265,8 +275,8 @@ class NpcTradePicker:
         if self.version and str(row.get("version") or "") != self.version:
             return False
         words = self.search.value.casefold().split()
-        hay = " ".join([self._species_name(int(row.get("species") or 0)), str(row.get("level", "")),
-                        version_name(str(row.get("version") or ""))]).casefold()
+        hay = " ".join([self._species_name(int(row.get("species") or 0), int(row.get("form") or 0)),
+                        str(row.get("level", "")), version_name(str(row.get("version") or ""))]).casefold()
         return all(word in hay for word in words)
 
     def render(self) -> None:
@@ -290,10 +300,11 @@ class NpcTradePicker:
 
     def _card(self, row: dict) -> ft.Control:
         species = int(row.get("species") or 0)
+        form = int(row.get("form") or 0)
         disabled = self.busy or len(self.values) >= self.limit
         return ft.Container(ft.Row([
-            Sprite(self.app, species, False, size=MINI).control,
-            ft.Column([t.text(self._species_name(species), 13, weight=ft.FontWeight.W_600, max_lines=1,
+            Sprite(self.app, species, False, size=MINI, form=form).control,
+            ft.Column([t.text(self._species_name(species, form), 13, weight=ft.FontWeight.W_600, max_lines=1,
                               overflow=ft.TextOverflow.ELLIPSIS),
                        t.text(self._line(row), 12, t.MUTED, max_lines=1,
                               overflow=ft.TextOverflow.ELLIPSIS),
@@ -324,7 +335,8 @@ class NpcTradePicker:
         legal = bool(value.get("legal", True))
         return ft.Container(ft.Row([
             t.text(f"{number}.", 13, t.BLUE, weight=ft.FontWeight.W_700, width=24),
-            Sprite(self.app, species, bool(value.get("shiny")), size=MINI).control,
+            Sprite(self.app, species, bool(value.get("shiny")), size=MINI,
+                   form=int(value.get("form") or 0)).control,
             ft.Column([t.text(value.get("summary", self._species_name(species)), 13, weight=ft.FontWeight.W_600,
                               max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
                        t.badge(tr('npc_trades.legal', 'Legal') if legal else tr('npc_trades.not_legal', 'Not legal'),
@@ -339,7 +351,7 @@ class NpcTradePicker:
 
     def _summary(self, reply: dict) -> str:
         """The queue line in the pack's words: species, level, nature, ability, ball and item."""
-        parts = [self._species_name(int(reply.get("species_id") or 0))]
+        parts = [self._species_name(int(reply.get("species_id") or 0), int(reply.get("form") or 0))]
         if reply.get("shiny"):
             parts.append(tr('presentation.shiny', 'shiny'))
         parts.append(tr('npc_trades.summary_level', 'level {value0}', value0=reply.get("level", "")))
@@ -383,8 +395,8 @@ class NpcTradePicker:
                         edited["file"] = SERVICE.keep(self.game, edited)
                         reply = edited
                 entry = {"file": reply["file"], "summary": self._summary(reply),
-                         "species": reply["species_id"], "shiny": reply["shiny"], "legal": reply["legal"],
-                         "options": {}}
+                         "species": reply["species_id"], "form": reply.get("form", 0), "shiny": reply["shiny"],
+                         "legal": reply["legal"], "options": {}}
             except Exception as exc:      # noqa: BLE001  - the card says why
                 entry, error = None, error_message(exc) or str(exc)
 

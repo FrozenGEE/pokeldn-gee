@@ -1706,6 +1706,7 @@
   },
   {
    "species": 103,
+   "form": 1,
    "level": 15,
    "version": "SWSH",
    "key": "EncounterTrade8|SWSH|103|1|30001|In-game Trade",
@@ -1752,6 +1753,7 @@
   },
   {
    "species": 105,
+   "form": 1,
    "level": 15,
    "version": "SWSH",
    "key": "EncounterTrade8|SWSH|105|1|30001|In-game Trade",
@@ -3450,6 +3452,7 @@
   },
   {
    "species": 194,
+   "form": 1,
    "level": 8,
    "version": "SV",
    "key": "EncounterTrade9|SV|194|1|30001|In-game Trade",
@@ -3496,6 +3499,7 @@
   },
   {
    "species": 128,
+   "form": 1,
    "level": 50,
    "version": "SV",
    "key": "EncounterTrade9|SV|128|1|30001|In-game Trade",
@@ -3542,6 +3546,7 @@
   },
   {
    "species": 52,
+   "form": 1,
    "level": 21,
    "version": "SV",
    "key": "EncounterTrade9|SV|52|1|30001|In-game Trade",
@@ -3728,6 +3733,7 @@
   },
   {
    "species": 79,
+   "form": 1,
    "level": 30,
    "version": "ZA",
    "key": "EncounterTrade9a|ZA|79|1|30001|Trade Encounter",
@@ -3774,6 +3780,7 @@
   },
   {
    "species": 26,
+   "form": 1,
    "level": 64,
    "version": "ZA",
    "key": "EncounterTrade9a|ZA|26|1|30001|Trade Encounter",
@@ -3914,6 +3921,7 @@
   },
   {
    "species": 670,
+   "form": 5,
    "level": 72,
    "version": "ZA",
    "key": "EncounterGift9a|ZA|670|5|30026|Gift Encounter",
@@ -4008,6 +4016,7 @@
   },
   {
    "species": 618,
+   "form": 1,
    "level": 38,
    "version": "ZA",
    "key": "EncounterGift9a|ZA|618|1|30028|Gift Encounter",
