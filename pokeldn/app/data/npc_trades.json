@@ -1703,6 +1703,98 @@
      "nickname": "直線"
     }
    }
+  },
+  {
+   "species": 103,
+   "level": 15,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|103|1|30001|In-game Trade",
+   "ot": "Regina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チホコ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Régiona",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Regionalia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Regine",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tatiana",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "易蒂",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "易蒂",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 105,
+   "level": 15,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|105|1|30001|In-game Trade",
+   "ot": "Regina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チホコ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Régiona",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Regionalia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Regine",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tatiana",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "易蒂",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "易蒂",
+     "nickname": ""
+    }
+   }
   }
  ],
  "bdsp": [
@@ -3225,6 +3317,190 @@
      "nickname": ""
     }
    }
+  },
+  {
+   "species": 93,
+   "level": 25,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|93|0|30001|In-game Trade",
+   "ot": "Blossom",
+   "nickname": "Hauntikins",
+   "names": {
+    "1": {
+     "ot": "サキねえ",
+     "nickname": "ちみちゃん"
+    },
+    "2": {
+     "ot": "Blossom",
+     "nickname": "Hauntikins"
+    },
+    "3": {
+     "ot": "Electra",
+     "nickname": "Spectrounet"
+    },
+    "4": {
+     "ot": "Harriet",
+     "nickname": "Babau"
+    },
+    "5": {
+     "ot": "Polla",
+     "nickname": "Spectra"
+    },
+    "6": {
+     "ot": "Blossom",
+     "nickname": "Hauntikins"
+    },
+    "7": {
+     "ot": "Estrella",
+     "nickname": "Umbra"
+    },
+    "9": {
+     "ot": "纱希姐",
+     "nickname": "智美"
+    },
+    "10": {
+     "ot": "紗希姐",
+     "nickname": "智美"
+    }
+   }
+  },
+  {
+   "species": 194,
+   "level": 8,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|194|1|30001|In-game Trade",
+   "ot": "Rika",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チリ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Rika",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Cayenn",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Capsi",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Cay",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Rika",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Cayena",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "辛俐",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "辛俐",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 128,
+   "level": 50,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|128|1|30001|In-game Trade",
+   "ot": "Nemona",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ネモ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Nemona",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Menzi",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Nemi",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Nemila",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Nemona",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Mencía",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "妮莫",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "妮莫",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 52,
+   "level": 21,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|52|1|30001|In-game Trade",
+   "ot": "Salvatore",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "セイジ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Salvatore",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Salvio",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Salvis",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Salvatore",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Salvatore",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Silvio",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "赛吉",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "賽吉",
+     "nickname": ""
+    }
+   }
   }
  ],
  "za": [
@@ -3363,6 +3639,98 @@
     "10": {
      "ot": "斐岳",
      "nickname": "利歐寶"
+    }
+   }
+  },
+  {
+   "species": 79,
+   "level": 30,
+   "version": "ZA",
+   "key": "EncounterTrade9a|ZA|79|1|30001|Trade Encounter",
+   "ot": "Quille",
+   "nickname": "Spicy",
+   "names": {
+    "1": {
+     "ot": "トランキー",
+     "nickname": "スパイス"
+    },
+    "2": {
+     "ot": "Quille",
+     "nickname": "Spicy"
+    },
+    "3": {
+     "ot": "Kylian",
+     "nickname": "Piment"
+    },
+    "4": {
+     "ot": "Quilliam",
+     "nickname": "Spezia"
+    },
+    "5": {
+     "ot": "Tranquillo",
+     "nickname": "Picanto"
+    },
+    "6": {
+     "ot": "Quille",
+     "nickname": "Spicy"
+    },
+    "7": {
+     "ot": "Plácido",
+     "nickname": "Riquiño"
+    },
+    "9": {
+     "ot": "佑哉",
+     "nickname": "香料"
+    },
+    "10": {
+     "ot": "佑哉",
+     "nickname": "香料"
+    }
+   }
+  },
+  {
+   "species": 26,
+   "level": 64,
+   "version": "ZA",
+   "key": "EncounterTrade9a|ZA|26|1|30001|Trade Encounter",
+   "ot": "Griddella",
+   "nickname": "Floffy",
+   "names": {
+    "1": {
+     "ot": "クレープ",
+     "nickname": "ふわふわ"
+    },
+    "2": {
+     "ot": "Griddella",
+     "nickname": "Floffy"
+    },
+    "3": {
+     "ot": "Rozell",
+     "nickname": "Raidoudou"
+    },
+    "4": {
+     "ot": "Suzette",
+     "nickname": "Sofficio"
+    },
+    "5": {
+     "ot": "Panca",
+     "nickname": "Fluffy"
+    },
+    "6": {
+     "ot": "Griddella",
+     "nickname": "Floffy"
+    },
+    "7": {
+     "ot": "Loli",
+     "nickname": "Panqueque"
+    },
+    "9": {
+     "ot": "可莉萍",
+     "nickname": "飘绵绵"
+    },
+    "10": {
+     "ot": "可莉萍",
+     "nickname": "飄綿綿"
     }
    }
   }
