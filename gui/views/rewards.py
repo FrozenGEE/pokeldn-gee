@@ -42,8 +42,8 @@ TEMPLATES = {
         ("mints", tr('rewards.mint_bundle_457074', 'Mint bundle'), tuple(range(1231, 1252))),
         # The 56 battle items in two presets: 45 fit one, so the last 11 ride with the weather rocks
         # and the terrain seeds rather than in bundles of their own.
-        ("battle", tr('rewards.battle_item_bundle_6c7167', 'Battle item bundle'), BATTLE_ITEMS[:45]),
-        ("battle2", tr('rewards.battle_item_bundle_extras_2c8f41', 'Battle item bundle (continued)'),
+        ("battle", tr('rewards.battle_item_bundle_6c7167', 'Battle item bundle (1 of 2)'), BATTLE_ITEMS[:45]),
+        ("battle2", tr('rewards.battle_item_bundle_extras_2c8f41', 'Battle item bundle (2 of 2)'),
          BATTLE_ITEMS[45:] + WEATHER_ITEMS + SEED_ITEMS),
         # One item per type: the 18 that boost a move of their own type by 20%.
         ("type_boost", tr('rewards.type_boost_bundle_7d20c9', 'Type-boost item bundle'),
