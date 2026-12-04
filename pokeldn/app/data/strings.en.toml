@@ -1319,7 +1319,7 @@
 "npc_trades.any_item" = "Any"
 "npc_trades.choose" = "Choose up to {value0} trades; the host hands them over in this order."
 "npc_trades.clear_item" = "Clear"
-"npc_trades.count" = "{value0} of {value1} trades"
+"npc_trades.count" = "{value0} of {value1}"
 "npc_trades.gift" = "gift"
 "npc_trades.held_item" = "Held item"
 "npc_trades.held_item_help" = "Every trade handed over carries this item. Any leaves it with the NPC record’s own."

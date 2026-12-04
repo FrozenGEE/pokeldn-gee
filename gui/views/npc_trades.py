@@ -272,7 +272,7 @@ class NpcTradePicker:
     def render(self) -> None:
         shown = [row for row in self.rows if self._matches(row)]
         self.tiles.set([self._card(row) for row in shown[:self.shown]])
-        self.count.value = tr('npc_trades.count', '{value0} of {value1} trades', value0=len(shown),
+        self.count.value = tr('npc_trades.count', '{value0} of {value1}', value0=len(shown),
                               value1=len(self.rows))
         self.more.visible = len(shown) > self.shown
         self.render_queue()
