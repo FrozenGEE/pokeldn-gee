@@ -33,6 +33,21 @@ TEMPLATES = {
         ("battle", tr('rewards.battle_item_bundle_6c7167', 'Battle item bundle'),
          (214, 219, 220, 232, 234) + tuple(range(265, 274)) + (275, 281, 287, 297, 326, 538, 540, 541, 542, 547,
           639, 640, 650) + tuple(range(1118, 1124)) + tuple(range(1880, 1887))),
+        # The fighting items the plain bundle above leaves out: Metronome and Shell Bell first,
+        # then the tricks a raid boss rarely hands over but a hosted raid may.
+        ("battle_plus", tr('rewards.battle_item_bundle_extras_2c8f41', 'Battle item bundle (extras)'),
+         (277, 253, 217, 213, 296, 544, 286, 648, 649, 545, 546, 846, 880, 295, 278, 279)),
+        # The four weather rocks and the Terrain Extender: the items that decide how long a field lasts.
+        ("weather", tr('rewards.weather_rock_bundle_9a3d07', 'Weather rock bundle'),
+         (282, 283, 284, 285, 879)),
+        ("seeds", tr('rewards.terrain_seed_bundle_4f1b62', 'Terrain seed bundle'), (881, 882, 883, 884)),
+        # One item per type: the 18 that boost a move of their own type by 20%.
+        ("type_boost", tr('rewards.type_boost_bundle_7d20c9', 'Type-boost item bundle'),
+         (222, 233, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 2401)),
+        # The utility items the fighting bundles leave out: the EV weights, Zoom Lens, Destiny Knot,
+        # Sticky Barb and the two items only a Latias or a Pikachu makes use of.
+        ("utility", tr('rewards.utility_item_bundle_c1a7d3', 'Utility item bundle'),
+         (225, 236, 276, 280, 288, 289, 290, 291, 292, 293, 294)),
         # Every held berry but the EV-lowering ones, Oran and the six that cure one status.
         ("berries", tr('rewards.berry_bundle_985a0f', 'Berry bundle'),
          (154, 157, 158) + tuple(range(159, 164)) + tuple(range(184, 213)) + (686, 687, 688)),
