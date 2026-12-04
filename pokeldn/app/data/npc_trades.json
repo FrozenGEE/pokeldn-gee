@@ -1795,6 +1795,90 @@
      "nickname": ""
     }
    }
+  },
+  {
+   "species": 52,
+   "level": 18,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|52|0|30001|Lv18|Mattia",
+   "ot": "Mattia",
+   "nickname": "Cash",
+   "names": {
+    "1": {
+     "ot": "ジョバンニ",
+     "nickname": "コバン"
+    },
+    "2": {
+     "ot": "Mattia",
+     "nickname": "Cash"
+    },
+    "3": {
+     "ot": "Charlie",
+     "nickname": "Duchat"
+    },
+    "4": {
+     "ot": "Giovannino",
+     "nickname": "Monetino"
+    },
+    "5": {
+     "ot": "Giorgio",
+     "nickname": "Münzibal"
+    },
+    "7": {
+     "ot": "Juanjo",
+     "nickname": "Mone"
+    },
+    "9": {
+     "ot": "乔邦尼",
+     "nickname": "金小判"
+    },
+    "10": {
+     "ot": "喬班尼",
+     "nickname": "金小判"
+    }
+   }
+  },
+  {
+   "species": 122,
+   "level": 40,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|122|0|30001|Lv40|Edmund",
+   "ot": "Edmund",
+   "nickname": "Mymo",
+   "names": {
+    "1": {
+     "ot": "タナベ",
+     "nickname": "バリさん"
+    },
+    "2": {
+     "ot": "Edmund",
+     "nickname": "Mymo"
+    },
+    "3": {
+     "ot": "Jared",
+     "nickname": "Kantomime"
+    },
+    "4": {
+     "ot": "Mimmo",
+     "nickname": "Mr. Mimmo"
+    },
+    "5": {
+     "ot": "Dominic",
+     "nickname": "Timo"
+    },
+    "7": {
+     "ot": "Alexei",
+     "nickname": "Sr. Mimo"
+    },
+    "9": {
+     "ot": "田边",
+     "nickname": "巴里"
+    },
+    "10": {
+     "ot": "田邊",
+     "nickname": "巴里桑"
+    }
+   }
   }
  ],
  "bdsp": [
