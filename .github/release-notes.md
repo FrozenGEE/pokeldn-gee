@@ -1,11 +1,15 @@
-# pokeldn 0.69.6
+# pokeldn 0.69.16
 
 This desktop app trades with seven Pokemon game families on a Switch or Switch 2
 through an ESP32 radio connected by USB. Nothing is installed on the console.
 
 ## What is new
 
-- Android: the app opens again after an update. Since 0.65 an updated app could stay on "The interface has not started"; it now starts with a fresh copy of its screens. A fresh install was not affected.
+- Merged upstream 0.69.6 through 0.69.15 and kept this build's own features: the single game picker for FireRed and LeafGreen, a name the game refuses is cut instead of the Pokemon being refused, and PKHeX.Core 26.12.2 with Legends Z-A's Spewpa and Vivillon gifts.
+- Deoxys shows the form its own version has in FireRed and LeafGreen, and a pasted `Deoxys-Attack` or `Deoxys-Defense` keeps that form.
+- A queued run starts with the tool and the settings it was queued with.
+- A manual backup keeps all three of its automatic snapshots when it is saved or cancelled.
+- The games page rebuilds less: a command preview is built when it opens, and each sprite is decoded once.
 
 The radio firmware stays at 1.12.0; the controller firmware stays at 1.3.0.
 
