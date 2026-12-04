@@ -35,7 +35,7 @@ the window and maximizes on double-click.
 | system | steps |
 |---|---|
 | macOS | unsigned: open once, close the warning, then System Settings, Privacy & Security, Open Anyway |
-| Windows | extract the zip and run `pokeldn.exe`, `_internal` beside it; SmartScreen: More info, Run anyway. No COM port: [Windows USB drivers](#windows-usb-drivers) |
+| Windows | extract the zip and run `pokeldn.exe`, `_internal` beside it; SmartScreen: More info, Run anyway. "Bad Image" naming a DLL, status `0xc0e90002`: Smart App Control refuses the build's unsigned files; it is all or nothing, so Windows Security, App & browser control, Smart App Control, Off. No COM port: [Windows USB drivers](#windows-usb-drivers) |
 | Linux | GTK 3 and libsecret; `sudo usermod -aG dialout $USER` (`uucp` on Arch), then log in again. See [Linux serial ports](#linux-serial-ports) |
 
 With no usable `prod.keys`, the app opens on a welcome that asks for one; Esc or Later closes it. Once
@@ -222,7 +222,9 @@ edited one game at a time; the IDs are as that game shows them. A game never edi
 trainer. A game sold as two versions lists each version (FireRed and LeafGreen, Sword and Shield, and the
 rest), so two saves of one game keep their own trainers; a version never edited keeps its game's trainer.
 When the two versions differ, that game's tools show Your game beside Hosts and Joins, and a run uses the
-picked version's trainer. `settings.json` holds the switch as `per_game_trainer`, the values as
+picked version's trainer. A tool whose launcher takes `--version` (FireRed and LeafGreen Trade (Host) and
+Mystery Gift) always shows Your game, its only version picker: the pick is that launcher's `--version`, the
+builder's version and its encounters, and Deoxys's sprite, and it holds for every tool of the game. `settings.json` holds the switch as `per_game_trainer`, the values as
 `game_trainers`, game or version key to the fields that differ, and each game's picked version as `played`. `Settings.own(game)` is the trainer a game sees; `Settings.ids`,
 `Settings.name`, `Settings.trainer` and the launch tokens `{ot}`, `{tid}`, `{sid}`, `{language}`,
 `{gender}` read through it (`tests/test_gui_catalog.py`). Find mine on a game takes the newest trainer
@@ -281,7 +283,7 @@ first.
 ## Backup and restore
 
 Settings, Storage, Back up writes one zip (`pokeldn.app.backup`) with `pokeldn-backup.json` and these
-folders; Restore reads one back.
+folders; Restore reads one back. The Back up action leaves the automatic restore snapshots intact.
 
 | folder in the zip | from |
 |---|---|
@@ -343,7 +345,7 @@ IDs are kept, and the run omits `--fresh-pid`.
 | nothing to Let's Go | HOME only takes from it |
 | eggs; FireRed/LeafGreen Pokemon with an item or HM move | HOME's FireRed/LeafGreen screen |
 | species or form absent | destination's personal table |
-| Legends Z-A records out | PKHeX.Core 26.10.18 has no route |
+| Legends Z-A records out | PKHeX.Core 26.12.2 has no route |
 
 The box lists every banked Pokemon with a search over its summary (as shown and in English: species,
 nickname, nature, ability, ball) and its game's name, a sort (newest, oldest, Pokedex number, name),
@@ -402,6 +404,23 @@ Settings, Advanced, Import non-legal Pokemon into the bank (`Settings.bank_illeg
 sends `bank_illegal` with the helper's `import` request only. The import then keeps a record PKHeX
 flags, in its own format or after HOME's conversion, and the bank marks it Not legal. Moving it out of
 the bank or trading it still follows Allow non-legal Pokemon.
+
+### Names a game refuses
+
+A record whose only refusal is a name is cut until PKHeX accepts it (helper `RepairNames`), on a
+dropped file, a bank import, a move between games and a launcher's offer; each change is shown to the
+player and printed by the launcher.
+
+| refusal | repair |
+|---|---|
+| `OTLong`: the original trainer name is past `Legal.GetMaxLengthOT` | cut to the limit: 12 characters, 6 for a Japanese, Korean or Chinese language record |
+| `WordFilterTooManyNumbers_0` on the original trainer | digits after the fifth (fourth before Gen 6) dropped |
+| any nickname refusal | the nickname cleared to the species name |
+
+A Latin name of 7 to 12 characters on a Japanese-language record is `OTLong`; a player's Pokemon GO
+record was refused this way before the repair.
+The repair keeps the record unchanged when the cut name is still refused. A name typed in an editor
+is never cut. Under Allow non-legal Pokemon nothing is cut.
 
 ### The HOME tracker setting
 
@@ -699,6 +718,9 @@ a join. The board's backend prints `[link] waiting` once when the radio first ho
 `[link] joined` and `[link] left` on each station or link change (`pokeldn.ldn.show_link`, only in a
 run the app started; a radio plugin prints none).
 
+Stop and start waits for the current launcher to exit, then starts the tool selected when the
+button was pressed. Browsing to another tool during shutdown leaves that choice in place.
+
 ### When a run fails
 
 `pokeldn.app.failure` reads the run's lines and names one cause, with the page that fixes it:
@@ -760,6 +782,8 @@ The interface must stay smooth on a computer with a weak GPU or a software rende
 | a field grid built at width 0 re-lays itself, a walk of its subtree, at its first size event | a `Flow` starts at the width the last grid of its tile size measured |
 | an update or plugin-update check redrew the rail with a page update | it updates the rail alone |
 | a tool field's `on_change` fires per key | the value is stored at once; the settings save and the session panel's redraw run 0.25 s after the last key (`GamesView.settle`) |
+| a session-panel refresh rebuilt the checklist and action button and assembled the hidden launcher command | the checklist and button are reused until their contents change, and the command preview is assembled while visible |
+| validating a sprite and finding its visible bounds could decode it twice when sanitizing it changed its bytes | the cache uses one decode for both and saves cleaned older PNGs so their indexed bounds can be reused on the next launch |
 | Flet samples scroll and size events every 10 ms, each a message to Python | a faded list samples every 100 ms |
 | a Pokemon's More options asks PKHeX for its legal abilities, balls and encounters (0.6 to 0.9 s on an M4 for Scarlet/Violet and Sword/Shield), and drew four move boxes of 700 rows each: 2,700 controls in one patch | picking a species reads them ahead while the panel is shut; a searchable dropdown of 100 rows or more (`t.LAZY_FROM`) is drawn holding its value alone, and `t.fill` sends the whole list one box per patch once the form is on screen. More options adds 145 controls at once. A list that arrives on the box's first focus rebuilds the field and drops the typed keys |
 | a long list in one patch (a 122-Pokemon bank: 1,800 controls; the Pokedex grid; the GTS listings; More options with its four 700-row move lists) is laid out by the window in one frame, which freezes it, and a skeleton sent in the same frame never shows | `draw_in_steps` draws the list a slice a frame with `skeleton*` shapes standing for the rest, in the page's own layout; More options replaces its skeleton two parts a frame and fills its long lists one box a frame (`one_per_frame`) |

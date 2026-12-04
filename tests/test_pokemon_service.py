@@ -153,7 +153,8 @@ for line in sys.stdin:
     assert len({row["process"] for row in recorded}) == requests
     assert all(row["request"] == {"cmd": "check", "game": "pla", "fresh": True,
                                   "data": base64.b64encode(REFERENCE_RECORD).decode(),
-                                  "fields": {"ot_name": "HOST"}, "home_tracker": "empty", "allow_illegal": False} for row in recorded)
+                                  "fields": {"ot_name": "HOST"}, "repair": True, "home_tracker": "empty",
+                                  "allow_illegal": False} for row in recorded)
 
 
 @pytest.fixture(scope="module")

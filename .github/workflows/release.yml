@@ -2,11 +2,19 @@ name: Release
 
 # A tag v* builds the radio firmware, the desktop app for macOS, Windows and Linux, the Android
 # app and the iOS app, and publishes
-# them as a GitHub release. Running it by hand builds the same files as workflow artifacts only.
+# them as a GitHub release. A manual run also publishes when dispatched against a v* tag.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: Runner for macOS arm64 / iOS jobs (use self-hosted on your MacBook when GitHub hosted runners are congested)
+        type: choice
+        default: hosted
+        options:
+          - hosted
+          - self-hosted
 
 permissions:
   contents: write
@@ -15,6 +23,8 @@ jobs:
   # The suite on all three systems, the app's launch test included; nothing is published if it fails.
   check:
     uses: ./.github/workflows/check.yml
+    with:
+      macos_runner: ${{ inputs.macos_runner || 'hosted' }}
 
   firmware:
     runs-on: ubuntu-24.04
@@ -106,7 +116,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Flet's own CI builds its macOS client here; macos-14's rsync 2.6.9 fails Flutter's plugin copy.
+          # Icon Composer requires a macOS 26 hosted image or the local MacBook's Xcode.
           - os: macos-26
             asset: pokeldn-macos-arm64.zip
           - os: macos-26-intel
@@ -115,10 +125,13 @@ jobs:
             asset: pokeldn-windows-x64.zip
           - os: ubuntu-22.04
             asset: pokeldn-linux-x64.tar.gz
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-26' && inputs.macos_runner == 'self-hosted' && fromJSON('["self-hosted", "macOS", "ARM64"]') || matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/local-macos-python
+        if: runner.environment == 'self-hosted'
       - uses: actions/setup-python@v7
+        if: runner.environment == 'github-hosted'
         with:
           python-version: "3.13"
           cache: pip
@@ -240,9 +253,13 @@ jobs:
         run: python scripts/check_app.py dist/pokeldn/pokeldn.exe
       # SignPath Foundation signs pokeldn.exe, the PKHeX helper and Unicorn (.github/signpath/artifact-configuration.xml);
       # a fork without SIGNPATH_API_TOKEN ships unsigned. vars.SIGNPATH_POLICY switches to release-signing.
+      # SignPath refuses a run with any self-hosted job, so macos_runner=self-hosted ships Windows unsigned.
+      - name: Windows unsigned (self-hosted run)
+        if: runner.os == 'Windows' && inputs.macos_runner == 'self-hosted'
+        run: echo "::warning::macos_runner=self-hosted; SignPath accepts only GitHub-hosted runs, so this Windows build is unsigned."
       - name: Upload for signing (Windows)
         id: unsigned
-        if: runner.os == 'Windows' && env.SIGNPATH == 'true'
+        if: runner.os == 'Windows' && env.SIGNPATH == 'true' && inputs.macos_runner != 'self-hosted'
         env:
           SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
         uses: actions/upload-artifact@v7
@@ -269,6 +286,11 @@ jobs:
           Move-Item signed dist/pokeldn
           python scripts/check_app.py dist/pokeldn/pokeldn.exe
           gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/${{ steps.unsigned.outputs.artifact-id }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Delete unsigned upload on failure (Windows)
+        if: failure() && steps.unsigned.outcome == 'success'
+        run: gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/${{ steps.unsigned.outputs.artifact-id }}"
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Archive (macOS)
@@ -344,10 +366,13 @@ jobs:
   # The iOS app (examples/ios/README.md): unsigned, for AltStore or SideStore to sign on the phone.
   ios:
     # Xcode 26 or later: actool compiles the Icon Composer icon (gui/AppIcon.icon).
-    runs-on: macos-26
+    runs-on: ${{ inputs.macos_runner == 'self-hosted' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-26' }}
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/local-macos-python
+        if: runner.environment == 'self-hosted'
       - uses: actions/setup-python@v7
+        if: runner.environment == 'github-hosted'
         with:
           python-version: "3.13"
       # PKHeX compiled ahead of time for iOS (services/pkhex/Library.cs).

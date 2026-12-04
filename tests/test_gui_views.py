@@ -669,10 +669,10 @@ def test_start_on_another_tool_stops_the_running_session_then_starts(tmp_path, m
     first, second = (next(t for t in TOOLS if t.key == key) for key in ("swsh-join", "pla-host"))
     panel = SessionPanel.__new__(SessionPanel)
     panel.board_screen = types.SimpleNamespace(take=lambda line: False)
-    panel.__dict__.update(app=FakeApp(), games=SimpleNamespace(values={}, extra={}, visible=False, show_run_cards=lambda: None, panes=SimpleNamespace(show=lambda *a, **k: None), game=SimpleNamespace(
+    panel.__dict__.update(app=FakeApp(), games=SimpleNamespace(values={}, extra={}, stored=lambda tool: {"values": {}, "extra": {}}, visible=False, show_run_cards=lambda: None, panes=SimpleNamespace(show=lambda *a, **k: None), game=SimpleNamespace(
         name="game", key="swsh")), log=SimpleNamespace(add=lambda line: None, clear=lambda: None),
         received=SimpleNamespace(), transfer=SimpleNamespace(), partner=SimpleNamespace(), run=None,
-        running_tool=None, restart=False, stopping=False, traded=0, notice=ft.Container(), elapsed=0)
+        running_tool=None, restart=None, stopping=False, traded=0, notice=ft.Container(), elapsed=0)
     panel.set_status = panel.refresh = lambda *a, **k: None
     panel.tool = first
     panel._start(None)
@@ -2584,10 +2584,10 @@ def test_a_failed_trade_run_retries_on_the_offers_it_has_not_traded(tmp_path, mo
     panel = SessionPanel.__new__(SessionPanel)
     panel.board_screen = types.SimpleNamespace(take=lambda line: False)
     panel.__dict__.update(app=FakeApp(), games=SimpleNamespace(
-        values={"--offer-file": offers}, extra={}, visible=False, show_run_cards=lambda: None,
+        values={"--offer-file": offers}, extra={}, stored=lambda tool: {"values": {}, "extra": {}}, visible=False, show_run_cards=lambda: None,
         panes=SimpleNamespace(show=lambda *a, **k: None), game=SimpleNamespace(name="game", key="swsh")),
         log=SimpleNamespace(add=lambda line: None, clear=lambda: None), received=SimpleNamespace(),
-        transfer=SimpleNamespace(), partner=SimpleNamespace(), run=None, running_tool=None, restart=False,
+        transfer=SimpleNamespace(), partner=SimpleNamespace(), run=None, running_tool=None, restart=None,
         stopping=False, traded=0, notice=ft.Container(), elapsed=0, skip=0, retries=0, retry_at=None,
         offering=SimpleNamespace(update=lambda: None), offered=None)
     panel.set_status = panel.refresh = panel.render_offering = lambda *a, **k: None

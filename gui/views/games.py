@@ -20,6 +20,7 @@ from pokeldn.app.catalog import Field, Game, Tool, activities, activity_of
 from pokeldn.app.introspect import flags_of
 from pokeldn.app.paths import SESSION
 from pokeldn.app.settings import VERSIONS as VERSIONS_OF
+from pokeldn.app.sprite_forms import display_form
 from gui.views.settings import TRAINER_GAMES
 from gui.views.event_gifts import EventGiftPicker
 from gui.views.event_raids import EventRaidPicker
@@ -50,6 +51,11 @@ REWARD_DEN_KEYS = ("--raid-boss", "--raid-gigantamax")   # a Max Raid's den foll
 RAID_CONTEXT = {"--raid-version": ("version", "violet"), "--raid-map": ("map_name", "paldea"),
                 "--raid-progress": ("progress", "4star"), "--raid-content": ("content", "standard")}
 ADVANCED_NOTE = tr('games.the_tested_defaults_work_for_most_players_change_these__1815f2', 'Overrides the Basic tab.')
+
+
+def version_field(tool: Tool) -> Field | None:
+    """The launcher's --version; the "Your game" row at the top is its only picker."""
+    return next((f for f in tool.fields if f.key == "--version"), None)
 
 
 def tool_role(tool: Tool) -> str:
@@ -167,8 +173,8 @@ class GamesView:
 
     # State
 
-    def stored(self) -> dict:
-        return self.app.settings.tool_values.setdefault(self.tool.key, {"values": {}, "extra": {}})
+    def stored(self, tool: Tool | None = None) -> dict:
+        return self.app.settings.tool_values.setdefault((tool or self.tool).key, {"values": {}, "extra": {}})
 
     @property
     def values(self) -> dict:
@@ -330,6 +336,7 @@ class GamesView:
         if tool is not self.tool:
             self.tab, self.search = "basic", ""
         self.game, self.tool = game, tool
+        self.sync_version()
         row = (game.key, activity_of(game, tool).key)
         self.last[row] = tool.key
         self.chosen.setdefault(row, {}).update(tool.variant)
@@ -410,12 +417,17 @@ class GamesView:
                              lambda option, a=name: self.select(self.game, activity.pick(
                                  self.chosen[(self.game.key, activity.key)], a, option)))
                 for name, axis, options in activity.axes(self.tool)]
-        settings = self.app.settings
-        if settings.split(self.game.key):     # two saves of one game: which one this run trades with
+        settings, field = self.app.settings, self.version_field()
+        # The version the launcher runs as, or with two saves of one game, the one this run trades with.
+        if field is not None:
+            choices = [(key, name, "gamepad") for key, name in field.choices]
+        elif settings.split(self.game.key):
             names = dict(TRAINER_GAMES)
-            rows.append(t.choice_row(tr('games.your_game', 'Your game'),
-                                     [(key, names[key], "gamepad") for key, _ in VERSIONS_OF[self.game.key]],
-                                     settings.version(self.game.key), self._played))
+            choices = [(key, names[key], "gamepad") for key, _ in VERSIONS_OF[self.game.key]]
+        else:
+            choices = []
+        if choices:
+            rows.append(t.choice_row(tr('games.your_game', 'Your game'), choices, self.selected_version(), self._played))
         # Side by side while they fit: a phone's shrunken capsules let two choices share a line (Hosts/Joins
         # and Device/Online), the game's versions take the next.
         gap, run = (10, 6) if t.compact else (24, 12)
@@ -479,8 +491,9 @@ class GamesView:
     def basic_cards(self) -> list[ft.Control]:
         cards, groups = [], {}
         self.constrain_raid()
+        version = self.version_field()
         for field in self.tool.fields:
-            if field.hidden or not command.applies(field, self.tool, self.values):
+            if field.hidden or field is version or not command.applies(field, self.tool, self.values):
                 continue
             if field.group:
                 if field.group not in groups:
@@ -570,9 +583,25 @@ class GamesView:
         why = command.locked(field, self.tool, self.values) if field.your_ot else ""
         return " ".join(part for part in (field.help, detail, translate(why)) if part)
 
+    def version_field(self) -> Field | None:
+        return version_field(self.tool)
+
+    def sync_version(self) -> None:
+        """One game choice for every tool of a game: the row's pick becomes this tool's --version."""
+        field = self.version_field()
+        picked = self.app.settings.played.get(self.game.key)
+        if field is not None and picked in dict(field.choices):
+            self.values[field.key] = picked
+
+    def selected_version(self) -> str:
+        field = self.version_field()
+        if field is not None:
+            return str(command.value_of(field, self.values) or "")
+        return self.app.settings.version(self.game.key) if self.app.settings.split(self.game.key) else ""
+
     def offer_queue(self, field: Field) -> OfferQueue:
         return OfferQueue(self.app, self.game.key, command.value_of(field, self.values), field.queue,
-                          lambda v: self.set_value(field, v), version=str(self.values.get("--version", "")))
+                          lambda v: self.set_value(field, v), version=self.selected_version())
 
     def input(self, field: Field, grouped: bool = False) -> ft.Control:
         value = command.value_of(field, self.values)
@@ -599,7 +628,7 @@ class GamesView:
             if chosen != value and chosen:
                 self.values[field.key] = chosen
             options = [(key, translate(label)) for key, label in options]
-            control = t.dropdown(options or [(EMPTY, tr('games.no_boss_of_this_event_shows_in_a_den_8a4b1e', 'No boss of this event shows in a den'))],
+            control = t.dropdown(options or [(EMPTY, tr('games.no_boss_of_this_event_is_in_a_regular_den', "No boss of this event is in a regular den, and a joining console refuses any other boss"))],
                                  chosen or EMPTY, on_select=lambda e: self.set_value(field, e.control.value, rebuild=True))
             control.disabled = not options
             return control
@@ -644,7 +673,7 @@ class GamesView:
             raid = self.tool.activity in ("tera-raid", "max-raid")
             return PokemonPicker(self.app, self.game.key, first[0] if first else {},
                                  lambda v: self.set_value(field, v),
-                                 version=str(self.values.get("--version", "")),
+                                 version=self.selected_version(),
                                  raid=raid, level100=raid and field.key != "--raid-boss").control
         if field.kind == "rewards":
             den = (lambda: command.reward_den(self.tool, self.values)) if self.tool.key in command.SWSH_RAID_HOSTS else None
@@ -713,6 +742,9 @@ class GamesView:
         hidden = {f.option: f for f in self.tool.fields if f.hidden}
         if any(f.kind == "builder" for f in self.tool.fields):   # the Gift card sets these
             owned = gift_builder.owned_flags(self.tool)
+            flags = [f for f in flags if f.option not in owned]
+        if (version := version_field(self.tool)) is not None:     # the "Your game" row sets it
+            owned = set(version.flag) if isinstance(version.flag, tuple) else {version.flag}
             flags = [f for f in flags if f.option not in owned]
         rows = []
         # The settings kept off the Basic tab come first.
@@ -850,6 +882,7 @@ class SessionPanel:
         self.status = ft.Container(self.status_label, width=24, height=24,
                                    alignment=ft.Alignment.CENTER, tooltip=tr('games.idle_ab0171', 'Idle'))
         self.board_line = ft.Container()   # the checklist before Start, or one line once all is set
+        self.shown_checklist = None
         self.offering = ft.Container(visible=False)
         self.transfer = ft.Container(visible=False)   # a save transfer's or a `[progress]` line's bar
         self.rates: dict[str, progress.Rate] = {}     # each `[progress]` title's rate
@@ -861,7 +894,7 @@ class SessionPanel:
         self.last_trainer = None           # the console trainer the run last named (take_trainer)
         self.bank_trades = bank.TradeSession([])
         self.running_tool: Tool | None = None
-        self.restart = False               # Start on another tool: stop this run, then start that one
+        self.restart: tuple[Game, Tool] | None = None
         self.received = ft.Container(visible=False)
         self.notice = ft.Container(visible=False)    # the run's state, then why it failed (render_notice)
         self.watch = failure.Watch(False)
@@ -876,6 +909,7 @@ class SessionPanel:
         self.steps = ft.Container()
         self.shown_steps = None     # the steps last drawn
         self.action = ft.Container()
+        self.shown_action = None
         command_block = CodeBlock(app)
         self.command_text = command_block.text
         self.command_box = command_block.control
@@ -1014,27 +1048,39 @@ class SessionPanel:
         running = bool(self.app.process and self.app.process.running)
         session = running and self.run is not None and self.run[0] is self.app.process
         here = session and self.running_tool is tool
-        items = self.checklist()
-        self.board_line.content = None if here else self.render_checklist(items)
-        blocked = any(state == "block" for state, *_ in items)
+        items = None if here else self.checklist()
+        if items != self.shown_checklist:
+            self.shown_checklist = items
+            self.board_line.content = None if items is None else self.render_checklist(items)
+        blocked = items is not None and any(state == "block" for state, *_ in items)
         if here:
-            action = t.button(tr('games.stop_cae7d5', 'Stop'), self._stop, "stop", t.RED, expand=True)
+            action = (tr('games.stop_cae7d5', 'Stop'), self._stop, "stop", t.RED)
+            disabled = self.restart is not None
         elif session:
-            action = t.button(tr('games.stop_and_start_7d52f6', 'Stop {value0} and start', value0=self.running_tool.name), self._start, "play", expand=True,
-                              disabled=self.restart or blocked or bool(tool.unavailable))
+            action = (tr('games.stop_and_start_7d52f6', 'Stop {value0} and start', value0=self.running_tool.name),
+                      self._start, "play", t.BLUE)
+            disabled = self.restart is not None or blocked or bool(tool.unavailable)
         else:
-            action = t.button(tr('games.start_e4bb9f', 'Start'), self._start, "play", expand=True,
-                              disabled=self.app.busy or blocked or bool(tool.unavailable))
-        self.action.content = ft.Row([action])
+            action = (tr('games.start_e4bb9f', 'Start'), self._start, "play", t.BLUE)
+            disabled = self.restart is not None or self.app.busy or blocked or bool(tool.unavailable)
+        if action != self.shown_action:
+            self.shown_action = action
+            self.action.content = ft.Row([t.button(*action, expand=True)])
+        self.action.content.controls[0].disabled = disabled
         self.render_steps()
         self.render_offering()
-        try:
-            self.command_text.value = shlex.join([tool.script, *command.build(
-                tool, self.games.values, self.games.extra, s, stamp="STAMP")])
-        except OSError as error:
-            self.command_text.value = f"{error}"
+        if self.command_box.visible:
+            self.render_command()
         if update:
             self.control.update()
+
+    def render_command(self) -> None:
+        tool = self.tool
+        try:
+            self.command_text.value = shlex.join([tool.script, *command.build(
+                tool, self.games.values, self.games.extra, self.app.settings, stamp="STAMP")])
+        except OSError as error:
+            self.command_text.value = f"{error}"
 
     def shortcut(self, stop: bool) -> None:
         """Cmd/Ctrl+Enter and Cmd/Ctrl+. (gui/main.py): press the panel's own button when it would take the click,
@@ -1045,11 +1091,12 @@ class SessionPanel:
             return
         button.on_click(None)
 
-    def offered_entries(self, values: dict | None = None) -> list[dict]:
+    def offered_entries(self, values: dict | None = None, tool: Tool | None = None) -> list[dict]:
         """The queued offers in the order the launcher trades them."""
         values = self.games.values if values is None else values
-        return [entry for field in self.tool.fields
-                if field.kind == "pokemon" and command.applies(field, self.tool, values)
+        tool = tool or self.tool
+        return [entry for field in tool.fields
+                if field.kind == "pokemon" and command.applies(field, tool, values)
                 for entry in command.offers(command.value_of(field, values))[:field.queue]
                 if entry.get("file")]
 
@@ -1067,8 +1114,13 @@ class SessionPanel:
 
     def render_offering(self) -> None:
         entries = self.offered_entries()
+        games = getattr(self, "games", None)
+        game = games.game.key if getattr(games, "game", None) is not None else ""
+        version = games.selected_version() if hasattr(games, "selected_version") else ""
         shown = [(int(e.get("species") or 0), bool(e.get("shiny")), e.get("summary", ""),
-                  int(e.get("form_id", e.get("options", {}).get("form", 0)))) for e in entries]
+                  display_form(game, int(e.get("species") or 0),
+                               int(e.get("form_id", e.get("options", {}).get("form", 0))), version))
+                 for e in entries]
         traded = self.skip + self.traded
         if (shown, traded) == self.offered:
             return
@@ -1229,6 +1281,8 @@ class SessionPanel:
 
     def _toggle_command(self, e) -> None:
         self.command_box.visible = not self.command_box.visible
+        if self.command_box.visible:
+            self.render_command()
         self.command_box.update()
 
     async def _copy_log(self, e) -> None:
@@ -1237,19 +1291,16 @@ class SessionPanel:
     def _open_received(self, e) -> None:
         open_folder(os.path.expanduser(self.app.settings.received))
 
-    def _start(self, e, retry: bool = False) -> None:
-        tool, s = self.tool, self.app.settings
-        self.retry_at = None       # a manual Start, or the retry itself, ends the wait
-        if not retry:
-            self.skip = self.retries = 0
-        run_values = self.remaining(self.skip) if retry else self.games.values
-        if run_values is None:
+    def _start(self, e, retry: bool = False, *, target: tuple[Game, Tool] | None = None) -> None:
+        if self.restart is not None:
             return
+        game, tool = target or (self.games.game, self.tool)
+        self.retry_at = None       # a manual Start, or the retry itself, ends the wait
         process = self.app.process
         if (process and process.running and self.run is not None and self.run[0] is process
                 and self.running_tool is not tool):
             # one board, one session: the running one leaves the network first
-            self.restart = True
+            self.restart = (game, tool)
             self._stop(e)
             self.refresh()
             return
@@ -1260,6 +1311,13 @@ class SessionPanel:
             self.set_status(tr("games.still_stopping_short", "Still stopping"), t.MUTED)
             self.refresh()
             return
+        if not retry:
+            self.skip = self.retries = 0
+        stored = self.games.stored(tool)
+        run_values = self.remaining(self.skip) if retry else stored["values"]
+        if run_values is None:
+            return
+        s = self.app.settings
         radio = self.app.plugin_radio() if s.radio and tool.radio else None
         port = (radio.scheme if radio else "" if s.radio else self.app.radio_port()) if tool.radio else "lan"
         keys = keys_problem(s.keys) if tool.radio else ""
@@ -1278,8 +1336,7 @@ class SessionPanel:
             self.refresh()
             return
         try:
-            game = self.games.game.key
-            values = command.prepare(tool, run_values, game, s.trainer(game),
+            values = command.prepare(tool, run_values, game.key, s.trainer(game.key),
                                      VERSIONS.get(str(run_values.get("--version", "")), ""))
         except (OSError, ValueError) as error:
             self.log.add(f'[app] {error}')
@@ -1287,11 +1344,11 @@ class SessionPanel:
             self.refresh()
             return
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        args = command.build(tool, values, self.games.extra, s, stamp)
+        args = command.build(tool, values, stored["extra"], s, stamp)
         for folder in (SESSION / "captures", os.path.expanduser(s.received)):
             os.makedirs(folder, exist_ok=True)
         trace = f"captures/{tool.key}-{stamp}_esp32.trace" if s.board_trace else None
-        self.log.add(f'[app] {tool.name} · {self.games.game.name} · radio {port}')
+        self.log.add(f'[app] {tool.name} · {game.name} · radio {port}')
         for field in tool.fields:
             if field.random and values.get(field.key) is not run_values.get(field.key):
                 self.log.add(f'[app] {tr("games.random_offer", "Random offer")}: '
@@ -1302,7 +1359,7 @@ class SessionPanel:
         self.run_cards = {}
         self.traded = 0
         self.last_trainer = None
-        self.bank_trades = bank.TradeSession(self.offered_entries(run_values))
+        self.bank_trades = bank.TradeSession(self.offered_entries(run_values, tool))
         self.watch = failure.Watch(tool.radio and tool.joins and not s.radio)
         self.failure, self.elapsed = None, 0
         self.render_notice(update=False)
@@ -1315,8 +1372,9 @@ class SessionPanel:
         self.app.process = runner.Process(["--run", tool.script, *args], str(SESSION),
                                           env, self._line, self._exited,
                                           popups=self.app.popups, label=tool.name)
-        self.run = (self.app.process, stamp, self.games.game.key)
-        self.games.panes.show(2)
+        self.run = (self.app.process, stamp, game.key)
+        if self.tool is tool:
+            self.games.panes.show(2)
         threading.Thread(target=self._tick, daemon=True).start()
         self.refresh()
 
@@ -1487,7 +1545,7 @@ class SessionPanel:
                 self.retries = 0
             if (self.failure is not None and self.failure.retry and self.app.settings.retry_trades
                     and self.running_tool is self.tool and self.tool.activity == "trade"
-                    and self.retries < RETRIES and not self.restart
+                    and self.retries < RETRIES and self.restart is None
                     and self.remaining(self.skip + self.traded) is not None):
                 self.skip += self.traded
                 self.retries += 1
@@ -1503,9 +1561,9 @@ class SessionPanel:
                     self.games.cards.update()
             except Exception as error:   # the session is over: say what could not be redrawn, keep Start
                 self.log.add(f'[app] {error}')
-            if self.restart:
-                self.restart = False
-                self._start(None)
+            if self.restart is not None:
+                target, self.restart = self.restart, None
+                self._start(None, target=target)
                 return
             self._recheck_board_soon()
         self.app.ui(done)
