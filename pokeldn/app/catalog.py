@@ -123,6 +123,7 @@ ACTIVITIES = {    # key -> (name, icon)
     "lair": (tr('catalog.activity_lair', 'Dynamax Adventure'), "diamond-gem"),
     "tera-raid": (tr('catalog.activity_tera_raid', 'Tera Raid'), "diamond-gem"),
     "circle": (tr('catalog.activity_circle', 'Union Circle'), "users"),
+    "npc": (tr('catalog.npc_trades', 'NPC Pokemon'), "user"),
 }
 
 
@@ -863,6 +864,30 @@ GAMES = (
                 (tr('catalog.x_link_play_link_trade_nearby_players_the_same_code_the_b0f613', 'X, Link Play, Link Trade, Nearby Players, the same code, then search.'),
                  tr('catalog.pick_on_the_trade_box_offer_then_trade_b0a22c', 'Pick on the trade box, offer, then trade.'))),
 )
+
+# The in-game trades each game offers, as a tool of its own: the game's trade host with one field that
+# picks among PKHeX's trade encounters (gui/views/npc_trades.py). One tool per game that has them.
+NPC_HOSTS = {"frlg": "frlg-trade-host", "swsh": "swsh-host", "bdsp": "bdsp-host", "sv": "sv-host", "za": "za-host"}
+
+
+def _with_npc_trades(game: Game) -> Game:
+    host = next((tool for tool in game.tools if tool.key == NPC_HOSTS.get(game.key, "")), None)
+    if host is None:
+        return game
+    offer = next(field for field in host.fields if field.kind == "pokemon" and field.queue > 1)
+    field = replace(offer, kind="npctrade")
+    npc = replace(host, key=f"{game.key}-npc-trades", name=tr('catalog.npc_trades', 'NPC Pokemon'),
+                  summary=tr('catalog.npc_trades_summary',
+                             "The Pokemon this game's NPCs trade: pick them, then start the host; each "
+                             "trade hands one over."),
+                  steps=(tr('catalog.npc_trades_steps',
+                            'Pick the trades to hand over, then start the host; each trade hands one over.'),),
+                  fields=tuple(field if f is offer else f for f in host.fields),
+                  activity="npc", variant=())
+    return replace(game, tools=game.tools + (npc,))
+
+
+GAMES = tuple(_with_npc_trades(game) for game in GAMES)
 
 if preview.enabled():
     GAMES = GAMES[:1] + (with_online(RSE, (tr('catalog.join_group_then_pick_pokeldn_125fa7', '{value0}, Join Group, then pick POKELDN.', value0=FRLG_PATH),

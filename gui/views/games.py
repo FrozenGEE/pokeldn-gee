@@ -618,6 +618,10 @@ class GamesView:
             return NamePicker(self.app, self.game.key, field.kind, value, picked,
                               optional=not field.default,
                               typeahead=field.kind in ("species", "item", "bag")).control
+        if field.kind == "npctrade":
+            from gui.views.npc_trades import NpcTradePicker
+            return NpcTradePicker(self.app, self.game.key, value, lambda v: self.set_value(field, v),
+                                  limit=field.queue).control
         if field.kind == "pokemon" and (field.events or field.raids):
             values = self.values
 

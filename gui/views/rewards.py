@@ -18,8 +18,7 @@ RECOMMENDED_MINTS = tuple(range(1231, 1252))
 # Arceus' plates and the legendaries' own items: the Diamond/Pearl orbs (and their origin forms), the
 # weather trio's orbs, Zekrom/Reshiram's stones, Zacian/Zamazenta's swords, Kyurem's splicers and the
 # reins Calyrex takes.
-LEGENDARY_ITEMS = tuple(range(298, 314)) + (644, 1828) + (135, 136, 112, 1777, 1778, 1779, 532, 534, 535,
-                                                    616, 617, 1103, 1104, 628, 1590, 1591, 1607)
+LEGENDARY_ITEMS = (tuple(range(298, 314)) + (644,) + (135, 136, 112, 1777, 1778, 1779) + (1103, 1104))
 
 TEMPLATES = {
     "sv": (

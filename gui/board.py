@@ -379,6 +379,8 @@ def download_gee_firmware(say=print, folder: str = os.path.dirname(FIRMWARE)) ->
     path = os.path.join(folder, os.path.basename(FIRMWARE_GEE_S3))
     if os.path.isfile(path):
         return True
+    if not GEE_FIRMWARE_URL:      # a test, or a build with the channel turned off
+        return False
     from pokeldn.app import update
     update.allow_host(GEE_FIRMWARE_URL)
     say(f"[app] Downloading {os.path.basename(path)} from the update channel.")

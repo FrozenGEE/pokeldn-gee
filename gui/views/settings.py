@@ -208,8 +208,13 @@ class SettingsView:
         self.advanced = [section(tr('settings.advanced_section', 'Advanced settings')), *advanced]
         self.tail = [
             section(tr('settings.app_section', 'The app')),
-            entry(tr('settings.updates_22e2ba', 'Updates'), ft.Row([t.button(tr('settings.check_now_2937cf', 'Check now'), self._check_update, "refresh", filled=False),
-                                      self.update_state], spacing=10),
+            entry(tr('settings.updates_22e2ba', 'Updates'), ft.Column([
+                ft.Row([t.button(tr('settings.check_now_2937cf', 'Check now'), self._check_update, "refresh", filled=False),
+                        self.update_state], spacing=10),
+                ft.Row([ft.Container(link(tr('settings.cloud_mirror', 'Cloud mirror'),
+                                          "https://1813225180.share.123pan.cn/123pan/YuAUVv-RNTrA"),
+                                     padding=ft.Padding(18, 0, 0, 0))], spacing=4)],
+                spacing=4, tight=True),
                    tr('settings.asks_github_for_a_newer_pokeldn_when_the_app_starts_and_b07880', "Asks the update source for a newer pokeldn when the app starts, and each installed plugin's own address for a newer version of it. Nothing about you or your games is sent.")
                    + " " + tr('settings.check_now_downloads', 'Check now downloads a newer version at once: this computer installs it and restarts, and a phone downloads the APK in its browser and installs it.'),
                    trailing=t.switch(s.check_updates, lambda e: self.save("check_updates", e.control.value))),

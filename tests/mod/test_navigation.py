@@ -21,8 +21,9 @@ def test_hiding_every_hideable_page_keeps_the_first():
     assert visible(loose, ["docs", "controller"]) == (loose[0],)
 
 
-def test_the_plugins_page_is_pinned():
-    assert show_plugins([]) and show_plugins(["plugins"])
+def test_the_plugins_page_can_be_hidden():
+    """The language packs it carries stay chosen; Settings still reaches the page to turn it back on."""
+    assert show_plugins([]) and not show_plugins(["plugins"])
 
 
 def test_the_card_does_not_offer_a_switch_for_a_pinned_page():
@@ -33,7 +34,7 @@ def test_the_card_does_not_offer_a_switch_for_a_pinned_page():
 
     settings = SimpleNamespace(hidden_pages=[], save=lambda: None)
     card = navigation_ext.NavigationCard(SimpleNamespace(app=SimpleNamespace(settings=settings)))
-    assert len(card.switches) == 4          # Bank, GTS, Control, Docs
+    assert len(card.switches) == 5          # Bank, GTS, Control, Docs, Plugins
     texts, buttons, stack = [], [], [card.control]
     while stack:
         control = stack.pop()
@@ -44,5 +45,5 @@ def test_the_card_does_not_offer_a_switch_for_a_pinned_page():
         stack += [c for c in (getattr(control, "controls", None) or [getattr(control, "content", None)])
                   if isinstance(c, ft.Control)]
     assert "Bank" in texts
-    assert not {"Games", "Board", "Plugins"} & set(texts)
+    assert not {"Games", "Board"} & set(texts)     # Plugins is offered now that it can be hidden
     assert not buttons          # no Show all: the switches are the whole card now

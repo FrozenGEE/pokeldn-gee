@@ -301,6 +301,21 @@ class PokemonPicker:
         self.on_change(dict(self.value))
         self.control.update()
 
+    def lock_shiny(self, locked: bool) -> None:
+        """A chosen encounter that is never shiny turns the switch off and holds it: the build could not
+        be shiny whatever the request."""
+        self.shiny.disabled = locked
+        self.shiny.tooltip = (tr('pokemon.encounter_locks_shiny', 'This encounter is never shiny')
+                              if locked else None)
+        if locked:
+            self.shiny.value = False
+            self.value["shiny"] = False
+            self.on_change(dict(self.value))
+        try:
+            self.shiny.update()
+        except RuntimeError:
+            pass
+
     def _shiny(self, e) -> None:
         self._set("shiny", e.control.value)
         self.show_sprite()
@@ -371,8 +386,17 @@ class PokemonPicker:
         def work():
             try:
                 options = dict(self.value.get("options") or {})
-                ribbons_chosen = "ribbons" in options      # the panel decided: its set, even none
                 ribbons = options.pop("ribbons", None)    # the panel's picks, put back on every build
+                encounter_key = str(options.get("encounter") or "")
+                if (not SERVICE.allow_illegal and "Tera Raid" in encounter_key
+                        and int(self.value.get("species") or 0) != 157):
+                    options["size"] = 128      # a raid catch comes at the middle of the scale
+                # Z-A's three starter gifts (Chikorita, Totodile, Tepig) are caught at 128; a wild one of
+                # the same species keeps any scale, so the rule follows the gift encounter only.
+                if (not SERVICE.allow_illegal and self.game == "za" and "gift" in encounter_key.lower()
+                        and int(self.value.get("species") or 0) in (152, 158, 498)):
+                    options["size"] = 128
+
                 gift_info = self._from_gift(options)      # an encounter the player picked from a card
                 info = gift_info
                 refused = None
@@ -381,7 +405,7 @@ class PokemonPicker:
                         info = SERVICE.make(self.game, self.value["species"], self.owner(), level,
                                             bool(self.value.get("shiny")), self.value.get("nickname", ""),
                                             VERSIONS.get(self.version, ""), options,
-                                            **({} if not ribbons_chosen else {"wear_ribbons": False}))
+                                            wear_ribbons=False)   # only the panel's picks go on, never all
                     except Exception as exc:      # no legal build: a card of the species may still have one
                         refused, info = exc, None
                 if info is None or not info["legal"]:
@@ -404,7 +428,7 @@ class PokemonPicker:
                     info = SERVICE.make(self.game, self.value["species"], fixed, level,
                                         bool(self.value.get("shiny")), self.value.get("nickname", ""),
                                         VERSIONS.get(self.version, ""), self._fixed_options(options),
-                                        **({} if not ribbons_chosen else {"wear_ribbons": False}))
+                                        wear_ribbons=False)
                 dropped = []
                 if ribbons:
                     info, dropped = wear_ribbons(self.game, info, ribbons)
@@ -416,7 +440,7 @@ class PokemonPicker:
                                   encounter=info.get("canonical", info)["encounter"], moves=info.get("canonical", info)["moves"],
                                   place=info.get("encounter_place", ""), home_tracker=info.get("home_tracker", ""),
                                   report="" if info["legal"] else info["report"], gender=info.get("gender", 2),
-                                  ribbon_names=worn_names(self.game, info["file"]) if ribbons else [],
+                                  ribbon_names=worn_names(self.game, info["file"]),
                                   ribbons_left_off=[self.ribbons.name(r) for r in dropped])
                 self.value.pop("source", None)    # built for the player: nobody else's trainer to replace
                 self.on_change(dict(self.value))
@@ -617,13 +641,11 @@ class PokemonPicker:
         summary = summary_line(self.value.get("summary", ""), 13, weight=ft.FontWeight.W_600,
                                gender=self.value.get("gender"), wrap=t.compact,
                                **({} if t.compact else {"expand": True}))
-        # A phone's card is narrow: the summary wraps inside its own width rather than splitting into
-        # columns beside the verdict (the sparkle is a glyph there, not an icon), and the verdict keeps
-        # a line of its own so the two never squeeze each other.
-        lines = ([ft.Row([icon, ft.Container(summary, expand=True)], spacing=8,
-                         vertical_alignment=ft.CrossAxisAlignment.START),
-                  ft.Row([verdict], alignment=ft.MainAxisAlignment.END)] if t.compact else
-                 [ft.Row([icon, summary, verdict], spacing=8)])
+        # The summary gets the card's whole width and the verdict a line of its own, at every width: on
+        # one row beside it a narrow card squeezed the words into a column a few characters wide.
+        lines = [ft.Row([icon, ft.Container(summary, expand=True)], spacing=8,
+                        vertical_alignment=ft.CrossAxisAlignment.START),
+                 ft.Row([verdict], alignment=ft.MainAxisAlignment.END)]
         detail = " · ".join(x for x in (encounter_name(self.value.get("encounter", "")), translate(self.value.get("place", "")),
             tr("presentation.list_separator", ", ").join(translate(move) for move in self.value.get("moves", []))) if x)
         if detail:
@@ -805,6 +827,31 @@ ANY = "-"
 BYTE_MAX = 255     # what an effort value's byte holds, past the games' 252: Allow non-legal sends it
 # The two size marks are each other's opposite and follow the scale: Mini only at 0, Jumbo only at 255.
 SIZE_RIBBONS = {"RibbonMarkMini": 0, "RibbonMarkJumbo": 255}
+# The species PKHeX fixes at the middle of the scale (128) in each game: a build of one is refused at any
+# other value, so the form locks Size. Read from PKHeX itself: making each legendary, mythical, Ultra Beast,
+# paradox, starter and Floette at 0 / 128 / 255 and keeping the ones where only 128 is legal.
+LOCKED_SIZE = {
+    "sv": frozenset({
+        144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 380, 381, 382, 383, 384, 386, 483, 484, 491, 638,
+        639, 640, 643, 644, 646, 647, 648, 791, 792, 800, 891, 892, 893, 896, 897, 1001, 1002, 1003, 1004,
+        1007, 1008, 1009, 1010, 1014, 1015, 1016, 1017, 1020, 1021, 1022, 1023, 1024, 1025,
+    }),
+    "za": frozenset({
+        150, 380, 381, 382, 383, 384, 485, 491, 638, 639, 640, 647, 648, 649, 716, 717, 718, 719, 720, 721,
+        801, 802, 807, 808, 809,
+    }),
+    "swsh": frozenset({643, 647}),
+    "bdsp": frozenset({490}),
+}
+
+
+def size_is_locked(game: str, species: int, form: int) -> bool:
+    """Whether this game catches the species at the middle of the scale. Z-A's Eternal Flower Floette is
+    the one form that is: its other forms and the starters take any value."""
+    if species in LOCKED_SIZE.get(game, ()):
+        return True
+    return game == "za" and species == 670 and form == 5
+
 OPPOSITE_RIBBON = {"RibbonMarkMini": "RibbonMarkJumbo", "RibbonMarkJumbo": "RibbonMarkMini"}
 # Alcremie's sweets, its form argument 0 to 6 (services/pkhex Wish.Sweets).
 SWEETS = (tr('pokemon.sweet_strawberry', 'Strawberry'), tr('pokemon.sweet_berry', 'Berry'), tr('pokemon.sweet_love', 'Love'),
@@ -1066,10 +1113,14 @@ class RibbonPanel:
                      if r["legal"] and not (egg and r.get("random_mark"))})
 
     def _clear_all(self, _e=None) -> None:
-        """Every ribbon that can come off, in one press: a fixed one (an event's own) stays."""
+        """Every ribbon that can come off, in one press: a fixed one (an event's own) stays. The decision
+        stands for the next build too, even when the list had not been read and nothing was taken off."""
         built = bool(self.picker.value.get("file"))
         picked = self.picks()
         self._apply({r["id"]: 0 for r in self.shown if not r["fixed"] and self._on(r, built, picked)})
+        self.picker.options.chosen["ribbons"] = {}
+        self.picker.options.relabel()
+        self.picker.on_change(dict(self.picker.value))
 
     def _apply(self, values: dict) -> None:
         """Sets ribbons together: on the next build, or on the built record as one new file."""
@@ -1460,7 +1511,14 @@ class OfferOptions:
             alpha_cell = t.labeled_control(tr('pokemon.alpha_b1a96d', 'Alpha'), t.field_line(t.text(
                 tr('pokemon.never_an_alpha_in_this_game_883ade', 'Never an Alpha in this game'), 12, t.MUTED),
                 ft.Alignment.CENTER_LEFT), expand=True)
-        size_cell = self._scale_cell("size", tr('pokemon.size', 'Size')) if found.get("size") else None
+        # A species PKHeX fixes at 128 (see LOCKED_SIZE); Allow non-legal leaves every value free.
+        legendary = (not SERVICE.allow_illegal
+                     and size_is_locked(getattr(self.picker, "game", ""),
+                                        int(self.picker.value.get("species") or 0), int(self.chosen.get("form") or 0)))
+        if legendary and found.get("size"):
+            self.chosen["size"] = 128
+        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'), locked=128 if legendary else 0)
+                     if found.get("size") else None)
         weight_cell = self._scale_cell("weight", tr('pokemon.weight', 'Weight')) if found.get("weight") else None
         if found["held"]:
             second.insert(0, t.labeled_control(tr('pokemon.held_item_6af4a4', 'Held item'), self._choice("held_item", found["held"], search=True, any_label=tr('pokemon.default', 'Default')),
@@ -1525,6 +1583,11 @@ class OfferOptions:
         self.lazy.append(dropdown)
         return dropdown if isinstance(dropdown, ft.Control) else dropdown.control
 
+    def _lock_shiny(self, locked: bool) -> None:
+        lock = getattr(self.picker, "lock_shiny", None)
+        if callable(lock):
+            lock(locked)
+
     def _encounter(self, encounters: list[dict]) -> ft.Control:
         """Where the Pokemon comes from: any legal encounter, or one PKHeX lists for the species."""
         # An encounter that is never shiny would leave a shiny build illegal although the game has a shiny
@@ -1540,8 +1603,12 @@ class OfferOptions:
                 self.chosen.pop("encounter", None)
             else:
                 self.chosen["encounter"] = e.control.value
+            found = next((n for n in encounters if n["key"] == e.control.value), None)
+            self._lock_shiny(not SERVICE.allow_illegal and bool(found) and not found["shiny"])
             self._label()
             self.head.update()
+        chosen_now = next((n for n in encounters if n["key"] == self.chosen.get("encounter")), None)
+        self._lock_shiny(not SERVICE.allow_illegal and chosen_now is not None and not chosen_now["shiny"])
         versions = len({n["version"] for n in encounters}) > 1
         options = [(ANY, tr('pokemon.encounter_any', 'Any legal encounter'))] + [
             (n["key"], encounter_label(n, versions)) for n in encounters]
@@ -1654,8 +1721,9 @@ class OfferOptions:
         self._label()
         self.control.update()
 
-    def _scale_cell(self, key: str, title: str) -> ft.Control:
-        """Size or Weight: the box with Random (the encounter's own roll), Mid (128), Min and Max."""
+    def _scale_cell(self, key: str, title: str, locked: int = 0) -> ft.Control:
+        """Size or Weight: the box with Random (the encounter's own roll), Mid (128), Min and Max. A
+        locked scale (a legendary's 128) shows the value and takes no edit."""
         box = self._number(key, 255, hint="0-255")
         box.expand = True      # the box fills its cell, as Friendship's does
         pills = ft.Row([t.pill_button(tr('pokemon.random_pill', 'Random'), lambda e, k=key: self._scale(k, None),
@@ -1663,6 +1731,13 @@ class OfferOptions:
                         t.pill_button(tr('pokemon.mid_pill', 'Mid'), lambda e, k=key: self._scale(k, 128),
                                       tr('pokemon.weight_mid_tip', 'Half the scale, 128')),
                         self._min_pill(key), self._max_pill(key)], spacing=4, wrap=True, run_spacing=4)
+        if locked:
+            box.value, box.disabled = str(locked), True
+            box.tooltip = tr('pokemon.size_fixed_tip',
+                             'Fixed at {value0}: this Pokemon is always caught at the middle of the scale.',
+                             value0=locked)
+            for pill in pills.controls:
+                pill.disabled = True
         return t.labeled_control(title, ft.Row([box]), trailing=pills)
 
     def _scale(self, key: str, value) -> None:
@@ -2071,9 +2146,13 @@ class OfferOptions:
         else:
             head_items.append(self._min_pill(group))
             head_items.append(self._max_pill(group, tip))
-        # The title on the left, its pills at the row's right end; the title shortens rather than
-        # pushing them onto a line of their own.
-        head = ft.Row(head_items, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        # The title keeps a line of its own and the pills sit under it, right-aligned: on one row the
+        # title shortened to "个体值…" beside them.
+        head = ft.Column([ft.Row([head_items[0]]),
+                          ft.Row(head_items[1:], spacing=8, wrap=True, run_spacing=6,
+                                 alignment=ft.MainAxisAlignment.END)], spacing=6, tight=True,
+                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH)   # the rows fill the card,
+        # so the pills' END lands at its right edge
         return ft.Column([head, ft.Row(boxes, spacing=6)], spacing=6)
 
     def _clear(self, e) -> None:

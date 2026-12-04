@@ -2,6 +2,8 @@
 import json
 import os
 import sys
+
+import pytest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -19,7 +21,10 @@ def test_a_folder_over_budget_is_found_and_a_link_to_a_dump_costs_nothing(tmp_pa
     (tmp_path / "scratchpad").mkdir()
     dump = tmp_path / "elsewhere.bin"
     dump.write_bytes(os.urandom(1 << 18))
-    (tmp_path / "scratchpad/game.xci").symlink_to(dump)
+    try:
+        (tmp_path / "scratchpad/game.xci").symlink_to(dump)
+    except OSError as error:      # Windows without Developer Mode or the symlink privilege
+        pytest.skip(f"links are not permitted here: {error}")
     state = storage_budget.measure(tmp_path, BUDGETS)
     assert not storage_budget.problems(state, BUDGETS, min_free=0)
 

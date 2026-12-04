@@ -848,6 +848,18 @@ static partial class Program
                         language.HandlingTrainerLanguage = (byte)trainer.Language;
                     Refit(pk, wish);
                 });
+            // An NPC trade (Brilliant Diamond and Shining Pearl): the shopkeeper is the original trainer, and the
+            // receiving player handles it, as the save writes when the Pokemon arrives over a trade.
+            if (encounter is IFixedTrainer { IsFixedTrainer: true } && pk.CurrentHandler == 0)
+                repairs.Add(() =>
+                {
+                    pk.CurrentHandler = 1;
+                    pk.HandlingTrainerName = trainer.OT;
+                    pk.HandlingTrainerGender = trainer.Gender;
+                    if (pk is IHandlerLanguage language)
+                        language.HandlingTrainerLanguage = (byte)trainer.Language;
+                    Refit(pk, wish);
+                });
             if (evolved)
             {
                 // Evolutions that count something (critical hits, damage taken, Rage Fist uses, coins) start from that count.
@@ -1380,6 +1392,11 @@ static partial class Program
                             }
                             break;
                         // An edit leaves the record battle-ready: every PP Up and every move's PP at the top.
+                        // The fork's Max out, for the NPC trade picker: the card's finish (level 100, PP
+                        // Ups, records, friendship, the move reminder, ribbons and the Dynamax level).
+                        case "finish" when (bool)value!:
+                            pk = Finish(game, pk, pk.Version, level: true).Item1;
+                            break;
                         // The fork's contest finish (BDSP and the Gen 3 games keep contest stats): every
                         // stat and the sheen at 255, which PKHeX accepts or the caller drops.
                         case "contest" when (bool)value! && pk is IContestStats contest:
@@ -2490,6 +2507,48 @@ static partial class Program
                 ["rank"] = rank,
                 ["den"] = den.Name,
             };
+        }
+
+        bool Reroll(PKM pk, IEncounterTemplate encounter, bool shiny)
+        {
+            if (encounter is not IEncounterConvertible convertible || (shiny && encounter.Shiny == Shiny.Never))
+                return false;
+            var shine = shiny ? Shiny.Always : Shiny.Never;
+            var info = new SimpleTrainerInfo(pk.Version)
+            {
+                OT = pk.OriginalTrainerName, TID16 = pk.TID16, SID16 = pk.SID16,
+                Language = pk.Language, Gender = pk.OriginalTrainerGender,
+            };
+            var kept = pk.Clone();
+            Span<int> ivs = stackalloc int[6];
+            foreach (var criteria in new[]
+                     {
+                         EncounterCriteria.Unrestricted with { Shiny = shine, Nature = pk.Nature, Gender = (Gender)pk.Gender },
+                         EncounterCriteria.Unrestricted with { Shiny = shine },
+                     })
+            {
+                for (var roll = 0; roll < 8; roll++)
+                {
+                    var made = convertible.ConvertToPKM(info, criteria);
+                    if (made.IsShiny != shiny || made.GetType() != pk.GetType())
+                        continue;
+                    made.OriginalTrainerTrash.CopyTo(pk.OriginalTrainerTrash);
+                    (pk.PID, pk.EncryptionConstant) = (made.PID, made.EncryptionConstant);
+                    made.GetIVs(ivs);
+                    pk.SetIVs(ivs);
+                    (pk.Ability, pk.AbilityNumber, pk.Nature, pk.Gender) = (made.Ability, made.AbilityNumber, made.Nature, made.Gender);
+                    if (pk is IScaledSize scaled && made is IScaledSize size)
+                        (scaled.HeightScalar, scaled.WeightScalar) = (size.HeightScalar, size.WeightScalar);
+                    if (pk is IScaledSize3 scaled3 && made is IScaledSize3 size3)
+                        scaled3.Scale = size3.Scale;
+                    pk.RefreshChecksum();
+                    if (Accepted(pk, new LegalityAnalysis(pk)))
+                        return true;
+                    kept.Data.CopyTo(pk.Data);
+                }
+            }
+            kept.Data.CopyTo(pk.Data);
+            return false;
         }
 
         // Whether PKHeX takes the record as its own trainer's save keeps it, with handler 0.

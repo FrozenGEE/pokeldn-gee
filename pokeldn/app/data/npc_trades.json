@@ -1,0 +1,3370 @@
+{
+ "frlg": [
+  {
+   "species": 29,
+   "level": 5,
+   "version": "FR",
+   "key": "EncounterTrade3|FR|29|0|254|In-game Trade",
+   "ot": "SAIGE",
+   "nickname": "MS. NIDO",
+   "names": {
+    "1": {
+     "ot": "めぐっぺ",
+     "nickname": "ニドちゃん"
+    },
+    "2": {
+     "ot": "SAIGE",
+     "nickname": "MS. NIDO"
+    },
+    "3": {
+     "ot": "FLORA",
+     "nickname": "MS. NIDO"
+    },
+    "4": {
+     "ot": "SAIGE",
+     "nickname": "MS. NIDO"
+    },
+    "5": {
+     "ot": "WALTRAU",
+     "nickname": "NIEDOMAN"
+    },
+    "6": {
+     "ot": "SAIGE",
+     "nickname": "MS. NIDO"
+    },
+    "7": {
+     "ot": "QUICA",
+     "nickname": "NIDRANA"
+    },
+    "9": {
+     "ot": "SAIGE",
+     "nickname": "MS. NIDO"
+    },
+    "10": {
+     "ot": "SAIGE",
+     "nickname": "MS. NIDO"
+    }
+   }
+  },
+  {
+   "species": 30,
+   "level": 16,
+   "version": "FR",
+   "key": "EncounterTrade3|FR|30|0|254|In-game Trade",
+   "ot": "TURNER",
+   "nickname": "NINA",
+   "names": {
+    "1": {
+     "ot": "とーたん",
+     "nickname": "ニーナ"
+    },
+    "2": {
+     "ot": "TURNER",
+     "nickname": "NINA"
+    },
+    "3": {
+     "ot": "ELIOTT",
+     "nickname": "NINO"
+    },
+    "4": {
+     "ot": "TURNER",
+     "nickname": "NINA"
+    },
+    "5": {
+     "ot": "THOMAS",
+     "nickname": "RIDONINO"
+    },
+    "6": {
+     "ot": "TURNER",
+     "nickname": "NINA"
+    },
+    "7": {
+     "ot": "ONZANO",
+     "nickname": "NIDRINA"
+    },
+    "9": {
+     "ot": "TURNER",
+     "nickname": "NINA"
+    },
+    "10": {
+     "ot": "TURNER",
+     "nickname": "NINA"
+    }
+   }
+  },
+  {
+   "species": 32,
+   "level": 5,
+   "version": "LG",
+   "key": "EncounterTrade3|LG|32|0|254|In-game Trade",
+   "ot": "SAIGE",
+   "nickname": "MR. NIDO",
+   "names": {
+    "1": {
+     "ot": "めぐっぺ",
+     "nickname": "ニドくん"
+    },
+    "2": {
+     "ot": "SAIGE",
+     "nickname": "MR. NIDO"
+    },
+    "3": {
+     "ot": "FLORA",
+     "nickname": "MR. NIDO"
+    },
+    "4": {
+     "ot": "SAIGE",
+     "nickname": "MR. NIDO"
+    },
+    "5": {
+     "ot": "WALTRAU",
+     "nickname": "NIEDOMAN"
+    },
+    "6": {
+     "ot": "SAIGE",
+     "nickname": "MR. NIDO"
+    },
+    "7": {
+     "ot": "QUICA",
+     "nickname": "NIDRÁN"
+    },
+    "9": {
+     "ot": "SAIGE",
+     "nickname": "MR. NIDO"
+    },
+    "10": {
+     "ot": "SAIGE",
+     "nickname": "MR. NIDO"
+    }
+   }
+  },
+  {
+   "species": 33,
+   "level": 16,
+   "version": "LG",
+   "key": "EncounterTrade3|LG|33|0|254|In-game Trade",
+   "ot": "TURNER",
+   "nickname": "NINO",
+   "names": {
+    "1": {
+     "ot": "とーたん",
+     "nickname": "ニーノ"
+    },
+    "2": {
+     "ot": "TURNER",
+     "nickname": "NINO"
+    },
+    "3": {
+     "ot": "ELIOTT",
+     "nickname": "NINO"
+    },
+    "4": {
+     "ot": "TURNER",
+     "nickname": "NINO"
+    },
+    "5": {
+     "ot": "THOMAS",
+     "nickname": "RIDONINO"
+    },
+    "6": {
+     "ot": "TURNER",
+     "nickname": "NINO"
+    },
+    "7": {
+     "ot": "ONZANO",
+     "nickname": "NIDRINO"
+    },
+    "9": {
+     "ot": "TURNER",
+     "nickname": "NINO"
+    },
+    "10": {
+     "ot": "TURNER",
+     "nickname": "NINO"
+    }
+   }
+  },
+  {
+   "species": 52,
+   "level": 3,
+   "version": "E",
+   "key": "EncounterTrade3|E|52|0|254|In-game Trade",
+   "ot": "ISIS",
+   "nickname": "MEOWOW",
+   "names": {
+    "1": {
+     "ot": "マリッペ",
+     "nickname": "チー"
+    },
+    "2": {
+     "ot": "ISIS",
+     "nickname": "MEOWOW"
+    },
+    "3": {
+     "ot": "ISIS",
+     "nickname": "GNAGNAA"
+    },
+    "4": {
+     "ot": "ISIS",
+     "nickname": "MEOWOW"
+    },
+    "5": {
+     "ot": "TABITHA",
+     "nickname": "MIEZMIEZ"
+    },
+    "6": {
+     "ot": "ISIS",
+     "nickname": "MEOWOW"
+    },
+    "7": {
+     "ot": "ISA",
+     "nickname": "MEOWOW"
+    },
+    "9": {
+     "ot": "ISIS",
+     "nickname": "MEOWOW"
+    },
+    "10": {
+     "ot": "ISIS",
+     "nickname": "MEOWOW"
+    }
+   }
+  },
+  {
+   "species": 83,
+   "level": 3,
+   "version": "FRLG",
+   "key": "EncounterTrade3|FRLG|83|0|254|In-game Trade",
+   "ot": "ELYSSA",
+   "nickname": "CH'DING",
+   "names": {
+    "1": {
+     "ot": "みどりん",
+     "nickname": "じんすけ"
+    },
+    "2": {
+     "ot": "ELYSSA",
+     "nickname": "CH'DING"
+    },
+    "3": {
+     "ot": "ADELINE",
+     "nickname": "PTICHO"
+    },
+    "4": {
+     "ot": "ELYSSA",
+     "nickname": "CH'DING"
+    },
+    "5": {
+     "ot": "ELISA",
+     "nickname": "POLENTE"
+    },
+    "6": {
+     "ot": "ELYSSA",
+     "nickname": "CH'DING"
+    },
+    "7": {
+     "ot": "CARMELA",
+     "nickname": "FARFI"
+    },
+    "9": {
+     "ot": "ELYSSA",
+     "nickname": "CH'DING"
+    },
+    "10": {
+     "ot": "ELYSSA",
+     "nickname": "CH'DING"
+    }
+   }
+  },
+  {
+   "species": 86,
+   "level": 5,
+   "version": "FRLG",
+   "key": "EncounterTrade3|FRLG|86|0|254|In-game Trade",
+   "ot": "GARETT",
+   "nickname": "SEELOR",
+   "names": {
+    "1": {
+     "ot": "よしもつ",
+     "nickname": "ぱたろー"
+    },
+    "2": {
+     "ot": "GARETT",
+     "nickname": "SEELOR"
+    },
+    "3": {
+     "ot": "FELIX",
+     "nickname": "OBAMI"
+    },
+    "4": {
+     "ot": "GARETT",
+     "nickname": "SEELOR"
+    },
+    "5": {
+     "ot": "GUSTAV",
+     "nickname": "EUROPE"
+    },
+    "6": {
+     "ot": "GARETT",
+     "nickname": "SEELOR"
+    },
+    "7": {
+     "ot": "GOYO",
+     "nickname": "SEELÍN"
+    },
+    "9": {
+     "ot": "GARETT",
+     "nickname": "SEELOR"
+    },
+    "10": {
+     "ot": "GARETT",
+     "nickname": "SEELOR"
+    }
+   }
+  },
+  {
+   "species": 101,
+   "level": 3,
+   "version": "FRLG",
+   "key": "EncounterTrade3|FRLG|101|0|254|In-game Trade",
+   "ot": "CLIFTON",
+   "nickname": "ESPHERE",
+   "names": {
+    "1": {
+     "ot": "タナーカ",
+     "nickname": "デンマル"
+    },
+    "2": {
+     "ot": "CLIFTON",
+     "nickname": "ESPHERE"
+    },
+    "3": {
+     "ot": "ALBAN",
+     "nickname": "RODY"
+    },
+    "4": {
+     "ot": "CLIFTON",
+     "nickname": "ESPHERE"
+    },
+    "5": {
+     "ot": "FRANZ",
+     "nickname": "LECKIBAL"
+    },
+    "6": {
+     "ot": "CLIFTON",
+     "nickname": "ESPHERE"
+    },
+    "7": {
+     "ot": "CANEL",
+     "nickname": "BOLICHI"
+    },
+    "9": {
+     "ot": "CLIFTON",
+     "nickname": "ESPHERE"
+    },
+    "10": {
+     "ot": "CLIFTON",
+     "nickname": "ESPHERE"
+    }
+   }
+  },
+  {
+   "species": 108,
+   "level": 25,
+   "version": "FR",
+   "key": "EncounterTrade3|FR|108|0|254|In-game Trade",
+   "ot": "HADEN",
+   "nickname": "MARC",
+   "names": {
+    "1": {
+     "ot": "みちはる",
+     "nickname": "なめぞう"
+    },
+    "2": {
+     "ot": "HADEN",
+     "nickname": "MARC"
+    },
+    "3": {
+     "ot": "ISMAEL",
+     "nickname": "GLAVIOTEUR"
+    },
+    "4": {
+     "ot": "HADEN",
+     "nickname": "MARC"
+    },
+    "5": {
+     "ot": "HELMUTH",
+     "nickname": "MARK"
+    },
+    "6": {
+     "ot": "HADEN",
+     "nickname": "MARC"
+    },
+    "7": {
+     "ot": "DIOCHO",
+     "nickname": "LICKITITO"
+    },
+    "9": {
+     "ot": "HADEN",
+     "nickname": "MARC"
+    },
+    "10": {
+     "ot": "HADEN",
+     "nickname": "MARC"
+    }
+   }
+  },
+  {
+   "species": 108,
+   "level": 25,
+   "version": "LG",
+   "key": "EncounterTrade3|LG|108|0|254|In-game Trade",
+   "ot": "HADEN",
+   "nickname": "MARC",
+   "names": {
+    "1": {
+     "ot": "みちはる",
+     "nickname": "なめぞう"
+    },
+    "2": {
+     "ot": "HADEN",
+     "nickname": "MARC"
+    },
+    "3": {
+     "ot": "ISMAEL",
+     "nickname": "GLAVIOTEUR"
+    },
+    "4": {
+     "ot": "HADEN",
+     "nickname": "MARC"
+    },
+    "5": {
+     "ot": "HELMUTH",
+     "nickname": "MARK"
+    },
+    "6": {
+     "ot": "HADEN",
+     "nickname": "MARC"
+    },
+    "7": {
+     "ot": "DIOCHO",
+     "nickname": "LICKITITO"
+    },
+    "9": {
+     "ot": "HADEN",
+     "nickname": "MARC"
+    },
+    "10": {
+     "ot": "HADEN",
+     "nickname": "MARC"
+    }
+   }
+  },
+  {
+   "species": 114,
+   "level": 5,
+   "version": "FRLG",
+   "key": "EncounterTrade3|FRLG|114|0|254|In-game Trade",
+   "ot": "NORMA",
+   "nickname": "TANGENY",
+   "names": {
+    "1": {
+     "ot": "なっつん",
+     "nickname": "じゃじゃお"
+    },
+    "2": {
+     "ot": "NORMA",
+     "nickname": "TANGENY"
+    },
+    "3": {
+     "ot": "PERRINE",
+     "nickname": "TISSAC"
+    },
+    "4": {
+     "ot": "NORMA",
+     "nickname": "TANGENY"
+    },
+    "5": {
+     "ot": "NORMA",
+     "nickname": "SPAJETTIE"
+    },
+    "6": {
+     "ot": "NORMA",
+     "nickname": "TANGENY"
+    },
+    "7": {
+     "ot": "DULCE",
+     "nickname": "TANGELITO"
+    },
+    "9": {
+     "ot": "NORMA",
+     "nickname": "TANGENY"
+    },
+    "10": {
+     "ot": "NORMA",
+     "nickname": "TANGENY"
+    }
+   }
+  },
+  {
+   "species": 116,
+   "level": 5,
+   "version": "E",
+   "key": "EncounterTrade3|E|116|0|254|In-game Trade",
+   "ot": "SKYLAR",
+   "nickname": "SEASOR",
+   "names": {
+    "1": {
+     "ot": "ソガチン",
+     "nickname": "ゴロー"
+    },
+    "2": {
+     "ot": "SKYLAR",
+     "nickname": "SEASOR"
+    },
+    "3": {
+     "ot": "LUDOVIC",
+     "nickname": "HYPY"
+    },
+    "4": {
+     "ot": "SERGINO",
+     "nickname": "SEASOR"
+    },
+    "5": {
+     "ot": "TORSTEN",
+     "nickname": "SEEPOM"
+    },
+    "6": {
+     "ot": "SKYLAR",
+     "nickname": "SEASOR"
+    },
+    "7": {
+     "ot": "SERGIO",
+     "nickname": "HORSI"
+    },
+    "9": {
+     "ot": "SKYLAR",
+     "nickname": "SEASOR"
+    },
+    "10": {
+     "ot": "SKYLAR",
+     "nickname": "SEASOR"
+    }
+   }
+  },
+  {
+   "species": 122,
+   "level": 5,
+   "version": "FRLG",
+   "key": "EncounterTrade3|FRLG|122|0|254|In-game Trade",
+   "ot": "REYLEY",
+   "nickname": "MIMIEN",
+   "names": {
+    "1": {
+     "ot": "ひとまろ",
+     "nickname": "バリヤン"
+    },
+    "2": {
+     "ot": "REYLEY",
+     "nickname": "MIMIEN"
+    },
+    "3": {
+     "ot": "NASSIM",
+     "nickname": "MARCI"
+    },
+    "4": {
+     "ot": "REYLEY",
+     "nickname": "MIMIEN"
+    },
+    "5": {
+     "ot": "RICHARD",
+     "nickname": "MIMOSE"
+    },
+    "6": {
+     "ot": "REYLEY",
+     "nickname": "MIMIEN"
+    },
+    "7": {
+     "ot": "RÚTEO",
+     "nickname": "MIMI"
+    },
+    "9": {
+     "ot": "REYLEY",
+     "nickname": "MIMIEN"
+    },
+    "10": {
+     "ot": "REYLEY",
+     "nickname": "MIMIEN"
+    }
+   }
+  },
+  {
+   "species": 124,
+   "level": 20,
+   "version": "FRLG",
+   "key": "EncounterTrade3|FRLG|124|0|254|In-game Trade",
+   "ot": "DONTAE",
+   "nickname": "ZYNX",
+   "names": {
+    "1": {
+     "ot": "もりべー",
+     "nickname": "コリンダ"
+    },
+    "2": {
+     "ot": "DONTAE",
+     "nickname": "ZYNX"
+    },
+    "3": {
+     "ot": "JOHAN",
+     "nickname": "LIPOUTI"
+    },
+    "4": {
+     "ot": "RINO",
+     "nickname": "ZYNX"
+    },
+    "5": {
+     "ot": "DANTE  ",
+     "nickname": "SCHMUSI"
+    },
+    "6": {
+     "ot": "DONTAE",
+     "nickname": "ZYNX"
+    },
+    "7": {
+     "ot": "CELESTO",
+     "nickname": "ZYNX"
+    },
+    "9": {
+     "ot": "DONTAE",
+     "nickname": "ZYNX"
+    },
+    "10": {
+     "ot": "DONTAE",
+     "nickname": "ZYNX"
+    }
+   }
+  },
+  {
+   "species": 222,
+   "level": 21,
+   "version": "RS",
+   "key": "EncounterTrade3|RS|222|0|254|In-game Trade",
+   "ot": "LANE",
+   "nickname": "COROSO",
+   "names": {
+    "1": {
+     "ot": "サトチン",
+     "nickname": "モモちゃん"
+    },
+    "2": {
+     "ot": "LANE",
+     "nickname": "COROSO"
+    },
+    "3": {
+     "ot": "LANA",
+     "nickname": "COCO"
+    },
+    "4": {
+     "ot": "BETTA",
+     "nickname": "COROSO"
+    },
+    "5": {
+     "ot": "LIANA",
+     "nickname": "CORASO"
+    },
+    "6": {
+     "ot": "LANE",
+     "nickname": "COROSO"
+    },
+    "7": {
+     "ot": "LAILA",
+     "nickname": "COROSO"
+    },
+    "9": {
+     "ot": "LANE",
+     "nickname": "COROSO"
+    },
+    "10": {
+     "ot": "LANE",
+     "nickname": "COROSO"
+    }
+   }
+  },
+  {
+   "species": 273,
+   "level": 4,
+   "version": "E",
+   "key": "EncounterTrade3|E|273|0|254|In-game Trade",
+   "ot": "KOBE",
+   "nickname": "DOTS",
+   "names": {
+    "1": {
+     "ot": "マッチャン",
+     "nickname": "セブン"
+    },
+    "2": {
+     "ot": "KOBE",
+     "nickname": "DOTS"
+    },
+    "3": {
+     "ot": "KOBE",
+     "nickname": "PIPIO"
+    },
+    "4": {
+     "ot": "KIKO",
+     "nickname": "DOTS"
+    },
+    "5": {
+     "ot": "FABIAN",
+     "nickname": "MURZELLO"
+    },
+    "6": {
+     "ot": "KOBE",
+     "nickname": "DOTS"
+    },
+    "7": {
+     "ot": "QUICO",
+     "nickname": "SITOT"
+    },
+    "9": {
+     "ot": "KOBE",
+     "nickname": "DOTS"
+    },
+    "10": {
+     "ot": "KOBE",
+     "nickname": "DOTS"
+    }
+   }
+  },
+  {
+   "species": 296,
+   "level": 5,
+   "version": "RS",
+   "key": "EncounterTrade3|RS|296|0|254|In-game Trade",
+   "ot": "ELYSSA",
+   "nickname": "MAKIT",
+   "names": {
+    "1": {
+     "ot": "モーリン",
+     "nickname": "ポテマル"
+    },
+    "2": {
+     "ot": "ELYSSA",
+     "nickname": "MAKIT"
+    },
+    "3": {
+     "ot": "NELSON",
+     "nickname": "MAKIT"
+    },
+    "4": {
+     "ot": "LEANDRO",
+     "nickname": "AGATA"
+    },
+    "5": {
+     "ot": "MAIK",
+     "nickname": "MAKIT"
+    },
+    "6": {
+     "ot": "ELYSSA",
+     "nickname": "MAKIT"
+    },
+    "7": {
+     "ot": "EVELIO",
+     "nickname": "MAKIT"
+    },
+    "9": {
+     "ot": "ELYSSA",
+     "nickname": "MAKIT"
+    },
+    "10": {
+     "ot": "ELYSSA",
+     "nickname": "MAKIT"
+    }
+   }
+  },
+  {
+   "species": 300,
+   "level": 3,
+   "version": "RS",
+   "key": "EncounterTrade3|RS|300|0|254|In-game Trade",
+   "ot": "DARRELL",
+   "nickname": "SKITIT",
+   "names": {
+    "1": {
+     "ot": "ユキポン",
+     "nickname": "ベル"
+    },
+    "2": {
+     "ot": "DARRELL",
+     "nickname": "SKITIT"
+    },
+    "3": {
+     "ot": "ELYSA",
+     "nickname": "SKITIT"
+    },
+    "4": {
+     "ot": "LOLA",
+     "nickname": "SKITIT"
+    },
+    "5": {
+     "ot": "MADINA",
+     "nickname": "CONEC"
+    },
+    "6": {
+     "ot": "DARRELL",
+     "nickname": "SKITIT"
+    },
+    "7": {
+     "ot": "DALILA",
+     "nickname": "SKITIT"
+    },
+    "9": {
+     "ot": "DARRELL",
+     "nickname": "SKITIT"
+    },
+    "10": {
+     "ot": "DARRELL",
+     "nickname": "SKITIT"
+    }
+   }
+  },
+  {
+   "species": 311,
+   "level": 5,
+   "version": "E",
+   "key": "EncounterTrade3|E|311|0|254|In-game Trade",
+   "ot": "ROMAN",
+   "nickname": "PLUSES",
+   "names": {
+    "1": {
+     "ot": "アッキー",
+     "nickname": "プラプラ"
+    },
+    "2": {
+     "ot": "ROMAN",
+     "nickname": "PLUSES"
+    },
+    "3": {
+     "ot": "ALBAN",
+     "nickname": "SIPO"
+    },
+    "4": {
+     "ot": "ROMAN",
+     "nickname": "PLUSES"
+    },
+    "5": {
+     "ot": "RÜDIGER",
+     "nickname": "PLUSPO"
+    },
+    "6": {
+     "ot": "ROMAN",
+     "nickname": "PLUSES"
+    },
+    "7": {
+     "ot": "RENATO",
+     "nickname": "PUSLE"
+    },
+    "9": {
+     "ot": "ROMAN",
+     "nickname": "PLUSES"
+    },
+    "10": {
+     "ot": "ROMAN",
+     "nickname": "PLUSES"
+    }
+   }
+  }
+ ],
+ "swsh": [
+  {
+   "species": 52,
+   "level": 15,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|52|0|30001|In-game Trade",
+   "ot": "Regina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チホコ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Régiona",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Regionalia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Regine",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tatiana",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "易蒂",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "易蒂",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 77,
+   "level": 15,
+   "version": "SH",
+   "key": "EncounterTrade8|SH|77|0|30001|In-game Trade",
+   "ot": "Regina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チホコ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Régiona",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Regionalia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Regine",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tatiana",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "易蒂",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "易蒂",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 83,
+   "level": 15,
+   "version": "SW",
+   "key": "EncounterTrade8|SW|83|0|30001|In-game Trade",
+   "ot": "Regina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チホコ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Régiona",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Regionalia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Regine",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tatiana",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "易蒂",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "易蒂",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 110,
+   "level": 15,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|110|0|30001|In-game Trade",
+   "ot": "Regina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チホコ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Régiona",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Regionalia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Regine",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tatiana",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "易蒂",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "易蒂",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 122,
+   "level": 15,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|122|0|30001|In-game Trade",
+   "ot": "Regina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チホコ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Régiona",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Regionalia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Regine",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tatiana",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "易蒂",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "易蒂",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 175,
+   "level": 25,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|175|0|30001|In-game Trade",
+   "ot": "Holly",
+   "nickname": "Snips",
+   "names": {
+    "1": {
+     "ot": "タカラコ",
+     "nickname": "チョッキ"
+    },
+    "2": {
+     "ot": "Holly",
+     "nickname": "Snips"
+    },
+    "3": {
+     "ot": "Fortunée",
+     "nickname": "Coquillou"
+    },
+    "4": {
+     "ot": "Gemma",
+     "nickname": "Ciokki"
+    },
+    "5": {
+     "ot": "Tarja",
+     "nickname": "Schoki"
+    },
+    "6": {
+     "ot": "Holly",
+     "nickname": "Snips"
+    },
+    "7": {
+     "ot": "Fortunata",
+     "nickname": "Topi"
+    },
+    "9": {
+     "ot": "宝子",
+     "nickname": "背心"
+    },
+    "10": {
+     "ot": "寶兒",
+     "nickname": "背心"
+    }
+   }
+  },
+  {
+   "species": 222,
+   "level": 15,
+   "version": "SH",
+   "key": "EncounterTrade8|SH|222|0|30001|In-game Trade",
+   "ot": "Regina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チホコ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Régiona",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Regionalia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Regine",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tatiana",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "易蒂",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "易蒂",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 263,
+   "level": 15,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|263|0|30001|In-game Trade",
+   "ot": "Regina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チホコ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Régiona",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Regionalia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Regine",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tatiana",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "易蒂",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "易蒂",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 538,
+   "level": 37,
+   "version": "SW",
+   "key": "EncounterTrade8|SW|538|0|30001|In-game Trade",
+   "ot": "Grimm",
+   "nickname": "Reddos",
+   "names": {
+    "1": {
+     "ot": "シラユキ",
+     "nickname": "あかなげ"
+    },
+    "2": {
+     "ot": "Grimm",
+     "nickname": "Reddos"
+    },
+    "3": {
+     "ot": "Blanchard",
+     "nickname": "Roujitsu"
+    },
+    "4": {
+     "ot": "Ermanno",
+     "nickname": "Rossiccio"
+    },
+    "5": {
+     "ot": "Franz",
+     "nickname": "Rothand"
+    },
+    "6": {
+     "ot": "Grimm",
+     "nickname": "Reddos"
+    },
+    "7": {
+     "ot": "Leopoldo",
+     "nickname": "Rojudo"
+    },
+    "9": {
+     "ot": "白雪",
+     "nickname": "红投鬼"
+    },
+    "10": {
+     "ot": "白雪",
+     "nickname": "紅投鬼"
+    }
+   }
+  },
+  {
+   "species": 539,
+   "level": 37,
+   "version": "SH",
+   "key": "EncounterTrade8|SH|539|0|30001|In-game Trade",
+   "ot": "Grimm",
+   "nickname": "Blubop",
+   "names": {
+    "1": {
+     "ot": "シラユキ",
+     "nickname": "あおぱん"
+    },
+    "2": {
+     "ot": "Grimm",
+     "nickname": "Blubop"
+    },
+    "3": {
+     "ot": "Blanchard",
+     "nickname": "Bleushidô"
+    },
+    "4": {
+     "ot": "Ermanno",
+     "nickname": "Bluastro"
+    },
+    "5": {
+     "ot": "Franz",
+     "nickname": "Blauhand"
+    },
+    "6": {
+     "ot": "Grimm",
+     "nickname": "Blubop"
+    },
+    "7": {
+     "ot": "Leopoldo",
+     "nickname": "Azurate"
+    },
+    "9": {
+     "ot": "白雪",
+     "nickname": "蓝投鬼"
+    },
+    "10": {
+     "ot": "白雪",
+     "nickname": "藍擊鬼"
+    }
+   }
+  },
+  {
+   "species": 546,
+   "level": 23,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|546|0|30001|In-game Trade",
+   "ot": "Grazia",
+   "nickname": "Candyfloss",
+   "names": {
+    "1": {
+     "ot": "マイド",
+     "nickname": "わたあめ"
+    },
+    "2": {
+     "ot": "Grazia",
+     "nickname": "Candyfloss"
+    },
+    "3": {
+     "ot": "Pôline",
+     "nickname": "Barbapôpô"
+    },
+    "4": {
+     "ot": "Celeste",
+     "nickname": "Batuffolo"
+    },
+    "5": {
+     "ot": "Wilhelmina",
+     "nickname": "Zuckerwatti"
+    },
+    "6": {
+     "ot": "Grazia",
+     "nickname": "Candyfloss"
+    },
+    "7": {
+     "ot": "Marietta",
+     "nickname": "Algodoncín"
+    },
+    "9": {
+     "ot": "麦豆",
+     "nickname": "棉花糖"
+    },
+    "10": {
+     "ot": "麥克企",
+     "nickname": "棉花糖"
+    }
+   }
+  },
+  {
+   "species": 554,
+   "level": 15,
+   "version": "SW",
+   "key": "EncounterTrade8|SW|554|0|30001|In-game Trade",
+   "ot": "Regina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チホコ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Régiona",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Regionalia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Regine",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tatiana",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "易蒂",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "易蒂",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 562,
+   "level": 35,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|562|0|30001|In-game Trade",
+   "ot": "Eve",
+   "nickname": "Masky",
+   "names": {
+    "1": {
+     "ot": "イヴ",
+     "nickname": "カーメン"
+    },
+    "2": {
+     "ot": "Eve",
+     "nickname": "Masky"
+    },
+    "3": {
+     "ot": "Anne-Sophie",
+     "nickname": "Balèmask"
+    },
+    "4": {
+     "ot": "Eva",
+     "nickname": "Mascherina"
+    },
+    "5": {
+     "ot": "Ira",
+     "nickname": "Maskabar"
+    },
+    "6": {
+     "ot": "Eve",
+     "nickname": "Masky"
+    },
+    "7": {
+     "ot": "Helena",
+     "nickname": "Maska"
+    },
+    "9": {
+     "ot": "伊芙",
+     "nickname": "贾面"
+    },
+    "10": {
+     "ot": "伊芙",
+     "nickname": "賈面"
+    }
+   }
+  },
+  {
+   "species": 618,
+   "level": 15,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|618|0|30001|In-game Trade",
+   "ot": "Regina",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "チホコ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Régiona",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Regionalia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Regine",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Regina",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tatiana",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "易蒂",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "易蒂",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 819,
+   "level": 10,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|819|0|30001|In-game Trade",
+   "ot": "Haley",
+   "nickname": "Cheekers",
+   "names": {
+    "1": {
+     "ot": "ハツミ",
+     "nickname": "ほっぺ"
+    },
+    "2": {
+     "ot": "Haley",
+     "nickname": "Cheekers"
+    },
+    "3": {
+     "ot": "Joulia",
+     "nickname": "Joujou"
+    },
+    "4": {
+     "ot": "Felicia",
+     "nickname": "Guanciotte"
+    },
+    "5": {
+     "ot": "Hilde",
+     "nickname": "Bäckchen"
+    },
+    "6": {
+     "ot": "Haley",
+     "nickname": "Cheekers"
+    },
+    "7": {
+     "ot": "Estrella",
+     "nickname": "Mofletitos"
+    },
+    "9": {
+     "ot": "初美",
+     "nickname": "脸蛋儿"
+    },
+    "10": {
+     "ot": "初美",
+     "nickname": "嘟嘟臉"
+    }
+   }
+  },
+  {
+   "species": 856,
+   "level": 30,
+   "version": "SW",
+   "key": "EncounterTrade8|SW|856|0|30001|In-game Trade",
+   "ot": "Romeo",
+   "nickname": "Fringe",
+   "names": {
+    "1": {
+     "ot": "ロミオ",
+     "nickname": "まえがみ"
+    },
+    "2": {
+     "ot": "Romeo",
+     "nickname": "Fringe"
+    },
+    "3": {
+     "ot": "Ryan",
+     "nickname": "Bibiche"
+    },
+    "4": {
+     "ot": "Romeo",
+     "nickname": "Frangetta"
+    },
+    "5": {
+     "ot": "Johnny",
+     "nickname": "Locke"
+    },
+    "6": {
+     "ot": "Romeo",
+     "nickname": "Fringe"
+    },
+    "7": {
+     "ot": "Romeo",
+     "nickname": "Flequi"
+    },
+    "9": {
+     "ot": "罗密欧",
+     "nickname": "刘海"
+    },
+    "10": {
+     "ot": "羅密歐",
+     "nickname": "瀏海"
+    }
+   }
+  },
+  {
+   "species": 859,
+   "level": 30,
+   "version": "SH",
+   "key": "EncounterTrade8|SH|859|0|30001|In-game Trade",
+   "ot": "Romeo",
+   "nickname": "Peepers",
+   "names": {
+    "1": {
+     "ot": "ロミオ",
+     "nickname": "ギョロギョロ"
+    },
+    "2": {
+     "ot": "Romeo",
+     "nickname": "Peepers"
+    },
+    "3": {
+     "ot": "Ryan",
+     "nickname": "Gromalin"
+    },
+    "4": {
+     "ot": "Romeo",
+     "nickname": "Occhibelli"
+    },
+    "5": {
+     "ot": "Robby",
+     "nickname": "Glotzi"
+    },
+    "6": {
+     "ot": "Romeo",
+     "nickname": "Peepers"
+    },
+    "7": {
+     "ot": "Romeo",
+     "nickname": "Incor"
+    },
+    "9": {
+     "ot": "罗密欧",
+     "nickname": "摇摇"
+    },
+    "10": {
+     "ot": "羅密歐",
+     "nickname": "大眼兒"
+    }
+   }
+  },
+  {
+   "species": 884,
+   "level": 50,
+   "version": "SWSH",
+   "key": "EncounterTrade8|SWSH|884|0|30001|In-game Trade",
+   "ot": "Kapoor",
+   "nickname": "Linear",
+   "names": {
+    "1": {
+     "ot": "カプーア",
+     "nickname": "ちょくせん"
+    },
+    "2": {
+     "ot": "Kapoor",
+     "nickname": "Linear"
+    },
+    "3": {
+     "ot": "Salvador",
+     "nickname": "Cubigon"
+    },
+    "4": {
+     "ot": "Renzo",
+     "nickname": "Scheggia"
+    },
+    "5": {
+     "ot": "Klaus",
+     "nickname": "Van Stahl"
+    },
+    "6": {
+     "ot": "Kapoor",
+     "nickname": "Linear"
+    },
+    "7": {
+     "ot": "Benjamín",
+     "nickname": "Dururu"
+    },
+    "9": {
+     "ot": "卡普亚",
+     "nickname": "直线"
+    },
+    "10": {
+     "ot": "卡浦爾",
+     "nickname": "直線"
+    }
+   }
+  }
+ ],
+ "bdsp": [
+  {
+   "species": 63,
+   "level": 9,
+   "version": "BDSP",
+   "key": "EncounterTrade8b|BDSP|63|0|30001|In-game Trade",
+   "ot": "Hilary",
+   "nickname": "Kazza",
+   "names": {
+    "1": {
+     "ot": "ハッシー",
+     "nickname": "ケーケー"
+    },
+    "2": {
+     "ot": "Hilary",
+     "nickname": "Kazza"
+    },
+    "3": {
+     "ot": "Paula",
+     "nickname": "Kazou"
+    },
+    "4": {
+     "ot": "Hilary",
+     "nickname": "Keikei"
+    },
+    "5": {
+     "ot": "Hilary",
+     "nickname": "Salla"
+    },
+    "6": {
+     "ot": "Hilary",
+     "nickname": "Kazza"
+    },
+    "7": {
+     "ot": "Amanda",
+     "nickname": "Kazza"
+    },
+    "9": {
+     "ot": "赫西",
+     "nickname": "凯凯"
+    },
+    "10": {
+     "ot": "荷希",
+     "nickname": "凱凱"
+    }
+   }
+  },
+  {
+   "species": 93,
+   "level": 33,
+   "version": "BDSP",
+   "key": "EncounterTrade8b|BDSP|93|0|30001|In-game Trade",
+   "ot": "Mindy",
+   "nickname": "Gaspar",
+   "names": {
+    "1": {
+     "ot": "ミナッチ",
+     "nickname": "ドロりん"
+    },
+    "2": {
+     "ot": "Mindy",
+     "nickname": "Gaspar"
+    },
+    "3": {
+     "ot": "Marlène",
+     "nickname": "Trumi"
+    },
+    "4": {
+     "ot": "Mindy",
+     "nickname": "Gaspar"
+    },
+    "5": {
+     "ot": "Mara",
+     "nickname": "Pollo"
+    },
+    "6": {
+     "ot": "Mindy",
+     "nickname": "Gaspar"
+    },
+    "7": {
+     "ot": "Regla",
+     "nickname": "Gaspar"
+    },
+    "9": {
+     "ot": "米娜琦",
+     "nickname": "小无形"
+    },
+    "10": {
+     "ot": "美琦",
+     "nickname": "無形仔"
+    }
+   }
+  },
+  {
+   "species": 129,
+   "level": 45,
+   "version": "BDSP",
+   "key": "EncounterTrade8b|BDSP|129|0|30001|In-game Trade",
+   "ot": "Meister",
+   "nickname": "Foppa",
+   "names": {
+    "1": {
+     "ot": "マイスター",
+     "nickname": "ポッちゃん"
+    },
+    "2": {
+     "ot": "Meister",
+     "nickname": "Foppa"
+    },
+    "3": {
+     "ot": "Meister",
+     "nickname": "Bloupi"
+    },
+    "4": {
+     "ot": "The Master",
+     "nickname": "Mossy"
+    },
+    "5": {
+     "ot": "The Master",
+     "nickname": "Pador"
+    },
+    "6": {
+     "ot": "Meister",
+     "nickname": "Foppa"
+    },
+    "7": {
+     "ot": "Meister",
+     "nickname": "Foppa"
+    },
+    "9": {
+     "ot": "Master",
+     "nickname": "Pador"
+    },
+    "10": {
+     "ot": "Master",
+     "nickname": "Pador"
+    }
+   }
+  },
+  {
+   "species": 441,
+   "level": 15,
+   "version": "BDSP",
+   "key": "EncounterTrade8b|BDSP|441|0|30001|In-game Trade",
+   "ot": "Norton",
+   "nickname": "Charap",
+   "names": {
+    "1": {
+     "ot": "ノブリン",
+     "nickname": "ペッチャラ"
+    },
+    "2": {
+     "ot": "Norton",
+     "nickname": "Charap"
+    },
+    "3": {
+     "ot": "Pierre",
+     "nickname": "Pijouk"
+    },
+    "4": {
+     "ot": "Norton",
+     "nickname": "Charap"
+    },
+    "5": {
+     "ot": "Norbert",
+     "nickname": "Plaupa"
+    },
+    "6": {
+     "ot": "Norton",
+     "nickname": "Charap"
+    },
+    "7": {
+     "ot": "Alfio",
+     "nickname": "Charap"
+    },
+    "9": {
+     "ot": "诺布林",
+     "nickname": "聒查拉"
+    },
+    "10": {
+     "ot": "諾布林",
+     "nickname": "小聒聒"
+    }
+   }
+  }
+ ],
+ "sv": [
+  {
+   "species": 81,
+   "level": 22,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|81|0|30001|In-game Trade",
+   "ot": "Iono",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ナンジャモ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Iono",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Mashynn",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Kissara",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Enigmara",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Iono",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "e-Nigma",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "奇树",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "奇樹",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 133,
+   "level": 1,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|133|0|30001|In-game Trade",
+   "ot": "Penny",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ボタン",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Penny",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Pania",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Penny",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Cosima",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Penny",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Noa",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "牡丹",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "牡丹",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 192,
+   "level": 40,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|192|0|30001|In-game Trade",
+   "ot": "Brassius",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "コルサ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Brassius",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Colza",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Brassius",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Colzo",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Brassius",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Brais",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "寇沙",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "寇沙",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 194,
+   "level": 18,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|194|0|30001|In-game Trade",
+   "ot": "Sue",
+   "nickname": "Manchester",
+   "names": {
+    "1": {
+     "ot": "チェミ",
+     "nickname": "マサオ"
+    },
+    "2": {
+     "ot": "Sue",
+     "nickname": "Manchester"
+    },
+    "3": {
+     "ot": "Anna",
+     "nickname": "Lazuli"
+    },
+    "4": {
+     "ot": "Woopy",
+     "nickname": "Celestino"
+    },
+    "5": {
+     "ot": "Lotti",
+     "nickname": "Marinchen"
+    },
+    "6": {
+     "ot": "Sue",
+     "nickname": "Manchester"
+    },
+    "7": {
+     "ot": "Anita",
+     "nickname": "Celeste"
+    },
+    "9": {
+     "ot": "彩美",
+     "nickname": "真苍"
+    },
+    "10": {
+     "ot": "彩美",
+     "nickname": "真蒼"
+    }
+   }
+  },
+  {
+   "species": 209,
+   "level": 18,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|209|0|30001|In-game Trade",
+   "ot": "Lacey",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "タロ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Lacey",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Taro",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Rupi",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Tara",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Lacey",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Aroa",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "紫竽",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "紫竽",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 227,
+   "level": 40,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|227|0|30001|In-game Trade",
+   "ot": "Amarys",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ネリネ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Amarys",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Nérine",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Erin",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Erin",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Amarys",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Nerina",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "纳莉",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "納莉",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 240,
+   "level": 12,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|240|0|30001|In-game Trade",
+   "ot": "Crispin",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "アカマツ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Crispin",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Rubépin",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Piros",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Matt",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Crispin",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Denis",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "赤松",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "赤松",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 307,
+   "level": 28,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|307|0|30001|In-game Trade",
+   "ot": "Dendra",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "キハダ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Dendra",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Élige",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Dendra",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Amura",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Dendra",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Kendra",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "凰檗",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "凰檗",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 316,
+   "level": 17,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|316|0|30001|In-game Trade",
+   "ot": "Jacq",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ジニア",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Jacq",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Jacq",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Zim",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Jim",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Jacq",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Cinio",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "吉尼亚",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "吉尼亞",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 415,
+   "level": 15,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|415|0|30001|In-game Trade",
+   "ot": "Katy",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "カエデ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Katy",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Éra",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Aceria",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Ronah",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Katy",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Araceli",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "阿枫",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "阿楓",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 522,
+   "level": 20,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|522|0|30001|In-game Trade",
+   "ot": "Cyrano",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "シアノ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Cyrano",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Cyano",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Bluebert",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Cyano",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Cyrano",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Mirtilo",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "席蓝",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "席藍",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 744,
+   "level": 12,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|744|0|30001|In-game Trade",
+   "ot": "Tyme",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "タイム",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Tyme",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Thaïm",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Thyma",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Quendella",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Tyme",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Mila",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "泰姆",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "泰姆",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 747,
+   "level": 20,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|747|0|30001|In-game Trade",
+   "ot": "Miriam",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ミモザ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Miriam",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Mimosa",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Mimosa",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Mimi",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Miriam",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Mimí",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "米莫莎",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "米莫莎",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 819,
+   "level": 7,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|819|0|30001|In-game Trade",
+   "ot": "Arven",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ペパー",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Arven",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Pepper",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Pepe",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Pepper",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Arven",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Damián",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "派帕",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "派帕",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 840,
+   "level": 15,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|840|0|30001|In-game Trade",
+   "ot": "Kieran",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "スグリ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Kieran",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Kassis",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Riben",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Jo",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Kieran",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Cass",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "乌栗",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "烏栗",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 857,
+   "level": 33,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|857|0|30001|In-game Trade",
+   "ot": "Saguaro",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "サワロ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Saguaro",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Saguaro",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Guaro",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Saguaro",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Saguaro",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Hugo",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "萨瓦罗",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "薩瓦羅",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 872,
+   "level": 10,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|872|0|30001|In-game Trade",
+   "ot": "Glen",
+   "nickname": "Snowsalot",
+   "names": {
+    "1": {
+     "ot": "ヒカタロ",
+     "nickname": "こゆきち"
+    },
+    "2": {
+     "ot": "Glen",
+     "nickname": "Snowsalot"
+    },
+    "3": {
+     "ot": "Flavio",
+     "nickname": "Floconou"
+    },
+    "4": {
+     "ot": "Florio",
+     "nickname": "Nevolino"
+    },
+    "5": {
+     "ot": "Misha",
+     "nickname": "Flöckchen"
+    },
+    "6": {
+     "ot": "Glen",
+     "nickname": "Snowsalot"
+    },
+    "7": {
+     "ot": "Fernán",
+     "nickname": "Nevadito"
+    },
+    "9": {
+     "ot": "彼加太郎",
+     "nickname": "小由吉"
+    },
+    "10": {
+     "ot": "彼加太朗",
+     "nickname": "小由吉"
+    }
+   }
+  },
+  {
+   "species": 884,
+   "level": 36,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|884|0|30001|In-game Trade",
+   "ot": "Drayton",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "カキツバタ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Drayton",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Irido",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Aris",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Levy",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Drayton",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Levi",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "杜若",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "杜若",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 922,
+   "level": 24,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|922|0|30001|In-game Trade",
+   "ot": "Clavell",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "クラベル",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Clavell",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Clavel",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Clavel",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Clavel",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Clavell",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Clavel",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "克拉韦尔",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "克拉韋爾",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 955,
+   "level": 32,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|955|0|30001|In-game Trade",
+   "ot": "Tulip",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "リップ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Tulip",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Tully",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Tulipa",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Tulia",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Tulip",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Tuli",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "莉普",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "莉普",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 958,
+   "level": 25,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|958|0|30001|In-game Trade",
+   "ot": "Poppy",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ポピー",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Poppy",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Popi",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Verina",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Poppy",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Poppy",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Pola",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "波琵",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "波琵",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 969,
+   "level": 5,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|969|0|30001|In-game Trade",
+   "ot": "Geeta",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "オモダカ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Geeta",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Alisma",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Alisma",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Sagaria",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Geeta",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Ságita",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "也慈",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "也慈",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 971,
+   "level": 10,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|971|0|30001|In-game Trade",
+   "ot": "Ryme",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ライム",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Ryme",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Laïm",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Lima",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Etta",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Ryme",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Lima",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "莱姆",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "萊姆",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 974,
+   "level": 37,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|974|0|30001|In-game Trade",
+   "ot": "Grusha",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "グルーシャ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Grusha",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Grusha",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Grusha",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Grusha",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Grusha",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Grusha",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "古鲁夏",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "古魯夏",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 976,
+   "level": 20,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|976|0|30001|In-game Trade",
+   "ot": "Kofu",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ハイダイ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Kofu",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Kombu",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Algaro",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Kombu",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Kofu",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Fuco",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "海岱",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "海岱",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 982,
+   "level": 35,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|982|0|30001|In-game Trade",
+   "ot": "Larry",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "アオキ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Larry",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Okuba",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Ubaldo",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Aoki",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Larry",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Laureano",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "青木",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "青木",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 997,
+   "level": 45,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|997|0|30001|In-game Trade",
+   "ot": "Hassel",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ハッサク",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Hassel",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Hassa",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Oranzio",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Sinius",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Hassel",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Hesperio",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "八朔",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "八朔",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 999,
+   "level": 30,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|999|0|30001|In-game Trade",
+   "ot": "Raifort",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "レホール",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Raifort",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Mora",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Morasia",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Moira",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Raifort",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Cloe",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "蕾荷",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "蕾荷",
+     "nickname": ""
+    }
+   }
+  },
+  {
+   "species": 1012,
+   "level": 30,
+   "version": "SV",
+   "key": "EncounterTrade9|SV|1012|0|30001|In-game Trade",
+   "ot": "Carmine",
+   "nickname": "",
+   "names": {
+    "1": {
+     "ot": "ゼイユ",
+     "nickname": ""
+    },
+    "2": {
+     "ot": "Carmine",
+     "nickname": ""
+    },
+    "3": {
+     "ot": "Roseille",
+     "nickname": ""
+    },
+    "4": {
+     "ot": "Rubra",
+     "nickname": ""
+    },
+    "5": {
+     "ot": "Hana",
+     "nickname": ""
+    },
+    "6": {
+     "ot": "Carmine",
+     "nickname": ""
+    },
+    "7": {
+     "ot": "Corin",
+     "nickname": ""
+    },
+    "9": {
+     "ot": "丹瑜",
+     "nickname": ""
+    },
+    "10": {
+     "ot": "丹瑜",
+     "nickname": ""
+    }
+   }
+  }
+ ],
+ "za": [
+  {
+   "species": 214,
+   "level": 12,
+   "version": "ZA",
+   "key": "EncounterTrade9a|ZA|214|0|30001|Trade Encounter",
+   "ot": "Tracie",
+   "nickname": "Bois",
+   "names": {
+    "1": {
+     "ot": "エシャン",
+     "nickname": "ボワ"
+    },
+    "2": {
+     "ot": "Tracie",
+     "nickname": "Bois"
+    },
+    "3": {
+     "ot": "Odile",
+     "nickname": "Dyna"
+    },
+    "4": {
+     "ot": "Echan",
+     "nickname": "Cornì"
+    },
+    "5": {
+     "ot": "Échan",
+     "nickname": "Corni"
+    },
+    "6": {
+     "ot": "Tracie",
+     "nickname": "Bois"
+    },
+    "7": {
+     "ot": "Camille",
+     "nickname": "Gastón"
+    },
+    "9": {
+     "ot": "娇环",
+     "nickname": "大角"
+    },
+    "10": {
+     "ot": "嬌環",
+     "nickname": "大角"
+    }
+   }
+  },
+  {
+   "species": 233,
+   "level": 50,
+   "version": "ZA",
+   "key": "EncounterTrade9a|ZA|233|0|30001|Trade Encounter",
+   "ot": "Trian",
+   "nickname": "Alias",
+   "names": {
+    "1": {
+     "ot": "トリアン",
+     "nickname": "なめらか"
+    },
+    "2": {
+     "ot": "Trian",
+     "nickname": "Alias"
+    },
+    "3": {
+     "ot": "Trian",
+     "nickname": "Polissé"
+    },
+    "4": {
+     "ot": "Trian",
+     "nickname": "Tondino"
+    },
+    "5": {
+     "ot": "Trian",
+     "nickname": "Smoothie"
+    },
+    "6": {
+     "ot": "Trian",
+     "nickname": "Alias"
+    },
+    "7": {
+     "ot": "Policarpo",
+     "nickname": "Bisel"
+    },
+    "9": {
+     "ot": "多连安",
+     "nickname": "滑滑"
+    },
+    "10": {
+     "ot": "多連安",
+     "nickname": "滑滑"
+    }
+   }
+  },
+  {
+   "species": 447,
+   "level": 25,
+   "version": "ZA",
+   "key": "EncounterTrade9a|ZA|447|0|30001|Trade Encounter",
+   "ot": "Bond",
+   "nickname": "Riolouie",
+   "names": {
+    "1": {
+     "ot": "ボンド",
+     "nickname": "リオぼう"
+    },
+    "2": {
+     "ot": "Bond",
+     "nickname": "Riolouie"
+    },
+    "3": {
+     "ot": "Marsaut",
+     "nickname": "Ribébou"
+    },
+    "4": {
+     "ot": "Balzac",
+     "nickname": "Rioletto"
+    },
+    "5": {
+     "ot": "Bondo",
+     "nickname": "Rioluis"
+    },
+    "6": {
+     "ot": "Bond",
+     "nickname": "Riolouie"
+    },
+    "7": {
+     "ot": "Ludovic",
+     "nickname": "Riolito"
+    },
+    "9": {
+     "ot": "斐岳",
+     "nickname": "利欧宝"
+    },
+    "10": {
+     "ot": "斐岳",
+     "nickname": "利歐寶"
+    }
+   }
+  }
+ ]
+}

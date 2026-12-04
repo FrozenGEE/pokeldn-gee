@@ -391,6 +391,7 @@ def test_the_released_firmware_lands_only_when_every_image_matches_its_checksum(
                                       {"tag_name": "v8.0.0", "assets": [asset("pokeldn-macos-arm64.zip")]},
                                       {"tag_name": "v7.0.0", "html_url": f"{base}/page", "assets": every}]).encode()
     monkeypatch.setattr(board_module, "RELEASES", f"{base}/releases")
+    monkeypatch.setattr(board_module, "GEE_FIRMWARE_URL", "")   # the fork's own image is no release asset
     try:
         if tamper:
             with pytest.raises(OSError, match="SHA256SUMS"):
@@ -1707,12 +1708,15 @@ def test_the_ivs_and_effort_pills_put_their_max_before_clear(monkeypatch):
     the one that empties."""
     import flet as ft
     options, _ = bare_options(monkeypatch)
+    def pills(stats) -> list:
+        head = stats.controls[0]
+        rows = head.controls if isinstance(head, ft.Column) else [head]   # title row, pills row
+        return [c.content for row in rows for c in row.controls if isinstance(c, ft.TextButton)]
+
     ivs = options._stats("ivs", "IVs", 31, "0-31")
-    assert [c.content for c in ivs.controls[0].controls if isinstance(c, ft.TextButton)] == \
-        ["0 Atk", "0 Spe", "6V", "Clear"]
+    assert pills(ivs) == ["0 Atk", "0 Spe", "6V", "Clear"]
     effort = options._stats("effort", "EVs", 252, "0-252")
-    assert [c.content for c in effort.controls[0].controls if isinstance(c, ft.TextButton)] == \
-        ["Template", "Clear"]
+    assert pills(effort) == ["Template", "Clear"]
 
 
 def test_the_markings_row_starts_with_preset_which_paints_settings_pattern(monkeypatch):

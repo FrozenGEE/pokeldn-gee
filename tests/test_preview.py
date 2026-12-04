@@ -19,4 +19,5 @@ def test_a_release_hides_and_a_checkout_shows(tmp_path):
 
 def test_the_packer_never_copies_the_git_folder():
     source = (Path(__file__).resolve().parents[1] / "scripts" / "pack_app.py").read_text()
-    assert ".git" not in source.replace(".github", "")
+    code = chr(10).join(line.split("#", 1)[0] for line in source.splitlines())   # comments may name it
+    assert ".git" not in code.replace(".github", "")
