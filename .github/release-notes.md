@@ -1,10 +1,13 @@
-# pokeldn 0.69.15
+# pokeldn 0.69.17
 
 This desktop app trades with seven Pokemon game families on a Switch or Switch 2
 through an ESP32 radio connected by USB. Nothing is installed on the console.
 
 ## What is new
 
+- Updated libraries: flet 1.1.4, esptool 5.7.0, certifi 2026.11.20. The radio firmware's Pia decoder
+  is zstd 1.6.0; boards on 1.12.0 need no update. The macOS build keeps the viewer's file-picker
+  entitlement under Flet 1.1.4.
 - Merged upstream 0.69.6 through 0.69.15 and kept this build's own features: the single game picker for FireRed and LeafGreen, a name the game refuses is cut instead of the Pokemon being refused, and PKHeX.Core 26.12.2 with Legends Z-A's Spewpa and Vivillon gifts.
 - Deoxys shows the form its own version has in FireRed and LeafGreen, and a pasted `Deoxys-Attack` or `Deoxys-Defense` keeps that form.
 - A queued run starts with the tool and the settings it was queued with.
