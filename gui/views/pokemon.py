@@ -41,11 +41,12 @@ class PokemonPicker:
 
     def __init__(self, app, game: str, value: dict | None, on_change, version: str = "", on_team=None,
                  on_more=None, glow=None, trainer: dict | None = None, on_duplicate=None,
-                 raid: bool = False, level100: bool = False):
+                 raid: bool = False, level100: bool = False, seeded: bool = False):
         """`on_team(sets)` places the sets after the first of a pasted team and says where they went;
         `on_more(paths)` places the files dropped with the first. `glow()` is what lights under a drag.
         `trainer` replaces the app's own as the Pokemon's original trainer. `raid`: a raid host's Pokemon,
-        which is never an egg; `level100` starts it at level 100 (the Max level capsule is the change)."""
+        which is never an egg; `level100` starts it at level 100 (the Max level capsule is the change).
+        `seeded` shows a Pokemon the page opened on (a raid's default Magikarp) as if it were picked."""
         self.app, self.game, self.on_change, self.version = app, game, on_change, version
         self.trainer = trainer
         self.on_team, self.on_more, self.on_duplicate = on_team, on_more, on_duplicate
@@ -85,6 +86,12 @@ class PokemonPicker:
         self.result = ft.Container()
         self.ribbons = RibbonPanel(self)
         self.options.extra.content = self.ribbons.control    # the last section of the options
+
+        if seeded and self.value.get("species"):
+            self.species.value = str(self.value["species"])
+            self.clear_button.visible = True
+            self.show_sprite(update=False)
+            self._show_result()
         species = t.labeled_control(tr('pokemon.species_56205e', 'Species'), self.species.control, expand=True)
         self.egg_row = t.labeled_control(tr('pokemon.egg_born', 'Egg'), ft.Container(
             self.egg, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))

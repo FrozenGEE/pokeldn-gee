@@ -48,6 +48,12 @@ RETRY_DELAY, RETRIES = 15, 3   # Settings, Retry failed trades: the wait before 
 RAID_EVENT, RAID_DEN, RAID_CATCH = "--raid-event", "--raid-event-group", "--raid-catch-normal"
 SETTLE_S = 0.25   # a pause in typing that saves the settings and redraws the session panel
 REWARD_DEN_KEYS = ("--raid-boss", "--raid-gigantamax")   # a Max Raid's den follows its boss
+
+# A raid page opens on this Pokemon until the player picks another: level 100 (a five-star Max Raid),
+# no move but Splash, so the first raid a host tries cannot go wrong. It is the Max Raid Boss only:
+# a Tera Raid's boss comes from the raid seed, which the game reads out of the crystal.
+RAID_DEFAULT_POKEMON = ("--raid-boss",)
+MAGIKARP = {"species": "129", "level": "100", "options": {"moves": [150]}}
 RAID_CONTEXT = {"--raid-version": ("version", "violet"), "--raid-map": ("map_name", "paldea"),
                 "--raid-progress": ("progress", "4star"), "--raid-content": ("content", "standard")}
 ADVANCED_NOTE = tr('games.the_tested_defaults_work_for_most_players_change_these__1815f2', 'Overrides the Basic tab.')
@@ -681,10 +687,14 @@ class GamesView:
             # A raid's Pokemon never hatches, and ours starts at level 100; a Max Raid's Boss keeps its
             # level, which sets the den's stars.
             raid = self.tool.activity in ("tera-raid", "max-raid")
-            return PokemonPicker(self.app, self.game.key, first[0] if first else {},
+            # A raid page opens on the Pokemon it hands out until the player picks another: a
+            # Magikarp whose only move is Splash, the cheapest raid there is.
+            seeded = raid and not first and field.key in RAID_DEFAULT_POKEMON
+            return PokemonPicker(self.app, self.game.key, dict(MAGIKARP) if seeded else (first[0] if first else {}),
                                  lambda v: self.set_value(field, v),
                                  version=self.selected_version(),
-                                 raid=raid, level100=raid and field.key != "--raid-boss").control
+                                 raid=raid, level100=raid and field.key != "--raid-boss",
+                                 seeded=seeded).control
         if field.kind == "rewards":
             den = (lambda: command.reward_den(self.tool, self.values)) if self.tool.key in command.SWSH_RAID_HOSTS else None
             if den is None and not value and self.tool.activity == "tera-raid":

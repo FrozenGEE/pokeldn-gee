@@ -4,7 +4,6 @@ from gui import theme as t
 from gui.views.pokemon import NamePicker
 from pokeldn.app import raid_rewards
 from pokeldn.app.i18n import t as tr
-from pokeldn.pokemon import SERVICE
 
 
 
@@ -30,13 +29,10 @@ BATTLE_ITEMS = ((214, 219, 220, 232, 234) + tuple(range(265, 274))
                 + (277, 253, 217, 213, 296, 544, 286, 648, 649, 545, 546, 846, 880, 295, 278, 279))
 WEATHER_ITEMS = (282, 283, 284, 285, 879)   # Icy, Smooth, Heat, Damp Rock and the Terrain Extender
 
-# A Sword/Shield den's own rows, the dearest first: the caps, the ability items, the candies and
-# the treasure. A den's table is fixed (docs/swsh_raid.md, 0x01032570), so this only orders what it
-# already holds: a full 15 rows then show the caps before the TRs.
+# A Sword/Shield den's own rows, the dearest first: a panel's fifteen rows should open with the Gold
+# Bottle Cap rather than a TR. A den's table is fixed (docs/swsh_raid.md, 0x01032570), so this only
+# orders what the slot already holds.
 DEN_VALUE = (796, 795, 1128, 1125, 1124, 50, 581, 580, 92, 91, 90, 89, 88, 87, 86, 106, 53, 51)
-# Gold Bottle Cap, Bottle Cap, PP Max, Exp. Candy XL and L, a Rare Candy, the nuggets and the
-# pearls, then TRs last. Max Mushrooms are no den's reward at all (0 of 162 items' tables hold
-# one), so they cannot be offered here.
 SEED_ITEMS = (881, 882, 883, 884)           # the four terrain seeds
 
 TEMPLATES = {
@@ -106,11 +102,6 @@ class RewardPicker:
         self.template = self._template_of()
         self.template_quantity = self._template_quantity()
         self.rows = ft.Column(spacing=8)
-        # Every item this den may give, one tap apiece: the quickest way to a full list of rows.
-        self.chips = ft.Row(spacing=6, run_spacing=6, wrap=True)
-        self.chips_help = t.text(tr('rewards.den_items_help_5c8f21', 'Tap an item this den may give to add its row, and tap it again to take it off.'), 12, t.MUTED)
-        self.chips_box = ft.Column([self.chips_help, self.chips], spacing=6, tight=True, visible=False)
-        self._item_names = None
         self.templates = t.dropdown(self._template_options(), self.template, on_select=self._choose_template)
         self.quantity = t.field(value=self.template_quantity, mono=True, width=110,
                                 keyboard_type=ft.KeyboardType.NUMBER,
@@ -128,8 +119,8 @@ class RewardPicker:
                                                    'Take every reward row off: the raid keeps its own rewards'))
         # Clear is handed to the card's header as its trailing control (gui/views/games.py); Add stays
         # under the rows.
-        self.control = ft.Column([self.template_controls, self.problem, self.chips_box, self.rows,
-                                  ft.Row([self.add])], spacing=10, tight=True)
+        self.control = ft.Column([self.template_controls, self.problem, self.rows, ft.Row([self.add])],
+                                 spacing=10, tight=True)
         self._render(update=False)
 
     def _den(self):
@@ -140,24 +131,24 @@ class RewardPicker:
             self.templates_of = TEMPLATES.get(self.game, TEMPLATES["sv"])
         else:
             self.templates_of = ((("den", tr('rewards.every_reward_of_this_den_3f0b1a', 'Every reward of this den'),
-                                   tuple(sorted(self.den, key=self._den_order))[:raid_rewards.rows(self.game)]),)
-                                  if self.den else ())
+                                   tuple(sorted(self.den, key=self._den_order))
+                                   [:raid_rewards.rows(self.game)]),) if self.den else ())
         self.template_items = {key: items for key, _, items in self.templates_of}
+
+    def _den_order(self, item) -> tuple:
+        """A den's rows in the order a full list wants them: its fixed-count rows first, then the
+        dearest items (DEN_VALUE), then the rest by id."""
+        try:
+            rank = DEN_VALUE.index(int(item))
+        except (TypeError, ValueError):
+            rank = len(DEN_VALUE)
+        return (self._fixed(item) is None, rank, int(item))
 
     def _fixed(self, item) -> int | None:
         """-> the count the den gives `item` at, or None where the count is free."""
         if not self.den or not str(item).isdigit():
             return None
         return self.den.get(int(item))
-
-    def _den_order(self, item) -> tuple:
-        """The den's own rows in the order a full list wants them: its fixed-count rows first, then
-        the dearest items (DEN_VALUE), then the rest by id."""
-        try:
-            rank = DEN_VALUE.index(int(item))
-        except (TypeError, ValueError):
-            rank = len(DEN_VALUE)
-        return (self._fixed(item) is None, rank, int(item))
 
     def _free(self) -> list[dict]:
         return [row for row in self.value if self._fixed(row.get("item_id", "")) is None]
@@ -276,67 +267,6 @@ class RewardPicker:
         self.on_change([dict(row) for row in self.value])
         self._render()
 
-    def _names(self) -> dict[int, str]:
-        """-> the bag's item names, read once, for the den's chips."""
-        if self._item_names is None:
-            try:
-                self._item_names = {int(name['id']): name['name'] for name in SERVICE.names(self.game, 'items')}
-            except Exception:
-                self._item_names = {}
-        return self._item_names
-
-    def _render_chips(self, update: bool = True) -> None:
-        if self.den_of is None or not self.den:
-            self.chips.controls = []
-            self.chips_box.visible = False
-        else:
-            names = self._names()
-            held = {str(row.get('item_id', '')) for row in self.value}
-            # The den's own bonus rows first: those counts are fixed and the game expects them.
-            order = sorted(self.den, key=self._den_order)
-            controls = []
-            for item in order:
-                key = str(item)
-                chosen = key in held
-                fixed = self._fixed(item)
-                label = names.get(int(item), key)
-                if fixed is not None:
-                    label += ' x%d' % fixed
-                controls.append(ft.Container(
-                    t.text(label, 12, t.TEXT if chosen else t.MUTED, weight=ft.FontWeight.W_600),
-                    padding=ft.Padding(12, 6, 12, 6), border_radius=15,
-                    border=ft.Border.all(1, t.BLUE if chosen else t.BORDER),
-                    bgcolor=t.SELECTED if chosen else None,
-                    tooltip=tr('rewards.the_den_fixes_this_row_8e4d21', 'This den fixes this row\'s item and count.')
-                    if fixed is not None else None,
-                    on_click=lambda _event, name=key: self._toggle(name)))
-            self.chips.controls = controls
-            self.chips_box.visible = True
-        if update:
-            self.chips_box.update()
-
-    def _fixed_row(self, item) -> bool:
-        """A den's bonus row: its item and its count are the den's, so the row can neither be
-        removed nor re-counted; the guest checks both (docs/swsh_raid.md, 0x01032570)."""
-        return self._fixed(item) is not None
-
-    def _toggle(self, item: str) -> None:
-        """One tap adds the row the den gives this item at, another takes it off again."""
-        ids = [str(row.get('item_id', '')) for row in self.value]
-        if item in ids and self._fixed_row(item):
-            return          # the den's own row stays, whatever the page taps
-        if item in ids:
-            self.value.pop(ids.index(item))
-        elif len(self.value) >= self.max_rows:
-            return
-        else:
-            fixed = self._fixed(item)
-            self.value.append({'item_id': item,
-                               'quantity': str(fixed) if fixed is not None else self.template_quantity})
-        self.template = self._template_of()
-        self.on_change([dict(row) for row in self.value])
-        self._render()
-
     def _render(self, update: bool = True) -> None:
         rows = []
         self.quantities = []
@@ -361,10 +291,7 @@ class RewardPicker:
                                           bgcolor=ft.Colors.with_opacity(0.12, t.BLUE))),
                 t.labeled_control(tr('rewards.item_652bcc', 'Item'), item, expand=True),
                 t.labeled_control(tr('rewards.quantity_822bab', 'Quantity'), quantity),
-                t.field_line(ft.Container(t.pixel_icon("lock", color=t.FAINT),
-                                               tooltip=tr('rewards.the_den_fixes_this_row_8e4d21', 'This den fixes this row\'s item and count.'))
-                             if fixed is not None else
-                             t.icon_button("close", lambda _e, n=index: self._remove(n), tr('rewards.remove_reward_242188', 'Remove reward'))),
+                t.field_line(t.icon_button("close", lambda _e, n=index: self._remove(n), tr('rewards.remove_reward_242188', 'Remove reward'))),
             ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.END))
         if not rows:
             note = (tr('rewards.choose_a_boss_a_den_holds_to_choose_its_rewards_5be1d7', 'Choose a boss a den holds to choose its rewards.')
@@ -374,7 +301,6 @@ class RewardPicker:
                     else tr('rewards.the_den_s_own_rewards_7a91c0', "The den's own rewards."))
             rows.append(ft.Row([t.pixel_icon("gift", color=t.FAINT), t.text(note, 12, t.MUTED)], spacing=8))
         self.rows.controls = rows
-        self._render_chips(update=False)
         self._show_template()
         self.add.disabled = len(self.value) >= self.max_rows or (self.den_of is not None and not self.den)
         if update:

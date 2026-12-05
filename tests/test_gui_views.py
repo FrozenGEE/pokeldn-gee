@@ -2957,3 +2957,17 @@ def test_the_session_mirror_draws_the_gee_320x240_pages():
     assert (board_screen.WIDTH, board_screen.HEIGHT) == (320, 240)
     assert board_screen.DISPLAY_W == t.SESSION_WIDTH - 60
     assert board_screen.DISPLAY_H == board_screen.DISPLAY_W * 240 // 320
+
+
+def test_a_max_raids_page_opens_on_a_magikarp_that_only_splashes(monkeypatch):
+    """A Max Raid host's Boss starts picked: Magikarp at level 100 knowing nothing but Splash."""
+    from gui.views import games as games_view
+    from gui.views import pokemon as pokemon_view
+    from pokeldn.app.settings import Settings
+    monkeypatch.setattr(pokemon_view.PokemonPicker, "_load_species", lambda self: None)
+    app = SimpleNamespace(settings=Settings(), ui=lambda fn: None)
+    picker = pokemon_view.PokemonPicker(app, "swsh", dict(games_view.MAGIKARP), lambda v: None,
+                                        raid=True, level100=True, seeded=True)
+    assert picker.species.value == "129"
+    assert picker.value["options"]["moves"] == [150]
+    assert games_view.RAID_DEFAULT_POKEMON == ("--raid-boss",)

@@ -271,50 +271,13 @@ def test_rewards_outside_the_den_are_refused_by_the_form_and_the_host(picker, tm
     assert view.add.disabled and view.problem.visible
     assert "Choose a boss a den holds before choosing rewards." in problems(tool, values)
 
-def test_a_dens_items_are_one_tap_away(monkeypatch):
-    """The den's own list as chips: one tap adds the row it is given at, another takes it off."""
+def test_a_dens_own_rows_put_the_dearest_items_first(monkeypatch):
+    """The den's own template orders what the slot holds: the caps first, the TRs last."""
     monkeypatch.setattr(rewards, "NamePicker", lambda app, game, kind, value, on_change, **kw:
                         SimpleNamespace(control=ft.Dropdown(value=value,
                             on_select=lambda e: on_change(e.control.value))))
     monkeypatch.setattr(ft.Control, "update", lambda self: None)
-    monkeypatch.setattr(rewards.RewardPicker, "_names", lambda self: {50: "Rare Candy", 1128: "PP Max"})
-    saved = []
-    view = rewards.RewardPicker(None, "swsh", [], saved.append, den=lambda: {1128: None, 50: 2})
-    assert view.chips_box.visible and len(view.chips.controls) == 2
-    assert "x2" in view.chips.controls[0].content.value      # the den's fixed count comes first
-    view.chips.controls[0].on_click(None)
-    assert view.value == [{"item_id": "50", "quantity": "2"}]
-    view.chips.controls[1].on_click(None)
-    assert view.value[-1] == {"item_id": "1128", "quantity": "100"}
-    view.chips.controls[1].on_click(None)
-    assert view.value == [{"item_id": "50", "quantity": "2"}]
-    assert saved[-1] == [{"item_id": "50", "quantity": "2"}]
-
-def test_a_dens_rows_put_the_dearest_items_first(monkeypatch):
-    """The den's own template orders what the den holds: caps first, the TRs last."""
-    monkeypatch.setattr(rewards, "NamePicker", lambda app, game, kind, value, on_change, **kw:
-                        SimpleNamespace(control=ft.Dropdown(value=value,
-                            on_select=lambda e: on_change(e.control.value))))
-    monkeypatch.setattr(ft.Control, "update", lambda self: None)
-    monkeypatch.setattr(rewards.RewardPicker, "_names", lambda self: {})
     saved = []
     view = rewards.RewardPicker(None, "swsh", [], saved.append, den=lambda: {1602: None, 1128: None, 795: None})
-    assert [row["item_id"] for row in view.value] == []
     select(view, "den")
     assert [row["item_id"] for row in view.value] == ["795", "1128", "1602"]
-
-def test_a_den_s_fixed_row_cannot_be_taken_off(monkeypatch):
-    """The den's bonus row keeps its item and count: no remove button, no chip tap, no edit."""
-    monkeypatch.setattr(rewards, "NamePicker", lambda app, game, kind, value, on_change, **kw:
-                        SimpleNamespace(control=ft.Dropdown(value=value,
-                            on_select=lambda e: on_change(e.control.value))))
-    monkeypatch.setattr(ft.Control, "update", lambda self: None)
-    monkeypatch.setattr(rewards.RewardPicker, "_names", lambda self: {50: "Rare Candy"})
-    saved = []
-    view = rewards.RewardPicker(None, "swsh", [], saved.append, den=lambda: {50: 2})
-    select(view, "den")
-    assert view.value == [{"item_id": "50", "quantity": "2"}]
-    assert view.quantities[0].disabled                      # the count is the den's
-    assert len(view.rows.controls[0].controls) == 4          # number, item, quantity, a lock: no remove
-    view.chips.controls[0].on_click(None)                    # a tap on the fixed chip does nothing
-    assert view.value == [{"item_id": "50", "quantity": "2"}]
