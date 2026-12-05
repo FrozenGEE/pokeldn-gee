@@ -302,3 +302,19 @@ def test_a_dens_rows_put_the_dearest_items_first(monkeypatch):
     assert [row["item_id"] for row in view.value] == []
     select(view, "den")
     assert [row["item_id"] for row in view.value] == ["795", "1128", "1602"]
+
+def test_a_den_s_fixed_row_cannot_be_taken_off(monkeypatch):
+    """The den's bonus row keeps its item and count: no remove button, no chip tap, no edit."""
+    monkeypatch.setattr(rewards, "NamePicker", lambda app, game, kind, value, on_change, **kw:
+                        SimpleNamespace(control=ft.Dropdown(value=value,
+                            on_select=lambda e: on_change(e.control.value))))
+    monkeypatch.setattr(ft.Control, "update", lambda self: None)
+    monkeypatch.setattr(rewards.RewardPicker, "_names", lambda self: {50: "Rare Candy"})
+    saved = []
+    view = rewards.RewardPicker(None, "swsh", [], saved.append, den=lambda: {50: 2})
+    select(view, "den")
+    assert view.value == [{"item_id": "50", "quantity": "2"}]
+    assert view.quantities[0].disabled                      # the count is the den's
+    assert len(view.rows.controls[0].controls) == 4          # number, item, quantity, a lock: no remove
+    view.chips.controls[0].on_click(None)                    # a tap on the fixed chip does nothing
+    assert view.value == [{"item_id": "50", "quantity": "2"}]

@@ -307,15 +307,24 @@ class RewardPicker:
                     padding=ft.Padding(12, 6, 12, 6), border_radius=15,
                     border=ft.Border.all(1, t.BLUE if chosen else t.BORDER),
                     bgcolor=t.SELECTED if chosen else None,
+                    tooltip=tr('rewards.the_den_fixes_this_row_8e4d21', 'This den fixes this row\'s item and count.')
+                    if fixed is not None else None,
                     on_click=lambda _event, name=key: self._toggle(name)))
             self.chips.controls = controls
             self.chips_box.visible = True
         if update:
             self.chips_box.update()
 
+    def _fixed_row(self, item) -> bool:
+        """A den's bonus row: its item and its count are the den's, so the row can neither be
+        removed nor re-counted; the guest checks both (docs/swsh_raid.md, 0x01032570)."""
+        return self._fixed(item) is not None
+
     def _toggle(self, item: str) -> None:
         """One tap adds the row the den gives this item at, another takes it off again."""
         ids = [str(row.get('item_id', '')) for row in self.value]
+        if item in ids and self._fixed_row(item):
+            return          # the den's own row stays, whatever the page taps
         if item in ids:
             self.value.pop(ids.index(item))
         elif len(self.value) >= self.max_rows:
@@ -352,7 +361,10 @@ class RewardPicker:
                                           bgcolor=ft.Colors.with_opacity(0.12, t.BLUE))),
                 t.labeled_control(tr('rewards.item_652bcc', 'Item'), item, expand=True),
                 t.labeled_control(tr('rewards.quantity_822bab', 'Quantity'), quantity),
-                t.field_line(t.icon_button("close", lambda _e, n=index: self._remove(n), tr('rewards.remove_reward_242188', 'Remove reward'))),
+                t.field_line(ft.Container(t.pixel_icon("lock", color=t.FAINT),
+                                               tooltip=tr('rewards.the_den_fixes_this_row_8e4d21', 'This den fixes this row\'s item and count.'))
+                             if fixed is not None else
+                             t.icon_button("close", lambda _e, n=index: self._remove(n), tr('rewards.remove_reward_242188', 'Remove reward'))),
             ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.END))
         if not rows:
             note = (tr('rewards.choose_a_boss_a_den_holds_to_choose_its_rewards_5be1d7', 'Choose a boss a den holds to choose its rewards.')
