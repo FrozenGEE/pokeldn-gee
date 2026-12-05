@@ -68,6 +68,41 @@ def translate(value: str) -> str:
     return i18n.terms(value)
 
 
+# A language PKHeX names in a refusal, as the pack names it (Settings' own list).
+_LANGUAGES = {
+    "English": lambda: tr('settings.language_english', 'English'),
+    "Japanese": lambda: tr('settings.language_japanese', 'Japanese'),
+    "French": lambda: tr('settings.language_french', 'French'),
+    "German": lambda: tr('settings.language_german', 'German'),
+    "Italian": lambda: tr('settings.language_italian', 'Italian'),
+    "Spanish": lambda: tr('settings.language_spanish', 'Spanish'),
+    "Korean": lambda: tr('settings.language_korean', 'Korean'),
+    "Simplified Chinese": lambda: tr('settings.language_simplified_chinese', 'Simplified Chinese'),
+    "Traditional Chinese": lambda: tr('settings.language_traditional_chinese', 'Traditional Chinese'),
+}
+# PKHeX refused a card because its language is fixed: "card 1501 gave it in Simplified Chinese
+# alone, never to a save in English."
+_CARD_LANGUAGE = re.compile(r"^card (\d+) gave it in (.+?) alone, never to a save in (.+?)\.?$")
+
+
+def _language(name: str) -> str:
+    """A language's name in the display language; one the pack lacks stays as PKHeX wrote it."""
+    found = _LANGUAGES.get(name)
+    return found() if found else name
+
+
+def refusal_text(value: str) -> str:
+    """PKHeX's reason a gift or a move was refused, in the display language where its shape is known."""
+    if not value or i18n.locale() == "en":
+        return value
+    if match := _CARD_LANGUAGE.match(value.strip()):
+        card, gave, save = match.groups()
+        return tr('event_gifts.card_gave_in_one_language', 'card {value0} came out in {value1} only, never for '
+                  'a save in {value2}', value0=card, value1=_language(gave), value2=_language(save))
+    return translate(value)
+
+
+
 def game_names() -> dict[str, str]:
     """English game names to PKHeX's in the display language, for a value that is one name whole; a
     pack's terms come first, and a language PKHeX lacks keeps English."""

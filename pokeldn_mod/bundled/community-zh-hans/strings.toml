@@ -831,6 +831,7 @@
 "event_gifts.french_745819" = "法语"
 "event_gifts.german_a659b6" = "德语"
 "event_gifts.illegal_058818" = "不合法：{value0}"
+"event_gifts.card_gave_in_one_language" = "配信卡 {value0} 只在{value1}版发放，{value2}存档无法接收。"
 "event_gifts.held_item" = "携带道具"
 "event_gifts.any_item" = "任意"
 "event_gifts.search_an_item" = "输入关键词搜索道具"

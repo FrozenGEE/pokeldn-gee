@@ -13,7 +13,7 @@ from gui import theme as t
 from gui.views.searchbox import SearchBox
 from gui.views.sprites import MINI, Sprite, SpritePool
 from gui.views.widgets import PixelActivity, shiny_icon, skeleton_list
-from gui.localization import SERVICE, error_message, summary_text, translate
+from gui.localization import SERVICE, error_message, refusal_text, summary_text, translate
 from pokeldn import pokemon as builder
 from pokeldn.app.command import offers
 
@@ -68,7 +68,7 @@ def problem(event: dict) -> str:
     language received the card (pokeldn.pokemon.Service.gift_event)."""
     if event.get("legal", True):
         return ""
-    return tr('event_gifts.illegal_058818', 'Illegal: {value0}', value0=translate(event['refused'])) if event.get("refused") else UNMADE
+    return tr('event_gifts.illegal_058818', 'Illegal: {value0}', value0=refusal_text(event['refused'])) if event.get("refused") else UNMADE
 
 
 def warning(event: dict) -> str:
@@ -410,7 +410,7 @@ class EventGiftPicker:
     def _made(self, info: dict, key: str) -> dict:
         """The queue's entry for a service reply."""
         if info["refused"]:
-            raise ValueError(tr('event_gifts.your_trainer_from_settings_cannot_receive_this_gift_91fa4c', 'Your trainer from Settings cannot receive this gift: {value0}.', value0=translate(info['refused'])))
+            raise ValueError(tr('event_gifts.your_trainer_from_settings_cannot_receive_this_gift_91fa4c', 'Your trainer from Settings cannot receive this gift: {value0}.', value0=refusal_text(info['refused'])))
         return {"file": info["file"], "event": key, "title": info["title"],
                 "species": info["species_id"], "shiny": info["shiny"],
                 "form_id": info.get("form_id", 0),
