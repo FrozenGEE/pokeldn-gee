@@ -10,6 +10,7 @@ RECORD = 0x2D0
 CHECKSUM_AT = 0x2CC
 GIFT_KIND_AT = 0x11
 GIFT_KIND_POKEMON = 1
+ALL_REGIONS = 0xFFFF   # the region mask that lets every save take the card
 
 _T = []
 for _i in range(256):
@@ -154,6 +155,24 @@ def pokemon_card(species, level=5, moves=(0, 0, 0, 0), form=0, nickname=None, ot
         if ot:
             extra[OT_NAMES + i * LANG_STRIDE] = utf16(ot)
     return build(card_id=card_id, region_mask=region_mask, dedup=dedup, extra=extra, date=date)
+
+
+def with_card_fields(rec, level=None, region_mask=None, ribbons=None):
+    """The same card with the fields a distributor may set changed: the Pokemon's level (and the level it
+    is met at), the region mask that says which saves may take it, and the ribbon list it arrives with.
+    A card that carries something other than a Pokemon is left as it is."""
+    if rec[GIFT_KIND_AT] != GIFT_KIND_POKEMON:
+        return bytes(rec)
+    r = bytearray(rec)
+    if level:
+        struct.pack_into("<B", r, POKEMON["level"][0], int(level))
+        struct.pack_into("<B", r, POKEMON["met_level"][0], int(level))
+    if region_mask is not None:
+        struct.pack_into("<H", r, 0x0E, int(region_mask))
+    if ribbons is not None:
+        values = [int(v) for v in ribbons][:RIBBONS_LEN]
+        r[RIBBONS_AT:RIBBONS_AT + RIBBONS_LEN] = bytes(values) + b"\xff" * (RIBBONS_LEN - len(values))
+    return bytes(seal(r))
 
 
 def read(rec):

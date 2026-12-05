@@ -10,6 +10,7 @@ from datetime import date
 import flet as ft
 
 from gui import theme as t
+from gui.views.npc_trades import LANGS
 from gui.views.searchbox import SearchBox
 from gui.views.sprites import MINI, Sprite, SpritePool
 from gui.views.widgets import PixelActivity, shiny_icon, skeleton_list
@@ -21,6 +22,7 @@ PAGE = 24   # tiles shown at once, and how many Show more adds: each tile loads 
 BOX = 440   # the height of the list's scroll box, for more tiles than FIT
 FIT = 10    # tiles that show whole without one: Legends Z-A has 8 gifts
 ANY = "-"   # the Held item box's "any": the copy keeps the item its card gives
+RIBBONLESS = ("za", "lgpe")   # games whose records carry no ribbon at all
 # The held items the card's Held item box offers (the fork): every ball, PP Max, every mint, the two Bottle
 # Caps, the six effort berries, the Fresh-Start Mochi and the Big Nugget, the dearest item to sell. PKHeX's
 # item ids are the same in every game that takes these gifts; a game without an item lists no line for it.
@@ -130,7 +132,7 @@ class EventGiftPicker:
         self.events: list[dict] | None = None
         self.shown = PAGE
         self.busy = False
-        self.search = t.field(hint=tr('event_gifts.search_mew_gavin_tera_fire_shiny_korean_2024_97d63d', 'Search: Mew, Gavin, Tera Fire, shiny, Korean, 2024...'), expand=True,
+        self.search = t.field(hint=tr('gifts.search_field', 'Search'), expand=True,
                               on_change=self._searched)
         self.maxed = self.OFFERS_MAX and bool(getattr(getattr(app, "settings", None), "gift_maxed", False))
         self.max_switch = t.switch(self.maxed, self._maxed)
@@ -151,7 +153,7 @@ class EventGiftPicker:
                               12, t.MUTED)], spacing=1, expand=True),
             self.ribbon_switch,
         ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            visible=self.OFFERS_MAX and game not in ("za", "lgpe"))   # these two games have no ribbons
+            visible=False)   # no card carries a ribbon of its own: the switch would mislead
         # The Held item box (the fork): every gift the card makes carries the item picked here, in place of
         # its card's own; the box lists nothing until a word is typed, and starts as "any".
         self.item = next((int(v["item"]) for v in self.values if v.get("item")), 0)
@@ -161,15 +163,26 @@ class EventGiftPicker:
         self.item_clear = t.pill_button(tr('event_gifts.clear_item', 'Clear'), self._clear_item,
                                         tr('event_gifts.keep_the_cards_own_item', "Keep the card's own item"))
         self.item_clear.visible = bool(self.item)
-        self.item_cell = t.labeled_control(tr('event_gifts.held_item', 'Held item'), self.item_box.control,
-                                           trailing=self.item_clear, expand=True)
-        self.item_row = ft.Column([
-            ft.Row([self.item_cell], spacing=10),
-            t.text(tr('event_gifts.held_item_help',
-                      'Every gift the card makes carries this item instead of the one its card gives. '
-                      'Any keeps the card as it is.'),
-                   12, t.MUTED),
-        ], spacing=4, tight=True, visible=self.OFFERS_ITEM)
+        self.item_row = t.titled_field(
+            tr('event_gifts.held_item', 'Held item'), self.item_box.control,
+            tr('event_gifts.held_item_help',
+               'Every gift the card makes carries this item instead of the one its card gives. '
+               'Any keeps the card as it is.'),
+            trailing=self.item_clear)
+        self.item_row.visible = self.OFFERS_ITEM
+        # The Game language box (the fork): the gifts are made as a save of this language holds them, so a
+        # Chinese-only card reads legal in Chinese and a refusable one in another language.
+        settings = getattr(self.app, "settings", None)
+        own = settings.own(self.game) if settings is not None and hasattr(settings, "own") else {}
+        self.language = int(own.get("language") or getattr(settings, "language", 2) or 2)
+        self.language = self.language if self.language in LANGS else 2
+        self.language_box = t.dropdown([(str(code), name) for code, name in LANGS.items()], str(self.language),
+                                       lambda e: self._language(int(e.control.value)))
+        self.language_row = t.titled_field(
+            tr('event_gifts.language', 'Game language'), self.language_box,
+            tr('event_gifts.language_help',
+               'The gifts are made as a save of this language holds them: a card that came out in one '
+               'language only stays legal there.'))
         self.group = ""          # the category chip picked; "" is every card
         self.group_row = _chips(self._group_choices(), self._group_picked)
         self.count = t.text("", 12, t.MUTED)
@@ -180,8 +193,9 @@ class EventGiftPicker:
         self.scroller = ft.Column([self.tiles.control, ft.Row([self.more], alignment=ft.MainAxisAlignment.CENTER)],
                                   spacing=10)
         self.box = ft.Container(self.scroller)
-        self.control = ft.Column([self.result, self.status, ft.Row([self.search]), self.group_row, self.max_row,
-                                  self.ribbon_row, self.item_row, self.count, self.box], spacing=10)
+        self.control = ft.Column([self.result, self.status, ft.Row([self.search]), self.group_row,
+                                  self.language_row, self.max_row, self.ribbon_row, self.item_row,
+                                  self.count, self.box], spacing=10)
         self.tiles.set([skeleton_list(4, label=tr('event_gifts.reading_the_events_1abdf0', 'Reading the events'))], single=True)
         self._show_result()
         threading.Thread(target=self._load, daemon=True).start()
@@ -239,6 +253,17 @@ class EventGiftPicker:
         self._render()
         self._refresh()
 
+    def _language(self, code: int) -> None:
+        """The save language the gifts are made for; the cards re-read, as one may become legal or not."""
+        self.language = code if code in LANGS else 2
+        settings = getattr(self.app, "settings", None)
+        if settings is not None:
+            if hasattr(settings, "set_own"):
+                settings.set_own(self.game, "language", self.language)
+            else:
+                settings.language = self.language
+        threading.Thread(target=self._load, daemon=True).start()
+
     def _ribbons_only(self, e) -> None:
         """The card's ribbons stay; the game's other ribbons and marks are not put on."""
         self.card_ribbons = bool(e.control.value)
@@ -251,6 +276,10 @@ class EventGiftPicker:
 
     def _max_help(self) -> str:
         """What the Max out switch changes; the Event Raids card already finishes its catches."""
+        if self.game in RIBBONLESS:
+            return tr('event_gifts.max_help_no_ribbons',
+                      'Level 100, full PP with PP Ups, every Technical Record, max friendship and the '
+                      'move reminder\'s moves. A step PKHeX refuses is skipped.')
         return tr('event_gifts.max_help',
                   'Level 100, full PP with PP Ups, every Technical Record, max friendship, the move '
                   'reminder\'s moves and the game\'s ribbons. A step PKHeX refuses is skipped.')
@@ -293,7 +322,7 @@ class EventGiftPicker:
             self.item_box.hint_text = tr('event_gifts.no_held_items', 'This game holds no item')
             self.item_box.disabled = True
         else:
-            self.item_box.options = [ft.DropdownOption(key=ANY, text=tr('event_gifts.any_item', 'Any')),
+            self.item_box.options = [ft.DropdownOption(key=ANY, text=tr('event_gifts.any_item', "Keep the card's own item")),
                                      *[ft.DropdownOption(key=str(n["id"]), text=n["name"]) for n in items]]
             self.item_box.value = str(self.item) if self.item else ANY
             self.item_box.disabled = False

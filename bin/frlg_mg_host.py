@@ -64,6 +64,9 @@ def build_parser(file_config=None, *, shared_path=None, local_path=None):
         default=GIFT_BEAST_CUTSCENE,
         help=gift_registry.GIFT_REGISTRY.format_live_gift_help())
     payload_group.add_argument("--gift-file", help="a complete FRLG .pokegift file, or a .wc3 Wonder Card")
+    parser.add_argument(
+        "--item", type=lambda v: int(v, 0), default=0, metavar="N",
+        help="with a gift that hands out an item: hand out item N instead of the gift's own")
     parser.add_argument("--export-gift", metavar="FILE",
                         help="save a .pokegift file and exit without using the radio")
     parser.add_argument("--save-to-board", action="store_true",
@@ -849,13 +852,18 @@ def build_run_config(parser, args):
             phrase = (None if args.questionnaire is None
                       else easychat.parse_phrase(args.questionnaire))
             definition = _event_definition(parser, args) or _hunt_definition(parser, args)
+            if definition is None and args.item and not args.gift_file:
+                # a named gift keeps its definition in the registry; --item needs it in hand to rewrite
+                definition = gift_registry.GIFT_REGISTRY.entry(args.gift).definition
+            definition = gift_registry.with_item(definition, args.item)
             if emerald:
                 if phrase is not None or args.denied_message is not None:
                     parser.error("--questionnaire gates a FireRed session; an Emerald session sends "
                                  "no questionnaire check")
                 from pokeldn.rse.gifts import EmeraldPayload
                 payload = EmeraldPayload.composed(
-                    definition or gift_registry.GIFT_REGISTRY.entry(args.gift).definition,
+                    gift_registry.with_item(definition, args.item) or
+                    gift_registry.with_item(gift_registry.GIFT_REGISTRY.entry(args.gift).definition, args.item),
                     name=args.event_pokemon or wonder_card_events.DEFAULT_EVENT_POKEMON,
                     flag_id=gift_registry.resolve_flag_id(args), dump_file=args.dump_file)
             else:
@@ -1037,8 +1045,9 @@ def main(argv=None):
                          "build; name it with --console-build")
         distribution = plan.distribution
         # --hunt-* composes its own definition; the registry holds the default one.
-        definition = (config.payload.definition or
-                      (gift_registry.GIFT_REGISTRY.entry(args.gift).definition if not args.gift_file else None))
+        definition = gift_registry.with_item(config.payload.definition or
+                                             (gift_registry.GIFT_REGISTRY.entry(args.gift).definition
+                                              if not args.gift_file else None), args.item)
         try:
             artifact_path = gift_artifact.write_artifact(
                 args.artifact_dir, gift=args.gift, flag_id=config.payload.flag_id,

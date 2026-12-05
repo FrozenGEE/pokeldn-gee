@@ -1029,7 +1029,8 @@ def test_a_trainer_per_game_edits_only_the_chosen_games_trainer(tmp_path, monkey
     # Scarlet keeps the shared trainer until the tool's Your game picks Violet, whose save Misty plays.
     assert saved.split("sv") and not saved.split("swsh") and saved.name("sv") == "Ash"
     saved.played["sv"] = "violet"
-    assert saved.own("sv") == {"ot": "Misty", "gender": 0, "language": 2, "tid": 123456, "sid": 4}
+    # a game the player has not given a language starts in its own: Simplified Chinese for Scarlet.
+    assert saved.own("sv") == {"ot": "Misty", "gender": 0, "language": 9, "tid": 123456, "sid": 4}
     assert (saved.ot, saved.switch_tid, saved.tid) == ("Ash", 3, 1) and "firered" not in saved.game_trainers
     assert saved.ids("sv") == ((4 * 10**6 + 123456) & 0xFFFF, (4 * 10**6 + 123456) >> 16)
 
@@ -1964,7 +1965,7 @@ def test_the_held_item_box_offers_the_cards_items_and_the_gifts_made_carry_the_o
     handing them back their card's own."""
     import flet as ft
     control, run, asked, saved = gift_picker(monkeypatch)
-    assert item_box(control).value == "Any"
+    assert item_box(control).value == "Keep the card's own item"
     gift_tile(control, "Palafin").on_click(None)
     run()
     assert saved[-1][0]["item"] == 0
@@ -1981,7 +1982,7 @@ def test_the_held_item_box_offers_the_cards_items_and_the_gifts_made_carry_the_o
                  if getattr(c, "tooltip", None) == "Keep the card's own item")
     clear.on_click(None)
     run()
-    assert saved[-1][0]["item"] == 0 and item_box(control).value == "Any"
+    assert saved[-1][0]["item"] == 0 and item_box(control).value == "Keep the card's own item"
 
 
 def test_max_out_makes_a_queued_gift_for_battle_and_remakes_the_ones_already_picked(monkeypatch):

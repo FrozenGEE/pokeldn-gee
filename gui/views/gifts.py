@@ -127,7 +127,8 @@ class GiftBuilder:
             actions.insert(0, t.secondary_button(tr('gifts.customize_c5276e', 'Customize'), self._customize, "sliders-horizontal"))
         summary = ft.Column([self.when, self.effects, self.status,
                              ft.Row(actions, alignment=ft.MainAxisAlignment.END)], spacing=10)
-        gift = drop.target(t.card(tr('gifts.gift_1a596a', 'Gift'), ft.Column([modes, body], spacing=14)), self._dropped)
+        head = ft.Column([modes], spacing=14)
+        gift = drop.target(t.card(tr('gifts.gift_1a596a', 'Gift'), ft.Column([head, body], spacing=14)), self._dropped)
         return [gift, t.card(tr('gifts.before_you_send_c1a8a2', 'Before you send'), summary)]
 
     def exts(self) -> tuple[str, ...]:
@@ -160,7 +161,35 @@ class GiftBuilder:
         self._fill_presets(chosen)
         groups = _chips([("", tr('gifts.all_a52ace', 'All'))] + [(group, group) for group in self._groups],
                         chosen, self._pick_group)
-        return ft.Column([groups, self._preset_body], spacing=10)
+        return ft.Column([self.item_row(), groups, self._preset_body], spacing=10)
+
+    def item_row(self) -> ft.Control:
+        """The item every gift hands out, in place of the one its card carries: the same shape as the
+        other pages' Max out row, so the two read alike."""
+        self.item = int(self.value.get("item") or 0)
+        self._items = [(str(number), name) for number, name in self._item_choices()]
+        self.item_box = t.dropdown([("0", tr('gifts.any_item_e1a4c2', "Keep the card's own item"))] + self._items,
+                                   str(self.item), on_select=self._item_picked, enable_filter=True,
+                                   editable=True, menu_height=320)
+        return t.titled_field(
+            tr('gifts.held_item_2f9a71', 'Held item'), self.item_box,
+            tr('gifts.held_item_help_7b3d10',
+               'Every item the card hands out becomes this one. Any keeps the card as it is.'))
+
+    def _item_choices(self):
+        """FRLG's items, by number and name, once: the service's list in the pack's language, else its own."""
+        try:
+            return [(entry["id"], entry["name"]) for entry in SERVICE.names("frlg", "items") if entry.get("id")]
+        except (pokemon.BuilderError, OSError):
+            return []
+
+    def _item_picked(self, e) -> None:
+        try:
+            number = int(e.control.value or 0)
+        except (TypeError, ValueError):
+            number = 0
+        self.value["item"] = number
+        self.commit()
 
     def _section(self, group: str) -> ft.Control:
         """One group's heading and tiles, built the first time it is shown and kept afterwards."""
@@ -286,7 +315,7 @@ class GiftBuilder:
         official = self.module.OFFICIAL
         cards = official.load()
         tiles = t.Flow([], 220, 6)
-        search = t.field(hint=tr('gifts.search_pikachu_master_ball_shiny_297ed3', 'Search: Pikachu, Master Ball, shiny...'), value=self.value.get("event_search", ""))
+        search = t.field(hint=tr('gifts.search_field', 'Search'), value=self.value.get("event_search", ""))
         group = {"value": self.value.get("event_group", "")}
 
         def render(update=True):
@@ -315,7 +344,25 @@ class GiftBuilder:
                         lambda k: filtered("event_group", k))
         intro = t.text(tr('gifts.real_event_cards_from_the_projectpokemon_eventsgallery__1172ec', "Real event cards from the projectpokemon EventsGallery archive, and under Pokemon HOME the community's cards of the gifts Pokemon HOME gave. Each one passed the game's own card check."), 12, t.MUTED)
         listing = ft.Container(ft.Column([tiles.control], scroll=ft.ScrollMode.AUTO), height=440)
-        return ft.Column([intro, search, groups, count, listing, self._event_card_id()], spacing=10)
+        head = [intro, search, groups, count]
+        if self.game == "swsh":
+            head += [self._card_fields()]
+        return ft.Column(head + [listing, self._event_card_id()], spacing=10)
+
+    def _card_fields(self) -> ft.Control:
+        """The fields a Sword and Shield card carries: the game builds the Pokemon from the card, so these
+        are the card's own numbers, not a finished Pokemon's."""
+        def level(e):
+            self.value["card_level"] = 100 if e.control.value else 0
+            self.commit()
+
+        return ft.Column([
+            t.titled_field(tr('gifts.card_level_title', 'Max out (card level 100)'), None,
+                           tr('gifts.card_level_help',
+                              'The card makes its Pokemon at level 100. Sword and Shield build it from the '
+                              "card, so PP, friendship and moves stay the card's own."),
+                           trailing=t.switch(bool(self.value.get("card_level")), level)),
+        ], spacing=12)
 
     def _event_card_id(self) -> ft.Control:
         """The chosen card's id: a save takes a once-only card once per id, so cards sharing one need

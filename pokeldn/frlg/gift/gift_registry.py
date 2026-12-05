@@ -1,6 +1,13 @@
 import argparse
 from dataclasses import dataclass, replace
 
+from pokeldn.frlg.gift.gift_composer import with_item as _with_item
+
+
+def with_item(definition, item: int):
+    """The gift with every item it hands out replaced by ``item`` (0 keeps its own)."""
+    return _with_item(definition, item)
+
 from pokeldn.frlg.gift import team_cards, wonder_card_events
 from pokeldn.frlg.gift.gift_composer import (
     GiftSpec, StampRallySpec, WonderGift, compile_definition, validate_definition,

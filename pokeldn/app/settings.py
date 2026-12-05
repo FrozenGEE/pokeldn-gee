@@ -25,6 +25,11 @@ VERSIONS = {"frlg": (("firered", 4), ("leafgreen", 5)), "lgpe": (("pikachu", 42)
 VERSION_GAME = {key: game for game, versions in VERSIONS.items() for key, _ in versions}
 
 
+# A game's language until the player picks one: 1 Japanese, 9 Simplified Chinese (PKHeX ids).
+DEFAULT_LANGUAGES = {"frlg": 1, "rse": 1, "lgpe": 9, "swsh": 9, "bdsp": 9, "pla": 9,
+                    "sv": 9, "za": 9}
+
+
 @dataclass
 class Settings:
     keys: str = str(Path.home() / ".switch" / "prod.keys")
@@ -78,6 +83,8 @@ class Settings:
     switch_tid: int | None = None   # the Switch titles' six-digit ID, as shown; None: the one tid/sid make
     switch_sid: int | None = None
     language: int = 2
+    # The language a game starts in until its own trainer says otherwise: Japanese for the two Gen 3
+    # games (their cartridges are Japanese here), Simplified Chinese for the Switch titles.
     # 0 male, 1 female. Legends Z-A checks it before taking a Pokemon back as its trainer's, and Legends
     # Arceus's data exchange record carries it.
     gender: int = 0
@@ -123,6 +130,9 @@ class Settings:
                 for key, value in (own.items() if isinstance(own, dict) else ()):
                     if key in shown and type(value) is type(shown[key]):
                         shown[key] = value
+            told = [self.game_trainers.get(key) for key in (game, version)]
+            if not any(isinstance(own, dict) and "language" in own for own in told):
+                shown["language"] = DEFAULT_LANGUAGES.get(game, shown["language"])
         return shown
 
     def split(self, game: str) -> bool:

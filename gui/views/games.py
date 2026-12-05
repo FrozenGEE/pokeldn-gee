@@ -539,12 +539,22 @@ class GamesView:
                 sprite = self.species_sprite(fields)
                 # A raid seed's boss card takes the full row: in a grid cell its six IV tiles squeeze to one letter wide.
                 wide = [f for f in fields if f.kind == "raidseed"]
+                # The language field reads like a gift page's own rows: its title, the box, then its help.
+                language = [f for f in fields if f.key == "--language"]
+                rest = [f for f in fields if f not in wide and f not in language]
+                rows = [t.titled_field(f.label, self.input(f, grouped=True),
+                                       tr('gifts.language_help_4e7a02',
+                                          'The card is made for a game of this language: a Japanese '
+                                          'cartridge lists only a host whose language is Japanese.'))
+                        for f in language]
                 # Three fields a row on a desktop card, two on a phone's: the widest the text still fits.
-                rows = [t.field_grid([t.labeled_control(f.label, self.input(f, grouped=True))
-                                      for f in fields if f not in wide], 160, max_columns=3)]
+                if rest:
+                    rows.append(t.field_grid([t.labeled_control(f.label, self.input(f, grouped=True))
+                                              for f in rest], 160, max_columns=3))
                 rows += [t.labeled_control(f.label, self.input(f, grouped=True)) for f in wide]
                 out.append(t.card(item, ft.Column(rows, spacing=10),
-                                  " ".join(f.help for f in fields if f.help), trailing=sprite))
+                                  " ".join(f.help for f in fields
+                                           if f.help and f.key != "--language"), trailing=sprite))
         if not self.tool.fields:
             out.append(t.text(tr('games.nothing_to_fill_in_10f2c5', 'Nothing to fill in.'), 13, t.MUTED))
         owner = plugins.owner(self.tool.key)

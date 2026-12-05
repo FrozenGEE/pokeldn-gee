@@ -50,8 +50,6 @@ class EventRaidPicker(EventGiftPicker):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.search.hint_text = tr('event_raids.search_hint',
-                                   'Search: Charizard, Mightiest, Tera Dragon, shiny, 7...')
         self.ribbon_row.visible = False    # a raid catch's ribbons are its own; the card switch is gifts' 
 
     def _load(self) -> None:

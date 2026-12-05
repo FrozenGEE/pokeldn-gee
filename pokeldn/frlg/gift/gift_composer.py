@@ -1569,3 +1569,30 @@ def compile_definition(definition, *, flag_id=None, build=None, rules=FRLG_RULES
     def convert(distribution):
         return replace(distribution, card=wonder_card.for_build(distribution.card, build))
     return {key: convert(value) for key, value in result.items()} if isinstance(result, dict) else convert(result)
+
+def with_item(gift, item: int):
+    """Every item the gift hands out becomes ``item`` (0 keeps the gift's own). The card's own text is
+    left alone, so a replacement item is still described by the card it replaces."""
+    if not item or gift is None:
+        return gift
+
+    def walk(value):
+        if isinstance(value, GiveItem):
+            return value if value.item == item else replace(value, item=item)
+        if is_dataclass(value) and not isinstance(value, type):
+            changes = {}
+            for name in (f.name for f in fields(value)):
+                old = getattr(value, name)
+                new = walk(old)
+                if new is not old and new != old:
+                    changes[name] = new
+            return replace(value, **changes) if changes else value
+        if isinstance(value, tuple):
+            walked = tuple(walk(part) for part in value)
+            return walked if walked != value else value
+        if isinstance(value, list):
+            walked = [walk(part) for part in value]
+            return walked if walked != value else value
+        return value
+
+    return walk(gift)

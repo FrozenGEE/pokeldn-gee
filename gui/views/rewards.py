@@ -4,6 +4,7 @@ from gui import theme as t
 from gui.views.pokemon import NamePicker
 from pokeldn.app import raid_rewards
 from pokeldn.app.i18n import t as tr
+from pokeldn.pokemon import SERVICE
 
 
 
@@ -97,6 +98,11 @@ class RewardPicker:
         self.template = self._template_of()
         self.template_quantity = self._template_quantity()
         self.rows = ft.Column(spacing=8)
+        # Every item this den may give, one tap apiece: the quickest way to a full list of rows.
+        self.chips = ft.Row(spacing=6, run_spacing=6, wrap=True)
+        self.chips_help = t.text(tr('rewards.den_items_help_5c8f21', 'Tap an item this den may give to add its row, and tap it again to take it off.'), 12, t.MUTED)
+        self.chips_box = ft.Column([self.chips_help, self.chips], spacing=6, tight=True, visible=False)
+        self._item_names = None
         self.templates = t.dropdown(self._template_options(), self.template, on_select=self._choose_template)
         self.quantity = t.field(value=self.template_quantity, mono=True, width=110,
                                 keyboard_type=ft.KeyboardType.NUMBER,
@@ -114,8 +120,8 @@ class RewardPicker:
                                                    'Take every reward row off: the raid keeps its own rewards'))
         # Clear is handed to the card's header as its trailing control (gui/views/games.py); Add stays
         # under the rows.
-        self.control = ft.Column([self.template_controls, self.problem, self.rows, ft.Row([self.add])],
-                                 spacing=10, tight=True)
+        self.control = ft.Column([self.template_controls, self.problem, self.chips_box, self.rows,
+                                  ft.Row([self.add])], spacing=10, tight=True)
         self._render(update=False)
 
     def _den(self):
@@ -252,6 +258,58 @@ class RewardPicker:
         self.on_change([dict(row) for row in self.value])
         self._render()
 
+    def _names(self) -> dict[int, str]:
+        """-> the bag's item names, read once, for the den's chips."""
+        if self._item_names is None:
+            try:
+                self._item_names = {int(name['id']): name['name'] for name in SERVICE.names(self.game, 'items')}
+            except Exception:
+                self._item_names = {}
+        return self._item_names
+
+    def _render_chips(self, update: bool = True) -> None:
+        if self.den_of is None or not self.den:
+            self.chips.controls = []
+            self.chips_box.visible = False
+        else:
+            names = self._names()
+            held = {str(row.get('item_id', '')) for row in self.value}
+            # The den's own bonus rows first: those counts are fixed and the game expects them.
+            order = sorted(self.den, key=lambda item: (self._fixed(item) is None, names.get(int(item), str(item))))
+            controls = []
+            for item in order:
+                key = str(item)
+                chosen = key in held
+                fixed = self._fixed(item)
+                label = names.get(int(item), key)
+                if fixed is not None:
+                    label += ' x%d' % fixed
+                controls.append(ft.Container(
+                    t.text(label, 12, t.TEXT if chosen else t.MUTED, weight=ft.FontWeight.W_600),
+                    padding=ft.Padding(12, 6, 12, 6), border_radius=15,
+                    border=ft.Border.all(1, t.BLUE if chosen else t.BORDER),
+                    bgcolor=t.SELECTED if chosen else None,
+                    on_click=lambda _event, name=key: self._toggle(name)))
+            self.chips.controls = controls
+            self.chips_box.visible = True
+        if update:
+            self.chips_box.update()
+
+    def _toggle(self, item: str) -> None:
+        """One tap adds the row the den gives this item at, another takes it off again."""
+        ids = [str(row.get('item_id', '')) for row in self.value]
+        if item in ids:
+            self.value.pop(ids.index(item))
+        elif len(self.value) >= self.max_rows:
+            return
+        else:
+            fixed = self._fixed(item)
+            self.value.append({'item_id': item,
+                               'quantity': str(fixed) if fixed is not None else self.template_quantity})
+        self.template = self._template_of()
+        self.on_change([dict(row) for row in self.value])
+        self._render()
+
     def _render(self, update: bool = True) -> None:
         rows = []
         self.quantities = []
@@ -286,6 +344,7 @@ class RewardPicker:
                     else tr('rewards.the_den_s_own_rewards_7a91c0', "The den's own rewards."))
             rows.append(ft.Row([t.pixel_icon("gift", color=t.FAINT), t.text(note, 12, t.MUTED)], spacing=8))
         self.rows.controls = rows
+        self._render_chips(update=False)
         self._show_template()
         self.add.disabled = len(self.value) >= self.max_rows or (self.den_of is not None and not self.den)
         if update:

@@ -120,16 +120,13 @@ class NpcTradePicker:
         self.shown = PAGE
         self.version = ""       # the version chip; "" is all of them
         self.busy = False
-        self.search = t.field(hint=tr('npc_trades.search_hint', 'Search: the Pokemon, level, version...'),
-                              expand=True, on_change=self._searched)
+        self.search = t.field(hint=tr('gifts.search_field', 'Search'), expand=True, on_change=self._searched)
         settings = getattr(app, "settings", None)
         self.maxed = bool(getattr(settings, "gift_maxed", False)) if settings is not None else False
         self.max_switch = t.switch(self.maxed, self._maxed)
         self.max_row = ft.Row([
             ft.Column([t.text(tr('npc_trades.max_title', 'Max out'), 13),
-                       t.text(tr('npc_trades.max_help',
-                                 'Level 100, full PP with PP Ups, every Technical Record, max friendship, the '
-                                 "move reminder's moves and the game's ribbons."), 12, t.MUTED)],
+                       t.text(self._max_help(), 12, t.MUTED)],
                       spacing=1, expand=True),
             self.max_switch,
         ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER)
@@ -141,23 +138,20 @@ class NpcTradePicker:
         self.item_clear = t.pill_button(tr('npc_trades.clear_item', 'Clear'), self._clear_item,
                                         tr('npc_trades.keep_no_item', 'Hand it over with no item'))
         self.item_clear.visible = False
-        self.item_row = ft.Column([
-            t.labeled_control(tr('npc_trades.held_item', 'Held item'), self.item_box.control, trailing=self.item_clear),
-            t.text(tr('npc_trades.held_item_help',
-                      'Every trade handed over carries this item. Any leaves it with the NPC record’s own.'),
-                   12, t.MUTED),
-        ], spacing=4, tight=True)
+        self.item_row = t.titled_field(
+            tr('npc_trades.held_item', 'Held item'), self.item_box.control,
+            tr('npc_trades.held_item_help',
+               'Every trade handed over carries this item. Any leaves it with the NPC record’s own.'),
+            trailing=self.item_clear)
         trainer = (getattr(settings, "trainer", lambda g: {}) (game) or {}) if settings is not None else {}
         self.language = int(trainer.get("language") or 2) if int(trainer.get("language") or 2) in LANGS else 2
         self.language_box = t.dropdown([(str(code), name) for code, name in LANGS.items()], str(self.language),
                                        lambda e: self._language(int(e.control.value)))
-        self.language_row = ft.Column([
-            t.labeled_control(tr('npc_trades.language', 'Game language'), self.language_box),
-            t.text(tr('npc_trades.language_help',
-                      'The record is made as a game of this language caught it: the NPC’s name and the '
-                      'fixed nickname come in that language.'),
-                   12, t.MUTED),
-        ], spacing=4, tight=True)
+        self.language_row = t.titled_field(
+            tr('npc_trades.language', 'Game language'), self.language_box,
+            tr('npc_trades.language_help',
+               'The record is made as a game of this language caught it: the NPC’s name and the '
+               'fixed nickname come in that language.'))
         self.chips = _chips([], self._chip)
         self.count = t.text("", 12, t.MUTED)
         self.status = ft.Container()
@@ -200,6 +194,16 @@ class NpcTradePicker:
             self.forms = {n["id"]: n["name"] for n in SERVICE.names(self.game, "forms")}
         except Exception:      # a card without its form's name still names the Pokemon
             self.forms = {}
+
+    def _max_help(self) -> str:
+        """What Max out changes; a game without ribbons is told so without them."""
+        if self.game in ("za", "lgpe"):
+            return tr('npc_trades.max_help_no_ribbons',
+                      'Level 100, full PP with PP Ups, every Technical Record, max friendship and the '
+                      "move reminder's moves.")
+        return tr('npc_trades.max_help',
+                  'Level 100, full PP with PP Ups, every Technical Record, max friendship, the '
+                  "move reminder's moves and the game's ribbons.")
 
     def _language(self, code: int) -> None:
         self.language = code if code in LANGS else 2

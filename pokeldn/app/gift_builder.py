@@ -53,6 +53,10 @@ def normalized(game, value):
     if value.get("preset") not in builder.PRESET:
         value["preset"] = builder.PRESETS[0].key
     value.setdefault("file", "")
+    try:
+        value["item"] = int(value.get("item") or 0)     # a gift's own item replaced by this one, 0 for none
+    except (TypeError, ValueError):
+        value["item"] = 0
     if not isinstance(value.get("save"), dict):
         value["save"] = {}
     value["save"].setdefault("action", "backup")
@@ -61,6 +65,11 @@ def normalized(game, value):
     value["save"].setdefault("file", "")
     if not isinstance(value.get("build"), dict):
         value["build"] = builder.blank()
+    # Sword and Shield's cards carry these: the level the game builds the Pokemon at, the region mask
+    # that says which saves may take the card, and the ribbons it comes with.
+    value.setdefault("card_level", 0)
+    value.setdefault("card_region", None)
+    value.setdefault("card_ribbons", [])
     return value
 
 
@@ -68,7 +77,10 @@ def preset_args(game, value):
     """The flags a preset sent as flags passes, its settings applied."""
     preset = module(game).PRESET[value["preset"]]
     arguments = getattr(preset, "arguments", None)
-    return list(arguments(value["options"].get(preset.key)) if arguments else preset.args)
+    flags = list(arguments(value["options"].get(preset.key)) if arguments else preset.args)
+    if value.get("item"):
+        flags += ["--item", str(int(value["item"]))]
+    return flags
 
 
 def owned_flags(tool) -> frozenset[str]:
@@ -164,7 +176,16 @@ def compile(tool, value):
             gift = gifts.adapter(game).with_icon(gift, value["icon"])
         return gift
     if value["mode"] == "event":
-        return module(game).OFFICIAL.gift(value["event"], value["event_ids"].get(value["event"]))
+        gift = module(game).OFFICIAL.gift(value["event"], value["event_ids"].get(value["event"]))
+        if game == "swsh":
+            from pokeldn.swsh import wc8
+            level = int(value.get("card_level") or 0)
+            region = value.get("card_region")
+            ribbons = value.get("card_ribbons") or []
+            if level or region is not None or ribbons:
+                gift = wc8.with_card_fields(gift, level=level or None, region_mask=region,
+                                            ribbons=ribbons)
+        return gift
     return module(game).compile(_built_state(game, value))
 
 

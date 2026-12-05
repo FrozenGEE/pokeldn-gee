@@ -494,6 +494,22 @@ def labeled_control(label: str, control: ft.Control, trailing: ft.Control | None
                      spacing=4, tight=True, **kwargs)
 
 
+def titled_field(title: str, control: ft.Control | None, help_text: str = "",
+                 trailing: ft.Control | None = None) -> ft.Column:
+    """A field titled the way the gift pages' Max out row is titled: a 13pt title (with an optional
+    capsule at its right), the control under it, then the 12pt muted help. The help keeps the full width,
+    so a long sentence does not wrap into a column beside the box."""
+    head: list[ft.Control] = [ft.Container(text(title, 13), expand=True)]
+    if trailing is not None:
+        head.append(trailing)
+    lines: list[ft.Control] = [ft.Row(head, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER)]
+    if control is not None:     # a switch in the title row needs no control of its own
+        lines.append(control)
+    if help_text:
+        lines.append(text(help_text, 12, MUTED))
+    return ft.Column(lines, spacing=4, tight=True)
+
+
 def pill_button(label: str, on_click=None, tooltip: str = "") -> ft.Control:
     """A small capsule on a label line, beside the fields it fills (More options' Max)."""
     return ft.TextButton(label, on_click=on_click, tooltip=tooltip or None, height=20,
