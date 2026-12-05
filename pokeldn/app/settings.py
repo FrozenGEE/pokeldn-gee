@@ -72,7 +72,7 @@ class Settings:
     # An illegal build is remade under this trainer instead of the player's own: POKELDN, IDs of all
     # fives (GBA 55555/55555, the Switch titles 055555), English so the name fits, markings all red.
     # Trainer used for generated encounters.
-    ot: str = "POKELDN"
+    ot: str = "GEE"
     tid: int = field(default_factory=lambda: random.randint(1, 65535))   # FireRed/LeafGreen, as shown
     sid: int = field(default_factory=lambda: random.randint(1, 65535))
     switch_tid: int | None = None   # the Switch titles' six-digit ID, as shown; None: the one tid/sid make
@@ -235,7 +235,7 @@ class Settings:
         which the Japanese Gen 3 table cannot hold."""
         key = VERSION_GAME.get(game, game)
         tid, sid = (55555, 55555) if key in GEN3 else (55555 & 0xFFFF, 55555 >> 16)
-        return {"ot": "POKELDN", "tid": tid, "sid": sid, "language": 2, "gender": 0}
+        return {"ot": "GEE", "tid": tid, "sid": sid, "language": 2, "gender": 0}
 
 
 def switch_ids_valid(tid: int, sid: int) -> bool:

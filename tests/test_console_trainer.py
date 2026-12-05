@@ -76,10 +76,10 @@ def test_find_mine_for_one_game_fills_only_that_games_trainer(fresh, capsys):
     assert fresh.take_found("sv") is None
     fresh.take_found("za")
     assert fresh.ids("za") == (5071, 14217) and fresh.trainer("za")["gender"] == 1
-    assert fresh.name("za") == "Florian" and fresh.ot == fresh.name("sv") == "POKELDN"
+    assert fresh.name("za") == "Florian" and fresh.ot == fresh.name("sv") == "GEE"
     assert fresh.ids("sv") == settings_mod.Settings(**{k: getattr(fresh, k) for k in ("tid", "sid", "switch_tid", "switch_sid")}).ids("sv")
     fresh.per_game_trainer = False
-    assert fresh.name("za") == "POKELDN"
+    assert fresh.name("za") == "GEE"
 
 
 def test_a_switch_id_pair_shows_as_the_console_displayed_it():

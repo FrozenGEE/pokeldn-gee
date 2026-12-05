@@ -197,6 +197,22 @@ def encounter_error(value) -> str:
 GBA_LANGUAGES = {1: "japanese", 2: "english", 3: "french", 4: "italian", 5: "german", 7: "spanish"}
 
 
+def _gen3_name(name: str, limit: int, language: int) -> str:
+    """`name` as a Gen III cartridge holds it: cut to the limit when the cut still reads back.
+
+    A Japanese cartridge takes five characters, the others seven; a run whose name is longer, or
+    whose characters have no Gen III encoding, would otherwise be refused before the session opens.
+    """
+    from pokeldn.frlg.text import charmap
+    for value in (name, name[:limit]):
+        try:
+            encoded = charmap.encode(value, language=language)
+        except (KeyError, ValueError):
+            continue
+        if value and len(encoded) <= limit and charmap.decode(encoded, language=language) == value:
+            return value
+    return (name.encode("ascii", "ignore").decode("ascii") or "POKE")[:limit]
+
 def build(tool: Tool, values: dict, extra: dict, settings, stamp: str | None = None) -> list[str]:
     """The entry point's argument list: tested flags, the tool's fields, then the All tab's."""
     stamp = stamp or time.strftime("%Y%m%d-%H%M%S")
@@ -204,10 +220,18 @@ def build(tool: Tool, values: dict, extra: dict, settings, stamp: str | None = N
     tid, sid = settings.ids(game)
     trainer = settings.own(game)
     received = os.path.expanduser(settings.received)
+    ot = settings.name(game)
+    language_field = next((f for f in tool.fields if f.key == "--language"), None)
+    if language_field is not None and applies(language_field, tool, values):
+        wanted = str(value_of(language_field, values)).strip().lower()
+        code = next((number for number, name in GBA_LANGUAGES.items() if name == wanted), 0)
+        if code:
+            # A Japanese cartridge takes five Gen III characters, every other build seven.
+            ot = _gen3_name(ot, 5 if code == 1 else 7, code)
     tokens = {"{received}": received, "{stamp}": stamp,
               "{shown}": os.path.join(os.path.dirname(os.path.normpath(received)), "Shown"),
               "{src_var}": f"0x{random.getrandbits(32):08x}",
-              "{ot}": settings.name(game), "{tid}": str(tid), "{sid}": str(sid),
+              "{ot}": ot, "{tid}": str(tid), "{sid}": str(sid),
               "{language}": str(trainer["language"]), "{gender}": str(trainer["gender"]),
               "{gba_language}": GBA_LANGUAGES.get(trainer["language"], "english"),
               "{keys}": os.path.expanduser(settings.keys)}

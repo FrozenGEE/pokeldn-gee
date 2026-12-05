@@ -64,6 +64,15 @@ def _chips(choices, value, on_change) -> ft.Row:
     return row
 
 
+# The capsules and the list run in this order: the Pokemon a card gives, then the news that rides with
+# one, then the game changes and the save reader. A group not named here keeps its builder's place, after.
+GROUP_ORDER = (
+    "Official Emerald gifts", "Wonder Cards", "Event Pokemon", "GameCube & Bonus Disc",
+    "10th Anniversary Pokemon", "Pokemon", "Change a Pokemon", "Items", "More gifts", "Clothing",
+    "Wonder News", "Game changes", "Game boosts", "Read the save",
+)
+
+
 class GiftBuilder:
     def __init__(self, games, field):
         self.games, self.field = games, field
@@ -136,31 +145,60 @@ class GiftBuilder:
         self.commit(rebuild=True)
 
     def presets(self) -> ft.Control:
-        groups: dict[str, list] = {}
+        """The presets, grouped, with a row of capsules that narrows the list to one group."""
+        self._groups: dict[str, list] = {}
         for preset in self.module.PRESETS:
-            groups.setdefault(preset.group, []).append(preset)
+            self._groups.setdefault(preset.group, []).append(preset)
+        self._groups = {group: self._groups[group] for group in
+                        sorted(self._groups, key=lambda group: GROUP_ORDER.index(group)
+                               if group in GROUP_ORDER else len(GROUP_ORDER))}
+        self._sections: dict[str, ft.Control] = {}
+        chosen = self.value.get("preset_group", "")
+        if chosen not in self._groups:
+            chosen = ""
+        self._preset_body = ft.Column(spacing=14)
+        self._fill_presets(chosen)
+        groups = _chips([("", tr('gifts.all_a52ace', 'All'))] + [(group, group) for group in self._groups],
+                        chosen, self._pick_group)
+        return ft.Column([groups, self._preset_body], spacing=10)
+
+    def _section(self, group: str) -> ft.Control:
+        """One group's heading and tiles, built the first time it is shown and kept afterwards."""
+        if group in self._sections:
+            return self._sections[group]
         selected = self.module.PRESET[self.value["preset"]]
-        sections = []
-        for group, items in groups.items():
-            tiles, body = [], []
-            for preset in items:
-                if not hasattr(preset, "members"):
-                    tiles.append(self._tile(translate(preset.label), translate(preset.summary), preset is selected,
-                                            lambda e, k=preset.key: self._pick(k),
-                                            species_id=preset.species_id, shiny=getattr(preset, "shiny", False),
-                                            form=preset.state.get("form", 0) if self.game == "swsh" else 0))
-                    continue
-                on = preset.settings(self.value["options"].get(preset.key))["on"] if preset is selected else []
-                tiles += [self._tile(translate(b.label), translate(b.summary), b.key in on, lambda e, p=preset, k=b.key: self._toggle(p, k),
-                                     settings=bool(b.options)) for b in preset.members]
-                if on:
-                    body.append(self.boost_settings(preset))
-            body.insert(0, t.Flow(tiles, 220, 6).control)
-            intro = getattr(self.module, "GROUP_INTROS", {}).get(group, "")
-            if intro:
-                body.insert(0, t.text(translate(intro), 12, t.MUTED))
-            sections.append(t.section(translate(group), ft.Column(body, spacing=10)))
-        return ft.Column(sections, spacing=14)
+        tiles, body = [], []
+        for preset in self._groups[group]:
+            if not hasattr(preset, "members"):
+                tiles.append(self._tile(translate(preset.label), translate(preset.summary), preset is selected,
+                                        lambda e, k=preset.key: self._pick(k),
+                                        species_id=preset.species_id, shiny=getattr(preset, "shiny", False),
+                                        form=preset.state.get("form", 0) if self.game == "swsh" else 0))
+                continue
+            on = preset.settings(self.value["options"].get(preset.key))["on"] if preset is selected else []
+            tiles += [self._tile(translate(b.label), translate(b.summary), b.key in on, lambda e, p=preset, k=b.key: self._toggle(p, k),
+                                 settings=bool(b.options)) for b in preset.members]
+            if on:
+                body.append(self.boost_settings(preset))
+        body.insert(0, t.Flow(tiles, 220, 6).control)
+        intro = getattr(self.module, "GROUP_INTROS", {}).get(group, "")
+        if intro:
+            body.insert(0, t.text(translate(intro), 12, t.MUTED))
+        self._sections[group] = t.section(translate(group), ft.Column(body, spacing=10))
+        return self._sections[group]
+
+    def _fill_presets(self, chosen: str) -> None:
+        self._preset_body.controls = [self._section(group) for group in self._groups
+                                      if not chosen or group == chosen]
+        try:
+            self._preset_body.update()
+        except Exception:
+            pass          # not on the page yet: presets() is still building it
+
+    def _pick_group(self, key: str) -> None:
+        self.value["preset_group"] = key
+        self.commit()
+        self._fill_presets(key)
 
     def _tile(self, label, summary, active, on_click, settings=False, warning="", species_id=0,
               shiny=False, form=0) -> ft.Control:

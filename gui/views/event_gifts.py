@@ -191,17 +191,16 @@ class EventGiftPicker:
     def _group_choices(self) -> list[tuple[str, str]]:
         """The category chips above the cards: every card, or one kind of them."""
         labels = {
-            "home": tr('event_gifts.group_home', 'Pokemon HOME'),
+            "home": tr('event_gifts.group_home_missing', 'Pokemon HOME gift (no HOME tracker)'),
             "official": tr('event_gifts.group_official', 'Official distribution'),
-            "missing": tr('event_gifts.group_missing', 'No HOME tracker'),
             "shiny": tr('event_gifts.group_shiny', 'Shiny'),
             "spewpa": tr('event_gifts.group_spewpa', 'Spewpa patterns'),
             "mine": tr('event_gifts.group_mine', 'Your OT'),
         }
-        keys = {"za": ("home", "official", "missing", "shiny", "spewpa", "mine"),   # half its list is patterns
-                "bdsp": ("official", "missing", "shiny", "mine"),
-                "pla": ("official", "missing", "shiny", "mine")}.get(
-                    self.game, ("home", "official", "missing", "shiny", "mine"))
+        keys = {"za": ("home", "official", "shiny", "spewpa", "mine"),   # half its list is patterns
+                "bdsp": ("official", "shiny", "mine"),
+                "pla": ("official", "shiny", "mine")}.get(
+                    self.game, ("home", "official", "shiny", "mine"))
         return [("", tr('event_gifts.all_a52ace', 'All'))] + [(key, labels[key]) for key in keys]
 
     @staticmethod
@@ -215,7 +214,7 @@ class EventGiftPicker:
         if key == "official":
             return not self._home_card(event)
         if key == "home":
-            return self._home_card(event)
+            return self._home_card(event) and event.get("home_tracker") == "empty"
         if key == "missing":
             return event.get("home_tracker") == "empty"
         if key == "shiny":
