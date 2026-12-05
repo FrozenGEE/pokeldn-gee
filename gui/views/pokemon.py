@@ -145,8 +145,21 @@ class PokemonPicker:
         self.level_row.controls = [*self.level_row.controls[:3], *([self.name_row] if wide else [])]
         self.body.update()
 
+    def _encounter_levels(self) -> tuple[int, int] | None:
+        """The level range of the encounter the build comes from, when one is picked: a card keeps its own,
+        so the Max capsule and a typed level cannot leave it (its PID and IVs go with that level)."""
+        key = str(self.chosen.get("encounter") or "")
+        for found in (self.found or {}).get("encounters") or []:
+            if found["key"] == key:
+                return int(found["level_min"]), int(found["level_max"])
+        return None
+
     def _max_level(self, e) -> None:
-        self.value["level"] = self.level.value = "100"
+        top = 100
+        levels = self._encounter_levels()
+        if levels and not SERVICE.allow_illegal:
+            top = min(top, levels[1])
+        self.value["level"] = self.level.value = str(top)
         t.mark_invalid(self.level, False)
         self.level.update()
         self.options._probe_egg()    # whether an egg build exists depends on the level shown
@@ -1596,6 +1609,19 @@ class OfferOptions:
         if callable(lock):
             lock(locked)
 
+    def _fit_level(self) -> None:
+        """A picked encounter whose levels do not hold the shown level takes the nearest one it does."""
+        levels = self._encounter_levels()
+        shown = str(self.value.get("level") or "")
+        if not levels or SERVICE.allow_illegal or not shown.isdigit():
+            return
+        low, high = levels
+        level = min(max(int(shown), low), high)
+        if level != int(shown):
+            self.value["level"] = self.level.value = str(level)
+            self.level.update()
+            self.options._probe_egg()
+
     def _encounter(self, encounters: list[dict]) -> ft.Control:
         """Where the Pokemon comes from: any legal encounter, or one PKHeX lists for the species."""
         # An encounter that is never shiny would leave a shiny build illegal although the game has a shiny
@@ -1613,6 +1639,7 @@ class OfferOptions:
                 self.chosen["encounter"] = e.control.value
             found = next((n for n in encounters if n["key"] == e.control.value), None)
             self._lock_shiny(not SERVICE.allow_illegal and bool(found) and not found["shiny"])
+            self._fit_level()
             self._label()
             self.head.update()
         chosen_now = next((n for n in encounters if n["key"] == self.chosen.get("encounter")), None)
