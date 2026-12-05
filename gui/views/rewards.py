@@ -29,6 +29,14 @@ BATTLE_ITEMS = ((214, 219, 220, 232, 234) + tuple(range(265, 274))
                 + tuple(range(1118, 1124)) + tuple(range(1880, 1887))
                 + (277, 253, 217, 213, 296, 544, 286, 648, 649, 545, 546, 846, 880, 295, 278, 279))
 WEATHER_ITEMS = (282, 283, 284, 285, 879)   # Icy, Smooth, Heat, Damp Rock and the Terrain Extender
+
+# A Sword/Shield den's own rows, the dearest first: the caps, the ability items, the candies and
+# the treasure. A den's table is fixed (docs/swsh_raid.md, 0x01032570), so this only orders what it
+# already holds: a full 15 rows then show the caps before the TRs.
+DEN_VALUE = (796, 795, 1128, 1125, 1124, 50, 581, 580, 92, 91, 90, 89, 88, 87, 86, 106, 53, 51)
+# Gold Bottle Cap, Bottle Cap, PP Max, Exp. Candy XL and L, a Rare Candy, the nuggets and the
+# pearls, then TRs last. Max Mushrooms are no den's reward at all (0 of 162 items' tables hold
+# one), so they cannot be offered here.
 SEED_ITEMS = (881, 882, 883, 884)           # the four terrain seeds
 
 TEMPLATES = {
@@ -132,7 +140,8 @@ class RewardPicker:
             self.templates_of = TEMPLATES.get(self.game, TEMPLATES["sv"])
         else:
             self.templates_of = ((("den", tr('rewards.every_reward_of_this_den_3f0b1a', 'Every reward of this den'),
-                                   tuple(self.den)[:raid_rewards.rows(self.game)]),) if self.den else ())
+                                   tuple(sorted(self.den, key=self._den_order))[:raid_rewards.rows(self.game)]),)
+                                  if self.den else ())
         self.template_items = {key: items for key, _, items in self.templates_of}
 
     def _fixed(self, item) -> int | None:
@@ -140,6 +149,15 @@ class RewardPicker:
         if not self.den or not str(item).isdigit():
             return None
         return self.den.get(int(item))
+
+    def _den_order(self, item) -> tuple:
+        """The den's own rows in the order a full list wants them: its fixed-count rows first, then
+        the dearest items (DEN_VALUE), then the rest by id."""
+        try:
+            rank = DEN_VALUE.index(int(item))
+        except (TypeError, ValueError):
+            rank = len(DEN_VALUE)
+        return (self._fixed(item) is None, rank, int(item))
 
     def _free(self) -> list[dict]:
         return [row for row in self.value if self._fixed(row.get("item_id", "")) is None]
@@ -275,7 +293,7 @@ class RewardPicker:
             names = self._names()
             held = {str(row.get('item_id', '')) for row in self.value}
             # The den's own bonus rows first: those counts are fixed and the game expects them.
-            order = sorted(self.den, key=lambda item: (self._fixed(item) is None, names.get(int(item), str(item))))
+            order = sorted(self.den, key=self._den_order)
             controls = []
             for item in order:
                 key = str(item)
