@@ -848,7 +848,7 @@ def test_the_raid_host_puts_its_lobby_on_the_screen(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(sv_host.screen, "lobby", lambda *args, **kw: calls.append(("lobby", args, kw)))
     monkeypatch.setattr(sv_host.screen, "joined", lambda count: calls.append(("joined", count)))
-    run_raid_host(monkeypatch, tmp_path)
+    run_raid_host(monkeypatch, tmp_path, extra=["--raid-seed", "000F34C3", "--raid-progress", "4star"])
     found = raid_encounter.generate(0x000F34C3)
     assert calls == [("lobby", ("Tera Raid", found.species, found.boss["nickname"], 1),
                       {"stars": found.stars, "code": "4970", "form": found.boss["form"]}),
@@ -1164,3 +1164,10 @@ def test_a_console_fights_the_battle_we_serve(monkeypatch, tmp_path, capsys):
     assert not [r for r in console.seen if r["protocol"] == 0x98 and r["data"][0] == 7]   # no handover
     out = capsys.readouterr().out
     assert "serving the raid battle with scripted" in out and "the served battle is over" in out
+
+
+def test_the_seed_the_page_opens_on_is_the_strongest_magikarp_den():
+    """Magikarp only ever dens at two and three stars; three is its best, level 35, both versions."""
+    for version in ("scarlet", "violet"):
+        row, stars = raid_encounter.select(0x515, version, "paldea", "6star", "standard")
+        assert (row["species"], stars, row["level"]) == (129, 3, 35)

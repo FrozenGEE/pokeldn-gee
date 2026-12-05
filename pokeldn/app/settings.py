@@ -131,7 +131,10 @@ class Settings:
                     if key in shown and type(value) is type(shown[key]):
                         shown[key] = value
             told = [self.game_trainers.get(key) for key in (game, version)]
-            if not any(isinstance(own, dict) and "language" in own for own in told):
+            # A language chosen in Settings speaks for every game; the per-game defaults only
+            # dress an app that was never given one (English is the dataclass's own default).
+            if self.language == 2 and not any(isinstance(own, dict) and "language" in own
+                                              for own in told):
                 shown["language"] = DEFAULT_LANGUAGES.get(game, shown["language"])
         return shown
 
