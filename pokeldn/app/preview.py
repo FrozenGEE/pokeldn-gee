@@ -1,20 +1,12 @@
-"""Titles prepared ahead of their Switch release: shown when the app runs from a source checkout,
-hidden in a packaged release until the flag is lifted ([Unreleased titles](docs/gui.md#unreleased-titles))."""
+"""Titles prepared ahead of their Switch release: shown everywhere, a source checkout and a packaged
+release alike. `POKELDN_PREVIEW=0` hides them ([Unreleased titles](docs/gui.md#unreleased-titles))."""
 import os
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
 
 
-def enabled(environ=os.environ, frozen: bool | None = None, root: Path = ROOT) -> bool:
-    """POKELDN_PREVIEW=1 shows them anywhere and 0 hides them anywhere; otherwise a git checkout run
-    unfrozen shows them. A packaged app carries no .git, so a release never does."""
+def enabled(environ=os.environ) -> bool:
+    """POKELDN_PREVIEW=0 hides the unreleased titles; any other value, or none, shows them.
+
+    The fork lifted the release gate: Ruby, Sapphire & Emerald are wanted in the packaged build, so a
+    release shows them too now. The flag stays so a build can still hide them without a code change."""
     flag = environ.get("POKELDN_PREVIEW", "").strip().lower()
-    if flag in ("1", "true", "yes", "on"):
-        return True
-    if flag in ("0", "false", "no", "off"):
-        return False
-    if frozen is None:
-        frozen = bool(getattr(sys, "frozen", False))
-    return not frozen and (root / ".git").exists()
+    return flag not in ("0", "false", "no", "off")
