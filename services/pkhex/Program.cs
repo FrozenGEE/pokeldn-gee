@@ -105,6 +105,9 @@ static partial class Program
             catch (Exception e)
             {
                 reply = new JsonObject { ["ok"] = false, ["error"] = e.Message };
+                // POKELDN_STACK=1 adds the trace, for a report the message alone cannot explain.
+                if (Environment.GetEnvironmentVariable("POKELDN_STACK") == "1")
+                    reply["stack"] = e.ToString();
             }
             Console.WriteLine(reply.ToJsonString());
         }

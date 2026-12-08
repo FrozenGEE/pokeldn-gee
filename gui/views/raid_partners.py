@@ -14,7 +14,8 @@ from pokeldn.sv import raid_partners
 
 # The pairs raiders team their NPC partners with, as species ids in pick order (Arcanine, Staraptor,
 # Gardevoir, Tauros, Bellibolt, Arboliva -- all in the six-star pool).
-QUICK_PAIRS = ((59, 398), (59, 282), (398, 282), (128, 59), (59, 939), (930, 939), (930, 59))
+QUICK_PAIRS = ((59, 398), (59, 282), (398, 282), (128, 59), (128, 398), (128, 282), (128, 939),
+               (398, 939), (59, 939), (930, 939), (930, 59))
 COLUMNS = 3
 # A card narrower than this cuts the trainer's, the Pokemon's and the moves' names, so a narrow window
 # shows two to a row.

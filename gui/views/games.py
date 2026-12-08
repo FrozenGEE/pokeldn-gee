@@ -690,11 +690,13 @@ class GamesView:
             # A raid page opens on the Pokemon it hands out until the player picks another: a
             # Magikarp whose only move is Splash, the cheapest raid there is.
             seeded = raid and not first and field.key in RAID_DEFAULT_POKEMON
-            return PokemonPicker(self.app, self.game.key, dict(MAGIKARP) if seeded else (first[0] if first else {}),
+            picker = PokemonPicker(self.app, self.game.key, dict(MAGIKARP) if seeded else (first[0] if first else {}),
                                  lambda v: self.set_value(field, v),
                                  version=self.selected_version(),
                                  raid=raid, level100=raid and field.key != "--raid-boss",
-                                 seeded=seeded).control
+                                 seeded=seeded)
+            self._pickers[field.key] = picker   # the card's header wants its Make it legal
+            return picker.control
         if field.kind == "rewards":
             den = (lambda: command.reward_den(self.tool, self.values)) if self.tool.key in command.SWSH_RAID_HOSTS else None
             if den is None and not value and self.tool.activity == "tera-raid":

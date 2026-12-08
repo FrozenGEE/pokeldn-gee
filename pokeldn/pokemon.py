@@ -173,6 +173,10 @@ class Service:
             self.species_cache[key] = sorted(names, key=lambda n: n["name"])
         return self.species_cache[key]
 
+    def remembered(self, game: str, kind: str) -> list[dict] | None:
+        """The names a page already read, without asking the helper: a rebuilt row shows its menu at once."""
+        return self.species_cache.get(f"{game}:{kind}")
+
     def options(self, game: str, species: int, trainer: dict, version: str = "", form: int = 0) -> dict:
         """The forms, natures, abilities, held items, balls and effort kind an offer of this species can ask for;
         alpha is whether it has an Alpha encounter, None in a game with no Alphas."""

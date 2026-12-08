@@ -203,6 +203,14 @@ class PokemonPicker:
                   and (e.get("shiny") == "always") == shiny and e.get("legal", True)]
         if not wanted:
             if key.startswith("gift|"):
+                # A card of the community's EventsGallery archive is not in PKHeX's database: the
+                # gift it made is kept as a file, and that file is the card (its level, ball, moves
+                # and stats are the card's own), so it is read back instead of remade.
+                path = str(self.value.get("file") or "")
+                if path and Path(path).is_file():
+                    reply = SERVICE.check_bytes(self.game, Path(path).read_bytes())
+                    reply["file"] = SERVICE.keep(self.game, reply)
+                    return reply
                 raise ValueError(tr('pokemon.the_gift_card_is_not_in_pkhex_s_event_database',
                                     'This gift card is not in PKHeX\'s event database: pick another encounter.'))
             return None
@@ -304,6 +312,20 @@ class PokemonPicker:
         self.options.species_changed()
         self.ribbons.refresh()
         self.load_variants()
+
+    def _adopt(self, found: dict) -> None:
+        """Keep the picks of the legal build and build again, so the card shows the record it makes."""
+        self.options.chosen.pop("encounter", None)
+        if found.get("encounter"):
+            self.options.chosen["encounter"] = found["encounter"]
+        if found.get("ball"):
+            self.options.chosen["ball"] = found["ball"]
+        self.value["options"] = self.options.chosen
+        if found.get("level"):
+            self.value["level"] = self.level.value = str(found["level"])
+            self.level.update()
+        self._unlock()
+        self._build(None)
 
     def _clear(self, e) -> None:
         """Back to no Pokemon: the trade offers a random legal one."""
@@ -680,7 +702,7 @@ class PokemonPicker:
             lines.append(t.text(tr('pokemon.ribbons_left_off', 'Left off, PKHeX refuses them on this Pokemon: {value0}',
                                    value0=tr("presentation.list_separator", ", ").join(left)), 12, t.AMBER))
         if warning := builder.HOME_TRACKER_WARNINGS.get(self.value.get("home_tracker", "")):
-            lines.append(t.badge(warning, t.AMBER, "warning-diamond"))
+            lines.append(t.badge(translate(warning), t.AMBER, "warning-diamond"))
         if self.value.get("report"):
             lines.append(t.text(self.value["report"], 12, t.RED, selectable=True))
         if self.value.get("note") and self.value.get("source"):
@@ -2202,6 +2224,91 @@ class OfferOptions:
         # so the pills' END lands at its right edge
         return ft.Column([head, ft.Row(boxes, spacing=6)], spacing=6)
 
+    def _legalize(self, e) -> None:
+        """Find a legal build for what the page shows: the encounter it picked at that encounter's own
+        levels with each ball PKHeX lists, then every other encounter of the species. The first legal one
+        is kept and built."""
+        if not self.value.get("species"):
+            self._message(tr('pokemon.pick_a_species_first_48ebb5', 'Pick a species first.'), t.RED)
+            self.control.update()
+            return
+        self.build_button.disabled = self.legalize_button.disabled = True
+        self._message(tr('pokemon.looking_for_a_legal_build_7a2e51', 'Looking for a legal build...'),
+                      t.MUTED, busy=True)
+        self.control.update()
+        level = int(self.value.get("level") or 0)
+
+        def work():
+            try:
+                found = self._first_legal(level)
+            except Exception as error:      # the search itself failed: say so, the page stays as it was
+                self.app.ui(lambda: (self._message(str(error), t.RED), self._unlock()))
+                return
+            if found is None:
+                self.app.ui(lambda: (self._message(tr('pokemon.no_legal_build', 'No legal build is possible.'),
+                                                   t.RED), self._unlock()))
+                return
+            self.app.ui(lambda: self._adopt(found))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _unlock(self) -> None:
+        """The page takes picks again after a search."""
+        self.build_button.disabled = self.legalize_button.disabled = False
+        self.control.update()
+
+    def _first_legal(self, level: int) -> dict | None:
+        """The picks of the first legal build PKHeX makes, or None: the ball is what usually refuses a page,
+        a ball listed for the species but not legal for the encounter the page picked."""
+        encounters = list((self.found or {}).get("encounters") or [])
+        current = str((self.value.get("options") or {}).get("encounter") or "")
+        encounters.sort(key=lambda found: 0 if found["key"] == current else 1)
+        listed = [int(ball["id"]) for ball in ((getattr(self.options, "found", None) or {}).get("balls") or [])]
+        picked = self.options.chosen.get("ball")
+        if str(picked).isdigit() and int(picked) in listed:
+            listed = [int(picked)] + [ball for ball in listed if ball != int(picked)]
+        if not listed:
+            listed = [0]
+        tries = 0
+        for encounter in encounters or [None]:
+            key = encounter["key"] if encounter else current
+            shown = level
+            if encounter and not SERVICE.allow_illegal:
+                low, high = int(encounter["level_min"]), int(encounter["level_max"])
+                shown = min(max(shown or low, low), high)
+            for ball in listed:
+                if tries >= 60:       # a page that nothing fits must not spin: sixty builds is already slow
+                    return None
+                tries += 1
+                options = dict(self.value.get("options") or {})
+                options.pop("encounter", None)
+                if key:
+                    options["encounter"] = key
+                if ball:
+                    options["ball"] = ball
+                try:
+                    info = SERVICE.make(self.game, self.value["species"], self.owner(), shown,
+                                        bool(self.value.get("shiny")), self.value.get("nickname", ""),
+                                        VERSIONS.get(self.version, ""), options, wear_ribbons=False)
+                except Exception:      # this pair does not build: the next one may
+                    continue
+                if info and info.get("legal"):
+                    return {"encounter": key, "ball": ball, "level": shown}
+        return None
+
+    def _adopt(self, found: dict) -> None:
+        """Keep the picks of the legal build and build again, so the card shows the record it makes."""
+        self.options.chosen.pop("encounter", None)
+        if found.get("encounter"):
+            self.options.chosen["encounter"] = found["encounter"]
+        if found.get("ball"):
+            self.options.chosen["ball"] = found["ball"]
+        self.value["options"] = self.options.chosen
+        if found.get("level"):
+            self.value["level"] = self.level.value = str(found["level"])
+            self.level.update()
+        self._unlock()
+        self._build(None)
+
     def _clear(self, e) -> None:
         self.chosen.clear()
         self.picker.show_sprite()
@@ -2259,7 +2366,13 @@ def icon_choices(app, dropdown: ft.Dropdown, names: list[dict], ribbon: bool = F
         # Rows take icons already in memory; a worker reads the rest from disk, then the cache downloads
         # what is still missing. Each redraws the rows (batch).
         cache = chosen.cache
-        wanted = [icons[o.key] for o in t.all_options(dropdown) if o.key in icons and o.key not in rows]
+        options = t.all_options(dropdown)
+        # A long list (a bag holds a thousand items) would warm a thousand files for a menu nobody opened
+        # yet, and every reward row does it again; the chosen icon is the one the page shows.
+        if len(options) > 200:
+            wanted = [icons[str(dropdown.value)]] if str(dropdown.value) in icons else []
+        else:
+            wanted = [icons[o.key] for o in options if o.key in icons and o.key not in rows]
         WORKERS.submit(lambda: (cache.warm(wanted), batch(), cache.prefetch(wanted, batch)))
 
     def show(value) -> None:
@@ -2301,7 +2414,35 @@ class NamePicker:
         self.value = value
         self.dropdown.trailing_icon = PixelActivity(tr('pokemon.loading_names_f355e4', 'Loading names'))
         self.control = self.dropdown if isinstance(self.dropdown, ft.Control) else self.dropdown.control
-        threading.Thread(target=self._load, daemon=True).start()
+        # A rebuilt row (a reward removed, say) finds the names in memory: it fills at once and starts no
+        # worker, so the field never falls back to "Loading..." for a list the page already has.
+        known = self.names if isinstance(self.names, list) else None
+        if known is None and not callable(self.names):
+            known = SERVICE.remembered(self.game, self.kind)
+        if known is None:
+            threading.Thread(target=self._load, daemon=True).start()
+        else:
+            self._fill(self._restricted(known))
+
+    def _restricted(self, names: list[dict]) -> list[dict]:
+        """The names this picker may offer: `only` keeps the ids it holds."""
+        return names if self.only is None else [n for n in names if int(n["id"]) in self.only]
+
+    def _fill(self, names: list[dict] | None) -> None:
+        """Puts the options on the dropdown; runs on the UI thread."""
+        self.dropdown.trailing_icon = t.pixel_icon("chevron-down", color=t.MUTED)
+        if names is None:
+            self.dropdown.hint_text = tr('pokemon.unavailable_ca1844', 'Unavailable')
+            return
+        options = [ft.DropdownOption(key=str(n["id"]), text=n["name"]) for n in names]
+        if self.optional:
+            options.insert(0, ft.DropdownOption(key=EMPTY, text=tr('pokemon.not_set_4895f7', 'Not set')))
+        self.dropdown.options = options
+        t.fit_search(self.dropdown)
+        self.dropdown.value = str(self.value) if self.value else (EMPTY if self.optional else None)
+        self.picked = icon_choices(self.app, self.dropdown, names, ribbon=self.kind == "ribbons")
+        self.dropdown.hint_text = self.hint or tr('pokemon.search_49c266', 'Search')
+        self.dropdown.disabled = False
 
     def _load(self) -> None:
         try:
@@ -2310,23 +2451,11 @@ class NamePicker:
                 names = SERVICE.names(self.game, self.kind)
         except Exception:
             names = None
-        if names is not None and self.only is not None:
-            names = [n for n in names if int(n["id"]) in self.only]
+        if names is not None:
+            names = self._restricted(names)
 
         def show():
-            self.dropdown.trailing_icon = t.pixel_icon("chevron-down", color=t.MUTED)
-            if names is None:
-                self.dropdown.hint_text = tr('pokemon.unavailable_ca1844', 'Unavailable')
-            else:
-                options = [ft.DropdownOption(key=str(n["id"]), text=n["name"]) for n in names]
-                if self.optional:
-                    options.insert(0, ft.DropdownOption(key=EMPTY, text=tr('pokemon.not_set_4895f7', 'Not set')))
-                self.dropdown.options = options
-                t.fit_search(self.dropdown)
-                self.dropdown.value = str(self.value) if self.value else (EMPTY if self.optional else None)
-                self.picked = icon_choices(self.app, self.dropdown, names, ribbon=self.kind == "ribbons")
-                self.dropdown.hint_text = self.hint or tr('pokemon.search_49c266', 'Search')
-                self.dropdown.disabled = False
+            self._fill(names)
             try:
                 self.dropdown.update()
             except RuntimeError:  # A dynamic editor may have removed this picker while names loaded.

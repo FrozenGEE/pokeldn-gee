@@ -2971,3 +2971,38 @@ def test_a_max_raids_page_opens_on_a_magikarp_that_only_splashes(monkeypatch):
     assert picker.species.value == "129"
     assert picker.value["options"]["moves"] == [150]
     assert games_view.RAID_DEFAULT_POKEMON == ("--raid-boss",)
+
+def test_a_gallery_gift_that_pkhex_does_not_know_is_read_back_from_its_file(monkeypatch, tmp_path):
+    """A card of the community's EventsGallery archive is not in PKHeX's database: the gift it
+    made stays the gift, read back from the file the queue keeps, not remade from a card that is
+    not there."""
+    from gui.views import pokemon as pokemon_view
+    from pokeldn.app.settings import Settings
+    made = tmp_path / "enamorus.pa8"
+    made.write_bytes(b"record")
+    asked = []
+
+    def check(game, data):
+        asked.append((game, data))
+        return {"species": "Enamorus", "species_id": 905, "level": 50, "legal": True,
+                "report": "", "data": "cmVjb3Jk"}
+
+    monkeypatch.setattr(pokemon_view, "SERVICE", SimpleNamespace(
+        gift_events=lambda game, trainer: [],
+        check_bytes=check,
+        keep=lambda game, reply: str(made),
+        allow_illegal=False,
+    ))
+    monkeypatch.setattr(pokemon_view.PokemonPicker, "_load_species", lambda self: None)
+    app = SimpleNamespace(settings=Settings(), ui=lambda fn: None)
+    value = {"species": "905", "file": str(made), "options": {"encounter": "gift|8|9108|905|1"}}
+    picker = pokemon_view.PokemonPicker(app, "swsh", value, lambda v: None)
+    reply = picker._from_gift(dict(picker.value["options"]))
+    assert reply["species_id"] == 905
+    assert reply["file"] == str(made)
+    assert asked == [("swsh", b"record")]
+
+    picker.value.pop("file")
+    with pytest.raises(ValueError, match="event database"):
+        picker._from_gift({"encounter": "gift|8|9108|905|1"})
+
