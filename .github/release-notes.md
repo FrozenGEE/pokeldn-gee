@@ -1,10 +1,13 @@
-# pokeldn 0.69.17
+# pokeldn 0.69.21
 
 This desktop app trades with seven Pokemon game families on a Switch or Switch 2
 through an ESP32 radio connected by USB. Nothing is installed on the console.
 
 ## What is new
 
+- Merged upstream 0.69.18 through 0.69.21: a USB Wi-Fi adapter now joins and hosts through
+  ldnd.exe 0.0.5 (the older `ldnrs` program and its settings move over on their own), and a FireRed
+  or LeafGreen Unown can be built with any of its 28 letters, shiny included.
 - Updated libraries: flet 1.1.4, esptool 5.7.0, certifi 2026.11.20. The radio firmware's Pia decoder
   is zstd 1.6.0; boards on 1.12.0 need no update. The macOS build keeps the viewer's file-picker
   entitlement under Flet 1.1.4.
