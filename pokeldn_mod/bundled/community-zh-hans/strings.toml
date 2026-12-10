@@ -2364,3 +2364,9 @@
 "pokemon.size_fixed_tip" = "固定为 {value0}：这只宝可梦抓到时就总是这个尺寸。"
 "settings.game_ruby" = "红宝石"
 "settings.game_sapphire" = "蓝宝石"
+
+"gifts.one_card_at_a_time_5d1e08" = "接收的礼物会以神秘卡片的形式储存，只能存储一张。如果所持神秘卡片数量已达上限，要再接收新礼物的话就必须删除卡片。如果在领取礼物之前不慎把相应的卡片删除，那么将无法领取该卡片附带的礼物。"
+"gifts.card_signature_9c2a44" = "卡片署名"
+"gifts.card_signature_help_5f1b03" = "约 12 个字符一行；这里会替换掉每张卡片底部那一行。"
+"raid_event.wild_area_event_5b7c21" = "旷野地带活动 #{value0}：{value1}"
+"raid_event.gigantamax_9f2a03" = "超极巨化 {value0}"

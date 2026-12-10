@@ -24,6 +24,7 @@ from pokeldn.app.sprite_forms import display_form
 from gui.views.settings import TRAINER_GAMES
 from gui.views.event_gifts import EventGiftPicker
 from gui.views.event_raids import EventRaidPicker
+from gui.views.raid_event import species_name as event_species
 from gui.views.pokemon import NAME_LISTS, VERSIONS, LinkCodePicker, NamePicker, OfferQueue, PokemonPicker
 from gui.views.raid_event import FOLDED, RaidEventPicker
 from gui.views.encounter import EncounterPicker
@@ -637,7 +638,7 @@ class GamesView:
             event = self.raid_event()
             bosses = swsh_raid_event.hostable(event) if event is not None else []
             options = [(f"{v}:{stars}:{n}:{area}",
-                        f"{'★' * stars} {b.name} · Lv {b.level} · {v.title()}" + (f" · {area}" if area != "Wild Area" else ""))
+                        f"{'★' * stars} {event_species(b.name)} · Lv {b.level} · {translate(v.title())}" + (f" · {translate(area)}" if area != "Wild Area" else ""))
                        for v, stars, n, area, b in bosses]
             keys = [k for k, _ in options]
             chosen = value if value in keys else (keys[-1] if keys else "")
@@ -695,7 +696,6 @@ class GamesView:
                                  version=self.selected_version(),
                                  raid=raid, level100=raid and field.key != "--raid-boss",
                                  seeded=seeded)
-            self._pickers[field.key] = picker   # the card's header wants its Make it legal
             return picker.control
         if field.kind == "rewards":
             den = (lambda: command.reward_den(self.tool, self.values)) if self.tool.key in command.SWSH_RAID_HOSTS else None

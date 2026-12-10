@@ -70,6 +70,7 @@ def normalized(game, value):
     value.setdefault("card_level", 0)
     value.setdefault("card_region", None)
     value.setdefault("card_ribbons", [])
+    value.setdefault("signature", "")
     return value
 
 
@@ -80,6 +81,8 @@ def preset_args(game, value):
     flags = list(arguments(value["options"].get(preset.key)) if arguments else preset.args)
     if value.get("item"):
         flags += ["--item", str(int(value["item"]))]
+    if str(value.get("signature") or "").strip():
+        flags += ["--signature", str(value["signature"]).strip()]
     return flags
 
 

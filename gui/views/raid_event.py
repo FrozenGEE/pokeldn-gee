@@ -3,8 +3,11 @@
 searchable by its name or its bosses'; and the override for a boss a save catches once."""
 from pokeldn.app.i18n import t as tr
 
+import re
+import io
 import threading
 import time
+from datetime import datetime
 
 import flet as ft
 
@@ -21,10 +24,47 @@ FOLDED = "#raid-event-folded"     # the chosen event while the card is folded, s
 CATCH = "--raid-catch-normal"
 
 
+def _log(message: str) -> str:
+    """One line per gallery read, so a stuck page leaves a trail."""
+    try:
+        from pokeldn.app.paths import LOGS
+        LOGS.mkdir(parents=True, exist_ok=True)
+        path = LOGS / "raid-event.log"
+        with io.open(path, "a", encoding="utf-8") as stream:
+            stream.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {message}\n")
+        return str(path)
+    except Exception:
+        return ""
+
+
 def day(date: str) -> str:
     when = gallery.date_of(date)
     return when.strftime(tr('raid_event.d_b_y_ede2cc', '%d %b %Y')).lstrip("0") if when else tr('raid_event.an_unknown_date_df0e68', 'an unknown date')
 
+
+FORM_SUFFIX = re.compile(r"^(.*)-(\d+)$")
+WILD_AREA = re.compile(r"^Wild Area Event #(\d+):\s*(.+)$")
+
+
+def event_title(title: str) -> str:
+    """The gallery's English heading in the reader's language; the event number is its own."""
+    match = WILD_AREA.match(title)
+    if match:
+        return tr(
+            "raid_event.wild_area_event_5b7c21", "Wild Area Event #{value0}: {value1}",
+            value0=match.group(1), value1=translate(match.group(2)))
+    return translate(title)
+
+
+def species_name(name: str) -> str:
+    """A gallery species name; a Gigantamax one keeps its prefix in the reader's language."""
+    if name.startswith("Gigantamax "):
+        return tr("raid_event.gigantamax_9f2a03", "Gigantamax {value0}",
+                  value0=species_name(name[len("Gigantamax "):]))
+    form = FORM_SUFFIX.match(name)
+    if form and translate(form.group(1)) != form.group(1):
+        return translate(form.group(1))
+    return translate(name)
 
 class RaidEventPicker:
     """`view` is the GamesView: it keeps the card open across redraws, holds the values and
@@ -42,12 +82,12 @@ class RaidEventPicker:
         # gallery to come back; the run refuses it (pokeldn.app.command.code_error).
         missing = bool(key) and not gallery.holds(key, game=self.game)
         if missing:
-            summary, tip = (tr('raid_event.missing_0d71ec', 'Missing: {value0}', value0=translate(gallery.title(key, game=self.game))),
+            summary, tip = (tr('raid_event.missing_0d71ec', 'Missing: {value0}', value0=event_title(gallery.title(key, game=self.game))),
                             tr('raid_event.not_in_the_event_gallery_download_or_update_it_or_choos_8b8767', 'Not in the event gallery: download or update it, or choose another event'))
         elif key:
-            summary, tip = translate(gallery.title(key, game=self.game)), tr('raid_event.fold_to_set_the_event_aside_and_host_a_standard_raid_c8854c', 'Fold to set the event aside and host a standard raid')
+            summary, tip = event_title(gallery.title(key, game=self.game)), tr('raid_event.fold_to_set_the_event_aside_and_host_a_standard_raid_c8854c', 'Fold to set the event aside and host a standard raid')
         elif folded:
-            summary, tip = tr('raid_event.off_d2834c', 'Off: {value0}', value0=translate(gallery.title(folded, game=self.game))), tr('raid_event.unfold_to_raid_the_event_again_2db3e3', 'Unfold to raid the event again')
+            summary, tip = tr('raid_event.off_d2834c', 'Off: {value0}', value0=event_title(gallery.title(folded, game=self.game))), tr('raid_event.unfold_to_raid_the_event_again_2db3e3', 'Unfold to raid the event again')
         else:
             summary, tip = tr('raid_event.none_a_standard_raid_23a8c4', 'None, a standard raid'), tr('raid_event.show_or_hide_the_event_raids_19f0b5', 'Show or hide the event raids')
         self.summary = t.text(summary, 12, t.RED if missing else t.BLUE if key else t.MUTED, max_lines=1,
@@ -95,6 +135,8 @@ class RaidEventPicker:
                 result, error = work(), ""
             except Exception as exc:
                 result, error = None, str(exc)
+                _log(f"work failed: {error}")
+            _log(f"work done: {error or 'ok'}")
             self.app.ui(lambda: then(result, error))
         threading.Thread(target=run, daemon=True).start()
 
@@ -133,8 +175,8 @@ class RaidEventPicker:
         newest = self.view.values.get(ORDER, "newest") != "oldest"
         options = [ft.DropdownOption(key=NONE, text=tr('raid_event.no_event_a_standard_raid_562e51', 'No event, a standard raid'))]
         for entry in (reversed(events) if newest else events):
-            species = tr("presentation.list_separator", ", ").join(translate(name) for name in entry.species)
-            title = translate(entry.title)
+            species = tr("presentation.list_separator", ", ").join(species_name(name) for name in entry.species)
+            title = event_title(entry.title)
             options.append(ft.DropdownOption(key=entry.key, text=tr('raid_event._75414c', '{value0} · {value1}', value0=title, value1=species), content=ft.Column([
                 t.text(title, 13, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
                 t.text(species, 11, t.MUTED, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),

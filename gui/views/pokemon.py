@@ -1,5 +1,6 @@
 import copy
 import os
+import random
 import re
 import threading
 from pathlib import Path
@@ -1477,8 +1478,11 @@ class OfferOptions:
         raid = getattr(self.picker, "raid", False)
         if not self.defaults_applied and not self.picker.value.get("file") and not self.picker.value.get("source"):
             self.defaults_applied = True
-            if not raid:      # a raid's Pokemon needs no friendship, markings or ribbons
-                self.chosen.setdefault("friendship", 255)
+            # Every fresh build starts at the top of the friendship scale, raids included: the reader asked
+            # for it, and PKHeX reads friendship 255 as legal whatever the encounter. A draft that carries
+            # a null is no value at all, so it fills in too.
+            if not self.chosen.get("friendship"):
+                self.chosen["friendship"] = 255
             if found.get("dynamax"):
                 self.chosen.setdefault("dynamax_level", 10)
             # Settings -> Default markings (pokeldn_mod/markings_ext.py): every shape blue or red, or the
@@ -1494,17 +1498,23 @@ class OfferOptions:
                 else:
                     self.chosen.setdefault("markings", [default_marks] * count)
         if raid:              # nor one kept from a record this picker showed before
-            for key in ("friendship", "markings", "ribbons"):
+            for key in ("markings", "ribbons"):
                 self.chosen.pop(key, None)
-        elif not self.picker.value.get("file") and not self.picker.value.get("source"):
-            # Every fresh build starts at friendship 255 and, in Sword/Shield, Dynamax level 10; a value
-            # an earlier form left as null is no value at all.
-            if self.chosen.get("friendship") in (None, ""):
-                self.chosen["friendship"] = 255
+        # Friendship opens at the top of the scale for every build, whatever the encounter or the draft
+        # says: the reader asked for it, and a null is no value at all.
+        if self.chosen.get("friendship") in (None, ""):
+            self.chosen["friendship"] = 255
         # Sword/Shield's Dynamax level fills in at 10 whenever the form has none — a built record kept
         # from an earlier build (a file) carries no Dynamax level either.
         if not raid and found.get("dynamax") and self.chosen.get("dynamax_level") in (None, ""):
             self.chosen["dynamax_level"] = 10
+        try:
+            from pokeldn.app.paths import LOGS
+            LOGS.mkdir(parents=True, exist_ok=True)
+            with open(LOGS / "options.log", "a", encoding="utf-8") as stream:
+                stream.write("form " + str(self.picker.game) + " raid=" + str(raid) + " friendship=" + repr(self.chosen.get("friendship")) + "\n")
+        except Exception:
+            pass
         # A choice the new species cannot have is dropped rather than sent.
         for key, names in (("ability", found["abilities"]), ("ball", found["balls"]), ("held_item", found["held"])):
             if self.chosen.get(key) is not None and all(n["id"] != self.chosen[key] for n in names):
@@ -1786,6 +1796,9 @@ class OfferOptions:
             for stat, box in boxes.items():
                 value = chosen.get(stat, "") if isinstance(chosen, dict) else ("" if chosen is None else chosen)
                 box.value = str(value)
+                if group_name in ("size", "weight"):
+                    # An empty scale box means the encounter's own roll: say so, or Random looks like no tap.
+                    box.hint_text = "0-255" if chosen is not None else tr('pokemon.random_pill', 'Random')
                 t.mark_invalid(box, False)
         self._label()
         self.control.update()
@@ -1795,7 +1808,7 @@ class OfferOptions:
         locked scale (a legendary's 128) shows the value and takes no edit."""
         box = self._number(key, 255, hint="0-255")
         box.expand = True      # the box fills its cell, as Friendship's does
-        pills = ft.Row([t.pill_button(tr('pokemon.random_pill', 'Random'), lambda e, k=key: self._scale(k, None),
+        pills = ft.Row([t.pill_button(tr('pokemon.random_pill', 'Random'), lambda e, k=key: self._scale(k, random.randint(0, 255)),
                                       tr('pokemon.weight_random_tip', "The encounter's own roll")),
                         t.pill_button(tr('pokemon.mid_pill', 'Mid'), lambda e, k=key: self._scale(k, 128),
                                       tr('pokemon.weight_mid_tip', 'Half the scale, 128')),
