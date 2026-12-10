@@ -35,7 +35,8 @@ ITEM_IDS = (*range(1, 17), 492, 493, 494, 495, 496, 497, 498, 499, 576, 851, 178
             581)                                                                     # Big Nugget
 LANGUAGES = {1: tr('event_gifts.japanese_be4ee9', 'Japanese'), 2: tr('event_gifts.english_ba118b', 'English'), 3: tr('event_gifts.french_745819', 'French'), 4: tr('event_gifts.italian_fe1d9c', 'Italian'), 5: tr('event_gifts.german_a659b6', 'German'), 7: tr('event_gifts.spanish_341105', 'Spanish'), 8: tr('event_gifts.korean_04656c', 'Korean'),
              9: tr("event_gifts.simplified_chinese", "Simplified Chinese"),
-             10: tr("event_gifts.traditional_chinese", "Traditional Chinese")}
+             10: tr("event_gifts.traditional_chinese", "Traditional Chinese"),
+             11: tr("event_gifts.latin_american_spanish", "Latin American Spanish")}
 UNMADE = tr('event_gifts.illegal_pkhex_makes_no_legal_copy_3e6796', 'Illegal: PKHeX makes no legal copy')
 
 
