@@ -1,12 +1,13 @@
-# pokeldn 0.69.24
+# pokeldn 0.69.26
 
 This desktop app trades with seven Pokemon game families on a Switch or Switch 2
 through an ESP32 radio connected by USB. Nothing is installed on the console.
 
 ## What is new
 
-- The ideaspark ESP32 board with a 1.9-inch screen gets its own radio firmware: the Board page offers it as
-  "Wireless, 1.9-inch screen", and the release carries it as `pokeldn-radio-ideaspark19.bin`.
+- Trades preserve the offered Pokémon's PID and Encryption Constant by default across all games.
+  Enable **New PID each run** under **All options** for repeat trades where the receiving game
+  rejects duplicates. Pokémon with a HOME tracker keep their original values even with this option on.
 
 The radio firmware is 1.13.0; the controller firmware stays at 1.3.0.
 
