@@ -117,6 +117,13 @@ def _chips(choices, picked) -> ft.Row:
     return row
 
 
+
+def matches(event: dict, words: list[str]) -> bool:
+    """A number is a whole card or trainer ID, leading zeros or a # allowed ("0502" is card 502, never 1502); any
+    other number is a whole word a tile shows (a refusal names card 1502); any other word is text it shows."""
+    ids, text = {event["card_id"], event.get("trainer_id")}, haystack(event)
+    return all(int(n) in ids or n in text.split() if (n := w.lstrip("#")).isdecimal() else w in text for w in words)
+
 class EventGiftPicker:
     """An ordered queue of built Pokemon entries, each with its event's key and title."""
 
@@ -359,14 +366,14 @@ class EventGiftPicker:
             return
         self.sprites.sweep()
         words = self.search.value.casefold().split()
-        matches = [e for e in self.events if self._in_group(e) and all(w in haystack(e) for w in words)]
+        shown_events = [e for e in self.events if self._in_group(e) and matches(e, words)]
         self.group_row.render(self.group, self._live_groups())
-        self.tiles.set([self._tile(e) for e in matches[:self.shown]])
-        if not matches:
+        self.tiles.set([self._tile(e) for e in shown_events[:self.shown]])
+        if not shown_events:
             self.tiles.set([t.text(tr('event_gifts.no_event_pokemon_matches_ab000b', 'No event Pokemon matches.'), 12, t.MUTED)], single=True)
-        self.count.value = tr('event_gifts.of_event_pokemon_newest_first_fbcbea', '{value0} of {value1} event Pokemon, newest first', value0=len(matches), value1=len(self.events))
-        self.more.visible = len(matches) > self.shown
-        few = len(matches) <= FIT
+        self.count.value = tr('event_gifts.of_event_pokemon_newest_first_fbcbea', '{value0} of {value1} event Pokemon, newest first', value0=len(shown_events), value1=len(self.events))
+        self.more.visible = len(shown_events) > self.shown
+        few = len(shown_events) <= FIT
         self.box.height, self.scroller.scroll = (None, None) if few else (BOX, ft.ScrollMode.AUTO)
 
     def _tile(self, event: dict) -> ft.Control:
