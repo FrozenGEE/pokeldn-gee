@@ -117,7 +117,7 @@ def _args(field: Field, value, tool: Tool, receiver_owns: bool = False) -> list[
     if field.kind == "switch":
         on = bool(value) != field.invert
         return [flags[0], field.template] if (on and field.template) else list(flags) if on else []
-    if field.kind == "pokemon":
+    if field.kind in ("pokemon", "npctrade"):
         chosen = [v for v in offers(value)[:field.queue] if v.get("file", "")]
         files = [v["file"] for v in chosen]
         if not files:
@@ -236,7 +236,7 @@ def build(tool: Tool, values: dict, extra: dict, settings, stamp: str | None = N
               "{gba_language}": GBA_LANGUAGES.get(trainer["language"], "english"),
               "{keys}": os.path.expanduser(settings.keys)}
     # A banked Pokemon keeps its PID and encryption constant: they are who it is [docs/gui.md, The bank].
-    banked = any(entry.get("bank") for field in tool.fields if field.kind == "pokemon"
+    banked = any(entry.get("bank") for field in tool.fields if field.kind in ("pokemon", "npctrade")
                  for entry in offers(value_of(field, values)))
     args = []
     for arg in tool.fixed:
