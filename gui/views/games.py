@@ -16,7 +16,7 @@ from pokeldn.swsh import raid_event as swsh_raid_event
 from pokeldn.sv import raid_event as raid_events
 from gui import board, theme as t
 from pokeldn import plugins
-from pokeldn.app.catalog import Field, Game, Tool, activities, activity_of
+from pokeldn.app.catalog import EGG_SOURCES, Field, Game, Tool, activities, activity_of
 from pokeldn.app.introspect import flags_of
 from pokeldn.app.paths import SESSION
 from pokeldn.app.settings import VERSIONS as VERSIONS_OF
@@ -121,6 +121,10 @@ class GamesView:
         self.search = ""
         self.sprites: dict[str, Sprite] = {}   # a species field's key -> the sprite on its card
         self.visible = False
+        # A shortcut of the eggs section selected: its page opens with the egg switch on.
+        self.egg_default = False
+        self.egg_open = True
+        self.egg_choice = ""          # the trade host the eggs section last opened
         # The Tera Raid host's Raid event card is unfolded while its event is in use (show_raid_event).
         self.raid_event_open = False
         # Its Raid NPC partners card only folds: the choice stays in force (show_raid_partners). The
@@ -160,6 +164,8 @@ class GamesView:
             (tr('games.pane_session', 'Session'), "play", self.session.control))
         self.control = self.panes.control
         self.select(self.game, self.tool, update=False)
+        if not self.egg_default:
+            self.clear_egg_mark(self.tool)   # settings written by an older eggs session
 
     def enter(self, game: str = "", tool: str = "", **_) -> None:
         """`game` and `tool` are catalog keys: the bank opens the trade it queued a Pokemon for."""
@@ -339,10 +345,13 @@ class GamesView:
 
     # Rendering
 
-    def select(self, game: Game, tool: Tool, update: bool = True) -> None:
+    def select(self, game: Game, tool: Tool, update: bool = True, egg: bool = False) -> None:
         if tool is not self.tool:
             self.tab, self.search = "basic", ""
         self.game, self.tool = game, tool
+        self.egg_default = bool(egg or (self.egg_choice and tool.key == self.egg_choice))
+        if not self.egg_default and getattr(self, "session", None) is not None:
+            self.clear_egg_mark(tool)   # a draft left marked as eggs goes back to a normal trade
         self.sync_version()
         row = (game.key, activity_of(game, tool).key)
         self.last[row] = tool.key
@@ -357,10 +366,59 @@ class GamesView:
         if update:
             self.control.update()
 
-    def pick(self, game: Game, tool: Tool) -> None:
+    def pick(self, game: Game, tool: Tool, egg: bool = False) -> None:
         """A tool chosen in the list; on a phone its options come forward."""
         self.panes.show(1, update=False)
-        self.select(game, tool)
+        if egg:
+            self.egg_choice = tool.key
+            self.mark_offers_as_eggs(tool)
+        else:
+            self.egg_choice = ""      # plain Trade after Eggs: the switch goes back off
+            self.clear_egg_mark(tool)
+        self.select(game, tool, egg=egg)
+
+    def clear_egg_mark(self, tool: Tool) -> None:
+        """Plain Trade after Eggs: the offers stop being eggs and get their own level back."""
+        from pokeldn.app import command
+        for field in tool.fields:
+            if field.kind != "pokemon" or field.queue < 2:
+                continue
+            entries = command.offers(self.values.get(field.key))
+            changed = False
+            for entry in entries:
+                if not entry.get("as_egg"):
+                    continue
+                entry["as_egg"] = False
+                entry["level"] = entry.pop("level_before_egg", entry.get("level", ""))
+                changed = True
+            if changed:
+                self.set_value(field, entries)
+                self.app.settings.save()
+
+    def mark_offers_as_eggs(self, tool: Tool) -> None:
+        """The eggs section hands over eggs: every offer starts ticked as one."""
+        from pokeldn.app import command
+        for field in tool.fields:
+            if field.kind != "pokemon" or field.queue < 2:
+                continue
+            entries = command.offers(self.values.get(field.key))
+            for entry in entries:
+                if not entry.get("as_egg"):
+                    entry["level_before_egg"] = entry.get("level", "")
+                entry["as_egg"] = True
+                entry["level"] = "1"       # an egg is level 1; the card must say so straight away
+            if entries:
+                self.set_value(field, entries)
+                self.app.settings.save()
+
+    def toggle_eggs(self) -> None:
+        """The eggs section in the list unfolds and folds."""
+        self.egg_open = not self.egg_open
+        self.render_tree()
+        try:
+            self.control.update()
+        except RuntimeError:      # not on the page: the next render draws it
+            pass
 
     def render_tree(self) -> None:
         rows = []
@@ -374,9 +432,11 @@ class GamesView:
                 t.text(game.name, 13, t.TEXT if open_ else t.SOFT, weight=ft.FontWeight.W_600, expand=True),
             ], spacing=10), padding=ft.Padding(8, 6, 8, 6), border_radius=12,
                 on_click=lambda e, g=game: self.select(g, g.tools[0])))
+            top = len(rows)          # Pokemon Eggs sits second, right after Trade
             if open_:
                 for activity in activities(game):
-                    active = self.tool in activity.tools
+                    # in eggs the row below carries the highlight: the same trade host, opened as eggs
+                    active = self.tool in activity.tools and not self.egg_default
                     soon = all(x.unavailable for x in activity.tools)
                     name = t.text(activity.name, 13, t.TEXT if active else (t.FAINT if soon else t.MUTED))
                     role = tool_role(activity.tools[0]) if len(activity.tools) == 1 else ""
@@ -392,6 +452,18 @@ class GamesView:
                         tooltip=shown.summary if len(activity.tools) == 1 else None,
                         bgcolor=t.SELECTED if active else None,
                         on_click=lambda e, g=game, x=shown: self.pick(g, x)))
+                # Pokemon Eggs: the game's own trade host, opened with the egg switch already on.
+                egg_tool = next((x for x in game.tools if x.key == EGG_SOURCES.get(game.key)), None)
+                if egg_tool is not None:
+                    active = self.tool is egg_tool and self.egg_default
+                    rows.insert(min(top + 1, len(rows)), ft.Container(ft.Row([
+                        t.pixel_icon("egg", color=t.BLUE if active else t.FAINT),
+                        t.text(tr('games.pokemon_eggs_5f3c21', 'Pokemon Eggs'), 13,
+                               t.TEXT if active else t.MUTED, expand=True),
+                    ], spacing=10), padding=ft.Padding(24, 7, 8, 7), border_radius=12,
+                        bgcolor=t.SELECTED if active else None,
+                        tooltip=egg_tool.summary,
+                        on_click=lambda e, g=game, x=egg_tool: self.pick(g, x, egg=True)))
                 rows.append(ft.Container(height=6))
         self.tree.controls = rows
 
@@ -618,7 +690,8 @@ class GamesView:
 
     def offer_queue(self, field: Field) -> OfferQueue:
         return OfferQueue(self.app, self.game.key, command.value_of(field, self.values), field.queue,
-                          lambda v: self.set_value(field, v), version=self.selected_version())
+                          lambda v: self.set_value(field, v), version=self.selected_version(),
+                          egg=self.egg_default)
 
     def input(self, field: Field, grouped: bool = False) -> ft.Control:
         value = command.value_of(field, self.values)
@@ -695,7 +768,7 @@ class GamesView:
                                  lambda v: self.set_value(field, v),
                                  version=self.selected_version(),
                                  raid=raid, level100=raid and field.key != "--raid-boss",
-                                 seeded=seeded)
+                                 seeded=seeded, egg=self.egg_default)
             return picker.control
         if field.kind == "rewards":
             den = (lambda: command.reward_den(self.tool, self.values)) if self.tool.key in command.SWSH_RAID_HOSTS else None

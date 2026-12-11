@@ -891,7 +891,19 @@ def _with_npc_trades(game: Game) -> Game:
 
 GAMES = tuple(_with_npc_trades(game) for game in GAMES)
 
+
 if preview.enabled():
     GAMES = GAMES[:1] + (with_online(RSE, (tr('catalog.join_group_then_pick_pokeldn_125fa7', '{value0}, Join Group, then pick POKELDN.', value0=FRLG_PATH),
                                            tr('catalog.your_partner_s_party_shows_on_the_right_choose_the_poke_ca7e7b', "Your partner's party shows on the right: choose the Pokemon you send, then confirm.")),
                                      Field("--online-code", tr('catalog.code_340f46', 'Code'), "code", help=ONLINE_CODE_HELP)),) + GAMES[1:]
+
+# The eggs have a section of their own in the app's list: these are the same trade hosts, and the
+# page opens with the egg switch on, so the tool builds an egg instead of a battle-ready Pokemon.
+_EGG_SOURCES = {"frlg": "frlg-trade-host", "rse": "rse-trade-host", "sv": "sv-host"}
+EGG_SOURCES = dict(_EGG_SOURCES)   # which game opens which trade host for eggs
+
+EGG_SHORTCUTS = tuple(
+    (_game, _tool)
+    for _key, _source in _EGG_SOURCES.items()
+    for _game in GAMES if _game.key == _key
+    for _tool in _game.tools if _tool.key == _source)

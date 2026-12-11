@@ -42,7 +42,7 @@ class PokemonPicker:
 
     def __init__(self, app, game: str, value: dict | None, on_change, version: str = "", on_team=None,
                  on_more=None, glow=None, trainer: dict | None = None, on_duplicate=None,
-                 raid: bool = False, level100: bool = False, seeded: bool = False):
+                 raid: bool = False, level100: bool = False, seeded: bool = False, egg: bool = False):
         """`on_team(sets)` places the sets after the first of a pasted team and says where they went;
         `on_more(paths)` places the files dropped with the first. `glow()` is what lights under a drag.
         `trainer` replaces the app's own as the Pokemon's original trainer. `raid`: a raid host's Pokemon,
@@ -52,6 +52,8 @@ class PokemonPicker:
         self.trainer = trainer
         self.on_team, self.on_more, self.on_duplicate = on_team, on_more, on_duplicate
         self.value = dict(value or {})
+        if egg:
+            self.value["as_egg"] = True      # the eggs section opens ready to hand over an egg
         # A raid's Pokemon is built for battle: no Egg, and level 100 unless the player types another.
         self.raid = bool(raid)
         if level100 and not self.value.get("level"):
@@ -70,6 +72,7 @@ class PokemonPicker:
         self.shiny = t.switch(bool(self.value.get("shiny")), self._shiny)
         # An egg-born build: the only believable way to have all-31 IVs. A game without eggs hides it.
         self.eggless = game in EGGLESS_GAMES or self.raid
+        self.egg_page = egg        # the Eggs entry: everything here is an egg, switch or not
         self.egg = t.switch(bool((self.value.get("options") or {}).get("egg")), self._egg)
         self.egg.disabled = self.eggless
         self.nickname = t.field(value=self.value.get("nickname", ""), hint=tr('pokemon.nickname_optional_7cbcb9', 'Nickname (optional)'), expand=True,
@@ -99,9 +102,9 @@ class PokemonPicker:
         self.egg_row.visible = not self.eggless
         # Max follows the label instead of sitting at the cell's far end: on a desktop the trailing pill
         # drifted off its label, and expanded beside a narrow field it squeezed the field out.
-        level_cell = ft.Column([
-            ft.Row([t.text(tr('pokemon.level_170930', 'Level'), 11, t.MUTED),
-                    t.pill_button(tr('pokemon.max_pill', 'Max'), self._max_level)],
+        self.max_pill = t.pill_button(tr('pokemon.max_pill', 'Max'), self._max_level)
+        self.level_cell = level_cell = ft.Column([
+            ft.Row([t.text(tr('pokemon.level_170930', 'Level'), 11, t.MUTED), self.max_pill],
                    spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER),
             self.level], spacing=4, tight=True)
         shiny_cell = t.labeled_control(tr('pokemon.shiny_039a0a', 'Shiny'), ft.Container(
@@ -116,8 +119,8 @@ class PokemonPicker:
         self.name_row = ft.Row([self.nickname, self.build_button], spacing=10, expand=True,
                                vertical_alignment=ft.CrossAxisAlignment.CENTER)
         self.name_row.col = {"xs": 12, "sm": 5}
-        self.level_row = ft.ResponsiveRow([level_cell, shiny_cell, self.egg_row], spacing=10, run_spacing=6,
-                                          vertical_alignment=ft.CrossAxisAlignment.END)
+        self.level_row = ft.ResponsiveRow([level_cell, shiny_cell, self.egg_row], spacing=10,
+                                          run_spacing=6, vertical_alignment=ft.CrossAxisAlignment.END)
         self.name_slot = ft.Container(self.name_row)
         form = pokemon_header(self.sprite.control, [ft.Row([species]), self.level_row], spacing=10)
         self.body = ft.Container(ft.Column([
@@ -136,6 +139,7 @@ class PokemonPicker:
         ], spacing=10), border_radius=12, clip_behavior=ft.ClipBehavior.NONE,
             size_change_interval=50, on_size_change=self._fit)
         self.control = drop.target(self.body, self._dropped, glow=glow or self.body)
+        self._shape_for_egg()
         self._show_result()
         threading.Thread(target=self._load_species, daemon=True).start()
 
@@ -150,7 +154,8 @@ class PokemonPicker:
             return
         self.name_slot.content = None if wide else self.name_row
         self.name_slot.visible = not wide
-        self.level_row.controls = [*self.level_row.controls[:3], *([self.name_row] if wide else [])]
+        first = list(self.level_row.controls[:3])
+        self.level_row.controls = [*first, *([self.name_row] if wide else [])]
         self.body.update()
 
     def _encounter_levels(self) -> tuple[int, int] | None:
@@ -364,6 +369,31 @@ class PokemonPicker:
         self._set("shiny", e.control.value)
         self.show_sprite()
 
+    def _shape_for_egg(self) -> None:
+        egg = bool(self.value.get("as_egg")) or self.egg_page
+        was = getattr(self, "_egg_shown", egg)
+        self._egg_shown = egg
+        if egg:
+            self.value["level"] = self.level.value = "1"
+        self.level.disabled = egg
+        self.level_cell.visible = not egg        # an egg is level 1 by definition: nothing to pick
+        self.egg_row.visible = (not self.eggless) and not egg   # egg-born is for a hatched record
+        self.max_pill.visible = not egg         # an egg is always level 1: no Max to press
+        cell = getattr(self, "friendship_cell", None)
+        if cell is not None:
+            cell.visible = not egg              # an egg has no friendship yet
+        self.nickname.visible = not egg         # its nickname is given when it hatches
+        if was != egg:                          # the species list holds only what can hatch as an egg
+            self._load_species()
+        for box in (self.level, self.egg_row, self.max_pill, self.nickname, getattr(self, "friendship_cell", None)):
+            if box is None:
+                continue
+            try:
+                box.update()
+            except Exception:       # not on the page yet: the first render draws it
+                pass
+        self.options.shape_for_egg(egg)
+
     def _egg(self, e) -> None:
         """Egg-born goes with the build's options: PKHeX keeps only the Egg encounters, a hatched record."""
         options = self.value.setdefault("options", {})
@@ -377,6 +407,9 @@ class PokemonPicker:
     def _load_species(self) -> None:
         try:
             species = SERVICE.species(self.game)
+            if self.value.get("as_egg"):
+                allowed = {entry["id"] for entry in SERVICE.hatchable(self.game)}
+                species = [entry for entry in species if entry["id"] in allowed]
             error = ""
         except Exception as exc:
             species, error = [], error_message(exc)
@@ -441,7 +474,10 @@ class PokemonPicker:
                         and int(self.value.get("species") or 0) in (152, 158, 498)):
                     options["size"] = 128
 
-                gift_info = self._from_gift(options)      # an encounter the player picked from a card
+                as_egg = bool(self.value.get("as_egg"))
+                if as_egg:        # an egg carries nothing but its encounter: no item, ribbon or move to pick
+                    options = {k: v for k, v in options.items() if k == "encounter"}
+                gift_info = None if as_egg else self._from_gift(options)   # an encounter the player picked from a card
                 info = gift_info
                 refused = None
                 if info is None:
@@ -449,7 +485,7 @@ class PokemonPicker:
                         info = SERVICE.make(self.game, self.value["species"], self.owner(), level,
                                             bool(self.value.get("shiny")), self.value.get("nickname", ""),
                                             VERSIONS.get(self.version, ""), options,
-                                            wear_ribbons=False)   # only the panel's picks go on, never all
+                                            wear_ribbons=False, as_egg=as_egg)   # only the panel's picks go on
                     except Exception as exc:      # no legal build: a card of the species may still have one
                         refused, info = exc, None
                 if info is None or not info["legal"]:
@@ -718,8 +754,9 @@ class PokemonPicker:
 class OfferQueue:
     """The Pokemon one session trades, in order: one picker per trade, up to `limit`."""
 
-    def __init__(self, app, game: str, value, limit: int, on_change, version: str = ""):
+    def __init__(self, app, game: str, value, limit: int, on_change, version: str = "", egg: bool = False):
         self.app, self.game, self.limit, self.on_change, self.version = app, game, limit, on_change, version
+        self.egg = egg
         self.slots: list[dict] = []
         self.rows = ft.Column(spacing=10)
         self.count = t.text("", 12, t.MUTED)
@@ -740,6 +777,7 @@ class OfferQueue:
         entry = copy.deepcopy(entry)     # a duplicate shared its "options" dict: one form showed on both sprites
         slot = {"value": dict(entry), "title": t.text("", 13, weight=ft.FontWeight.W_600, expand=True)}
         slot["picker"] = PokemonPicker(self.app, self.game, entry, lambda v, s=slot: self._changed(s, v),
+                                       egg=self.egg,
                                        version=self.version, on_team=lambda sets, s=slot: self._team(s, sets),
                                        on_more=lambda paths, s=slot: self._more(s, paths),
                                        on_duplicate=lambda v, s=slot: self._duplicate(s, v),
@@ -976,6 +1014,9 @@ class RibbonPanel:
         if getattr(self.picker, "raid", False):    # a raid's Pokemon is built for the battle alone
             self.control.visible = False
             return
+        if self.picker.value.get("as_egg"):         # an unhatched egg cannot have won a ribbon
+            self.control.visible = False
+            return
         self.control.visible = bool(self.picker.value.get("file") or self.picker.value.get("species"))
         if self.key() != self.loaded_for:
             self.loaded_for = None
@@ -1079,6 +1120,9 @@ class RibbonPanel:
         self.marks = {r["id"] for r in ribbons if r.get("random_mark")}
         built = bool(self.picker.value.get("file"))
         picks = self.picks()
+        # What the Pokemon already wears comes first, so its own ribbons are never buried under the rest.
+        ribbons = sorted(ribbons, key=lambda r: 0 if self._on(r, built, picks) else 1)
+        self.shown = ribbons
         worn = sum(1 for r in ribbons if self._on(r, built, picks))
         self.title.value = tr('pokemon.ribbons', 'Ribbons') + (
             " · " + tr('pokemon.ribbons_worn', '{value0} worn', value0=worn) if worn else "")
@@ -1155,8 +1199,10 @@ class RibbonPanel:
         """Every ribbon PKHeX allows on this Pokemon, in one press. An egg keeps its size marks (its scale
         earns them) but gets no random (先天) mark."""
         egg = bool((self.picker.value.get("options") or {}).get("egg"))
+        # Only ribbons the player earned: a record's fixed ones (an event's own) and the random (先天) marks
+        # are not put on wholesale, or the record turns illegal with no way back.
         self._apply({r["id"]: r["legal"] for r in self.shown
-                     if r["legal"] and not (egg and r.get("random_mark"))})
+                     if r["legal"] and not r.get("fixed") and not r.get("random_mark")})
 
     def _clear_all(self, _e=None) -> None:
         """Every ribbon that can come off, in one press: a fixed one (an event's own) stays. The decision
@@ -1300,6 +1346,8 @@ class OfferOptions:
         self.open = False
         self.loaded_for = None
         self.total = None    # the game's cap on all six effort values together, once the options are read
+        self.moves_box: ft.Control | None = None
+        self.effort_box: ft.Control | None = None
         self.found = None    # what the options were last drawn from
         self.lazy: list[ft.Dropdown] = []
         self.fields: dict[str, dict[str, ft.TextField]] = {}   # the number fields Max fills, by group then stat
@@ -1317,6 +1365,20 @@ class OfferOptions:
         self.tail = ft.Container(height=10, visible=False)
         self.control = ft.Column([header, self.body, self.extra, self.tail], spacing=8)
         self._label()
+
+    def shape_for_egg(self, egg: bool) -> None:
+        """An egg has no moves and no effort: those two sections stay out of its card."""
+        if egg:
+            self.picker.ribbons.control.visible = False
+            self.chosen.pop("ribbons", None)          # no ribbon goes onto an egg
+        for box in (self.moves_box, self.effort_box):
+            if box is None:
+                continue
+            box.visible = not egg
+            try:
+                box.update()
+            except RuntimeError:    # not on the page yet
+                pass
 
     def relabel(self) -> None:
         self._label()
@@ -1532,7 +1594,12 @@ class OfferOptions:
         if "form" in self.chosen and all(f["id"] != self.chosen["form"] for f in found["forms"]):
             self.chosen.pop("form")
             self.picker.show_sprite()
+        egg_record = bool(self.picker.value.get("as_egg"))   # eggs shape the whole card below
         encounters = found.get("encounters") or []
+        if egg_record and encounters:
+            eggs = [n for n in encounters if "Egg" in n["key"]]
+            if eggs:
+                encounters = eggs          # an egg only ever comes from an egg encounter
         if self.chosen.get("encounter") and all(n["key"] != self.chosen["encounter"] for n in encounters):
             self.chosen.pop("encounter")
         first = [t.labeled_control(tr('pokemon.nature_c71ce8', 'Nature'), self._choice("nature", found["natures"]), expand=True)]
@@ -1572,7 +1639,9 @@ class OfferOptions:
                                         int(self.picker.value.get("species") or 0), int(self.chosen.get("form") or 0)))
         if legendary and found.get("size"):
             self.chosen["size"] = 128
-        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'), locked=128 if legendary else 0)
+        if egg_record:
+            self.chosen["size"] = 128          # an egg hatches at the middle of the size scale
+        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'), locked=128 if (legendary or egg_record) else 0)
                      if found.get("size") else None)
         weight_cell = self._scale_cell("weight", tr('pokemon.weight', 'Weight')) if found.get("weight") else None
         if found["held"]:
@@ -1587,7 +1656,7 @@ class OfferOptions:
             grids = [t.field_grid(first + second, 150, max_columns=3)]
         else:
             first_row = [cell for cell in (alpha_cell, size_cell) if cell is not None]
-            second_row = [cell for cell in (weight_cell, friendship_cell) if cell is not None]
+            second_row = [cell for cell in (weight_cell, None if egg_record else friendship_cell) if cell is not None]
             grids = [t.field_grid(first + second, 150, max_columns=3)]
             if t.compact:      # a phone's width: Alpha, Size, Weight and Friendship take a row each
                 grids += [t.field_grid([cell], 150, max_columns=1) for cell in first_row + second_row]
@@ -1595,13 +1664,18 @@ class OfferOptions:
                 # Two a row on a desktop: Alpha beside Size, then Weight beside Friendship (a game with
                 # no Weight pairs Size with Friendship). A phone keeps one a row.
                 grids.append(t.field_grid(first_row + second_row, 260, max_columns=2))
+        self.moves_box = self._moves(found["move_names"])
+        self.effort_box = self._stats("effort", EFFORT[effort["kind"]], effort["max"], limit, effort.get("total"), effort_tip)
+        egg = egg_record
+        self.friendship_cell = None if egg else friendship_cell
+        self.moves_box.visible = self.effort_box.visible = not egg
         parts = [
             self._encounter(encounters),
             ft.Column(grids, spacing=10, tight=True),
-            self._moves(found["move_names"]),
+            self.moves_box,
             ft.Container(height=2),
             self._stats("ivs", tr('pokemon.ivs_39e3d6', 'IVs'), 31, "0-31"),
-            self._stats("effort", EFFORT[effort["kind"]], effort["max"], limit, effort.get("total"), effort_tip),
+            self.effort_box,
         ]
         if found.get("markings") and not raid:   # a raid's Pokemon shows no markings
             parts.append(self._markings(found["markings"]))
@@ -1819,7 +1893,7 @@ class OfferOptions:
                              'Fixed at {value0}: this Pokemon is always caught at the middle of the scale.',
                              value0=locked)
             for pill in pills.controls:
-                pill.disabled = True
+                pill.visible = False     # a fixed scale takes no press: no dead buttons beside it
         return t.labeled_control(title, ft.Row([box]), trailing=pills)
 
     def _scale(self, key: str, value) -> None:

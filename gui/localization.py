@@ -121,7 +121,18 @@ def game_names() -> dict[str, str]:
 
 def error_message(error: Exception | str) -> str:
     """An OSError names a path and keeps its text; any other error is a module message."""
-    return str(error) if isinstance(error, OSError) else i18n.message(str(error))
+    if isinstance(error, OSError):
+        return str(error)
+    text = str(error)
+    # PKHeX's egg messages name the species, so the pack can only translate the frame around it.
+    if text.endswith(" has no egg in this game."):
+        return tr('pokemon.no_egg_here', '{value0} has no egg in this game.',
+                  value0=text[:-len(" has no egg in this game.")])
+    if text.startswith("No legal ") and " egg here. " in text:
+        species, problem = text[len("No legal "):].split(" egg here. ", 1)
+        return tr('pokemon.no_legal_egg_here', 'No legal {value0} egg here. {value1}',
+                  value0=species, value1=i18n.message(problem))
+    return i18n.message(text)
 
 
 # PKHeX writes an encounter as "<kind> (<game>) [<slot>] <method> [ - <weather>]": the parts the pack
