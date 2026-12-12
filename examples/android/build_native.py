@@ -22,6 +22,8 @@ out = HERE / 'build' / 'pkhex'
 # path ("path:pattern"); the bare names are found through PATH, the NDK's bin. A NativeAOT build on
 # Linux and macOS uses command -v, where the full paths work, so this is harmless there.
 alt = ['-p:CppCompilerAndLinkerAlternative=clang', '-p:ObjCopyName=llvm-objcopy'] if os.name == 'nt' else []
+if os.name == 'nt':     # ILC looks the bare names up in PATH, so the NDK's bin must be on it
+    os.environ['PATH'] = f'{toolchain}/bin' + os.pathsep + os.environ.get('PATH', '')
 objcopy = [] if os.name == 'nt' else [f'-p:ObjCopyName={toolchain}/bin/llvm-objcopy']
 subprocess.run(['dotnet', 'publish', str(ROOT / 'services/pkhex/pkhex.csproj'), '-c', 'Release',
                 '-r', 'linux-bionic-arm64', '-o', str(out),
