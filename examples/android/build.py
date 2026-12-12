@@ -74,7 +74,9 @@ def main() -> int:
     # updater) plus the fork's suffix, so a phone can tell the zh build apart.
     env.setdefault('POKELDN_ANDROID_VERSION_NAME', f'{package_version()}-zh')
     task = 'assembleRelease' if args.release else 'assembleDebug'
-    subprocess.run([gradle(), '-p', str(HERE), '--no-daemon', '--console=plain', task], check=True, env=env)
+    tool = gradle()
+    command = ['cmd', '/c', tool] if sys.platform == 'win32' else [tool]
+    subprocess.run(command + ['-p', str(HERE), '--no-daemon', '--console=plain', task], check=True, env=env)
     kind = 'release' if args.release else 'debug'
     apk = HERE / 'build' / 'outputs' / 'apk' / kind / f'pokeldn-{kind}.apk'
     print('APK:', apk)

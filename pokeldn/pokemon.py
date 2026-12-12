@@ -169,7 +169,11 @@ class Service:
         """The species that can come out of an egg here; a baby counts, a legendary does not."""
         key = f"{game}:hatchable"
         if key not in self.species_cache:
-            self.species_cache[key] = self._ask({"cmd": "hatchable", "game": game})["species"]
+            try:
+                self.species_cache[key] = self._ask({"cmd": "hatchable", "game": game})["species"]
+            except Exception:
+                # an older helper (Android before 0.69.27) has no hatchable command: no filter, not no page
+                self.species_cache[key] = []
         return self.species_cache[key]
 
     def names(self, game: str, kind: str) -> list[dict]:

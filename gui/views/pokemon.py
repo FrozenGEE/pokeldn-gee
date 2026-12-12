@@ -409,7 +409,8 @@ class PokemonPicker:
             species = SERVICE.species(self.game)
             if self.value.get("as_egg"):
                 allowed = {entry["id"] for entry in SERVICE.hatchable(self.game)}
-                species = [entry for entry in species if entry["id"] in allowed]
+                if allowed:     # an old helper answers nothing: show them all rather than an empty list
+                    species = [entry for entry in species if entry["id"] in allowed]
             error = ""
         except Exception as exc:
             species, error = [], error_message(exc)
