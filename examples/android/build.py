@@ -73,6 +73,9 @@ def main() -> int:
     # The name Android shows for the app: the package's own version (kept canonical for the
     # updater) plus the fork's suffix, so a phone can tell the zh build apart.
     env.setdefault('POKELDN_ANDROID_VERSION_NAME', f'{package_version()}-zh')
+    # A lower versionCode is a downgrade the phone refuses to install over the previous build.
+    env.setdefault('POKELDN_ANDROID_VERSION_CODE',
+                   str(int(''.join(ch for ch in package_version() if ch.isdigit())) or 1))
     task = 'assembleRelease' if args.release else 'assembleDebug'
     tool = gradle()
     command = ['cmd', '/c', tool] if sys.platform == 'win32' else [tool]

@@ -154,6 +154,8 @@ class PokemonPicker:
             return
         self.name_slot.content = None if wide else self.name_row
         self.name_slot.visible = not wide
+        if self.value.get("as_egg") or self.egg_page:   # the row keeps only level, shiny and the name
+            self.egg_row.visible = False
         first = list(self.level_row.controls[:3])
         self.level_row.controls = [*first, *([self.name_row] if wide else [])]
         self.body.update()
