@@ -79,12 +79,12 @@ Platform notes: [first launch](docs/gui.md#first-launch), [Windows USB drivers](
 | FireRed/LeafGreen save backups and restores | [Save backup and restore](docs/frlg_gift.md#save-backup-and-restore) |
 | Controller and macros | [Controller](docs/gui.md#the-controller) |
 | Installing or writing plugins | [Plugins](docs/plugins.md) |
-| Windows USB Wi-Fi adapters | [ldnrs setup](docs/hardware_adapters.md#windows-usb-wi-fi-through-ldnrs) |
+| Windows USB Wi-Fi adapters | [ldnd setup](docs/hardware_adapters.md#windows-usb-wi-fi-through-ldnd) |
 | Boards, firmware and optional screens | [ESP32 radio](docs/hardware_esp32.md) |
 | Running and building the desktop app from source | [Desktop builds](docs/gui.md#run-from-source) |
 | Building the Android app | [Android app](examples/android/README.md) |
 | Building the iOS app (Bluetooth radio, AltStore) | [iOS app](examples/ios/README.md) |
-| Code layout, Pokémon legality and tests | [Code organization](docs/architecture.md) |
+| Code layout, trade behavior and tests | [Code organization](docs/architecture.md) |
 | Wireless protocols and reverse engineering | [Documentation index](docs/index.md) |
 
 The docs are also published at [decryptu.github.io/pokeldn](https://decryptu.github.io/pokeldn/).
@@ -99,7 +99,7 @@ by [MercuryEnigma](https://github.com/MercuryEnigma), itself a fork of
 
 Contributors to this repository (GitHub does not list contributors on a fork):
 
-- [Gr3nSkyDragon](https://github.com/Gr3nSkyDragon): ESP32-S3 firmware, the Windows executable, app updates
+- [Gr3nSkyDragon](https://github.com/Gr3nSkyDragon): ESP32-S3 firmware, the Windows executable, app updates, USB Wi-Fi adapter (ldnd)
 - [ismailhasannnnnn](https://github.com/ismailhasannnnnn): Scarlet/Violet Tera Raid hosting and joining, RaidPoint
 - [easyworld](https://github.com/easyworld): language packs, ESP32 serial reconnects
 - [capito27](https://github.com/capito27): Scarlet/Violet event raids, raid finder, Union Circle, Simulated Mystery Gifts, USB speed
@@ -109,13 +109,14 @@ Contributors to this repository (GitHub does not list contributors on a fork):
 - [MarcJa420](https://github.com/MarcJa420): the E32R40T screen build and raid lobbies on the board's screen
 - [axechaso](https://github.com/axechaso): the FireRed/LeafGreen Shiny Mewtwo boost and RNG plugin API
 - [FrozenGEE](https://github.com/FrozenGEE): the szpi board build, board sounds, backup and restore, phone layout
-- [cerealcommas](https://github.com/cerealcommas): the ESP32-S2 radio, the FireRed/LeafGreen joiner's trade evolution
+- [cerealcommas](https://github.com/cerealcommas): the ESP32-S2 radio, the FireRed/LeafGreen joiner's trade evolution, card and trainer ID search in Simulated Mystery Gifts
 - [Matcore962](https://github.com/Matcore962): Bank imports
 - [gfaraujosousa](https://github.com/gfaraujosousa): ROM-loader flashing, receiver-owned trades, GameCube and Box event gifts
+- [SJ1133](https://github.com/SJ1133): the ideaspark 1.9-inch screen build
 
 Built on:
 
-- [ldnrs](https://github.com/unlimitedcoder2/ldnrs) by unlimitedcoder2: the Windows USB Wi-Fi backend
+- [ldnd](https://gist.github.com/unlimitedcoder2/af2f09694563c6a6cd3d3e9ec45750bd) by unlimitedcoder2: the Windows USB Wi-Fi backend
 - [kinnay](https://github.com/kinnay): the [LDN library](https://github.com/kinnay/LDN) and the [NintendoClients wiki](https://github.com/kinnay/NintendoClients/wiki)
 - [pokefirered](https://github.com/pret/pokefirered): the FireRed/LeafGreen decompilation
 - [GB-Link Team](https://github.com/GB-Link/GB-Link-Switch-LDN): the custom Wonder Cards in `vendor/gblink-cards/` (GPL-3.0)

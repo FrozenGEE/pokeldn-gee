@@ -21,7 +21,8 @@ BOX = 440   # the height of the list's scroll box, for more tiles than FIT
 FIT = 10    # tiles that show whole without one: Legends Z-A has 8 gifts
 LANGUAGES = {1: tr('event_gifts.japanese_be4ee9', 'Japanese'), 2: tr('event_gifts.english_ba118b', 'English'), 3: tr('event_gifts.french_745819', 'French'), 4: tr('event_gifts.italian_fe1d9c', 'Italian'), 5: tr('event_gifts.german_a659b6', 'German'), 7: tr('event_gifts.spanish_341105', 'Spanish'), 8: tr('event_gifts.korean_04656c', 'Korean'),
              9: tr("event_gifts.simplified_chinese", "Simplified Chinese"),
-             10: tr("event_gifts.traditional_chinese", "Traditional Chinese")}
+             10: tr("event_gifts.traditional_chinese", "Traditional Chinese"),
+             11: tr("event_gifts.latin_american_spanish", "Latin American Spanish")}
 UNMADE = tr('event_gifts.illegal_pkhex_makes_no_legal_copy_3e6796', 'Illegal: PKHeX makes no legal copy')
 
 
@@ -66,16 +67,32 @@ def warning(event: dict) -> str:
 
 def haystack(event: dict) -> str:
     return " ".join([event["title"], facts(event), origin(event), translate(event.get("ball", "")), *(translate(m) for m in event.get("moves", ())),
-                     str(event.get("card_id", "")), problem(event), warning(event)]).casefold()
+                     problem(event), warning(event)]).casefold()
+
+
+def matches(event: dict, words: list[str]) -> bool:
+    """A number is a whole card or trainer ID, leading zeros or a # allowed ("0502" is card 502, never 1502); any
+    other number is a whole word a tile shows (a refusal names card 1502); any other word is text it shows."""
+    ids, text = {event["card_id"], event.get("trainer_id")}, haystack(event)
+    return all(int(n) in ids or n in text.split() if (n := w.lstrip("#")).isdecimal() else w in text for w in words)
+
+
+def hover(event: dict) -> str:
+    """The card and trainer IDs, which tell apart gifts sharing a title and OT, then the moves."""
+    ids = tr("event_gifts.card_id", "Card {value0}", value0=f"{event['card_id']:04d}")
+    if event.get("trainer_id") is not None:
+        ids += " · " + tr("event_gifts.trainer_id", "ID {value0}", value0=f"{event['trainer_id']:06d}")
+    return "\n".join(filter(None, [ids, ", ".join(event.get("moves", ()))]))
 
 
 class EventGiftPicker:
     """An ordered queue of built Pokemon entries, each with its event's key and title."""
 
-    def __init__(self, app, game: str, value: dict | list[dict] | None, on_change, limit: int = 1):
+    def __init__(self, app, game: str, value: dict | list[dict] | None, on_change, limit: int | None = 1):
         self.app, self.game, self.on_change = app, game, on_change
         self.sprites = SpritePool(app)
-        self.limit = max(1, int(limit))
+        self.limit = None if limit is None else max(1, int(limit))
+        self.queued = self.limit is None or self.limit > 1
         self.values = [dict(v) for v in offers(value)[:self.limit] if v.get("file")]
         self.events: list[dict] | None = None
         self.shown = PAGE
@@ -117,27 +134,28 @@ class EventGiftPicker:
             return
         self.sprites.sweep()
         words = self.search.value.casefold().split()
-        matches = [e for e in self.events if all(w in haystack(e) for w in words)]
-        self.tiles.set([self._tile(e) for e in matches[:self.shown]])
-        if not matches:
+        found = [e for e in self.events if matches(e, words)]
+        self.tiles.set([self._tile(e) for e in found[:self.shown]])
+        if not found:
             self.tiles.set([t.text(tr('event_gifts.no_event_pokemon_matches_ab000b', 'No event Pokemon matches.'), 12, t.MUTED)], single=True)
-        self.count.value = tr('event_gifts.of_event_pokemon_newest_first_fbcbea', '{value0} of {value1} event Pokemon, newest first', value0=len(matches), value1=len(self.events))
-        self.more.visible = len(matches) > self.shown
-        few = len(matches) <= FIT
+        self.count.value = tr('event_gifts.of_event_pokemon_newest_first_fbcbea', '{value0} of {value1} event Pokemon, newest first', value0=len(found), value1=len(self.events))
+        self.more.visible = len(found) > self.shown
+        few = len(found) <= FIT
         self.box.height, self.scroller.scroll = (None, None) if few else (BOX, ft.ScrollMode.AUTO)
 
     def _tile(self, event: dict) -> ft.Control:
         """An illegal copy's tile has a red outline, chosen or not, and says why; one with a HOME tracker
         warning, an amber one."""
         chosen = sum(event["key"] == value.get("event") for value in self.values)
-        disabled = self.busy or (self.limit > 1 and len(self.values) >= self.limit)
+        full = self.limit is not None and len(self.values) >= self.limit
+        disabled = self.busy or (self.queued and full)
         shiny = event["shiny"] == "always"
         why, warned = problem(event), warning(event)
         head = [t.text(translate(event["title"]), 13, weight=ft.FontWeight.W_600, max_lines=1,
                        overflow=ft.TextOverflow.ELLIPSIS, expand=True)]
         if shiny:
             head.append(shiny_icon())
-        if chosen and self.limit > 1:
+        if chosen and self.queued:
             head.append(t.text(tr('event_gifts.queued_3dddf6', '{value0} queued', value0=chosen), 11, t.BLUE))
         lines = [ft.Row(head, spacing=6),
                  t.text(facts(event), 12, t.SOFT, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
@@ -151,7 +169,7 @@ class EventGiftPicker:
             self.sprites.get(('event', id(event)), event["species_id"], shiny, size=MINI, form=event.get("form_id", 0)),
             ft.Column(lines, spacing=0, expand=True),
         ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            padding=ft.Padding(10, 8, 10, 8), border_radius=10, tooltip=", ".join(event.get("moves", ())) or None,
+            padding=ft.Padding(10, 8, 10, 8), border_radius=10, tooltip=hover(event),
             border=ft.Border.all(1, t.RED if why else t.AMBER if warned else t.BLUE if chosen else t.BORDER),
             bgcolor=t.SELECTED if chosen else None, disabled=disabled, opacity=0.5 if disabled else 1.0,
             on_click=lambda e, key=event["key"]: self._pick(key))
@@ -179,7 +197,7 @@ class EventGiftPicker:
         """Makes a fresh copy and adds it to the queue. A one-slot picker keeps the old single-value shape."""
         if self.busy:
             return
-        if self.limit > 1 and len(self.values) >= self.limit:
+        if self.queued and self.limit is not None and len(self.values) >= self.limit:
             self.status.content = t.text(tr('event_gifts.the_queue_is_full_one_session_carries_at_most_gifts_2e4715', 'The queue is full: one session carries at most {value0} gifts.', value0=self.limit),
                                          12, t.AMBER)
             self._refresh()
@@ -212,7 +230,7 @@ class EventGiftPicker:
                     self.status.content = t.text(error, 12, t.RED, selectable=True)
                 else:
                     self.status.content = None
-                    if self.limit == 1:
+                    if not self.queued:
                         self.values = [value]
                         self.on_change(dict(value))
                     else:
@@ -231,7 +249,7 @@ class EventGiftPicker:
         self.values.pop(index)
         if not self.busy:
             self.status.content = None
-        self.on_change([dict(v) for v in self.values] if self.limit > 1 else
+        self.on_change([dict(v) for v in self.values] if self.queued else
                        (dict(self.values[0]) if self.values else {}))
         self._render()
         self._show_result()
@@ -263,15 +281,23 @@ class EventGiftPicker:
 
     def _show_result(self) -> None:
         if not self.values:
-            self.result.content = (t.text(tr('event_gifts.choose_up_to_gifts_they_trade_in_this_order_e405ff', 'Choose up to {value0} gifts; they trade in this order.', value0=self.limit), 12, t.MUTED)
-                                   if self.limit > 1 else None)
+            if not self.queued:
+                self.result.content = None
+            elif self.limit is None:
+                self.result.content = t.text(tr('event_gifts.choose_gifts_they_trade_in_this_order', 'Choose gifts; they trade in this order.'), 12, t.MUTED)
+            else:
+                self.result.content = t.text(tr('event_gifts.choose_up_to_gifts_they_trade_in_this_order_e405ff', 'Choose up to {value0} gifts; they trade in this order.', value0=self.limit), 12, t.MUTED)
             return
-        if self.limit == 1:
+        if not self.queued:
             self.result.content = self._result_card(self.values[0])
             return
-        full = len(self.values) >= self.limit
-        note = (tr('event_gifts.of_gifts_queued_traded_in_this_order_35fe63', '{value0} of {value1} gifts queued, traded in this order', value0=len(self.values), value1=self.limit)
-                + (tr('event_gifts.queue_full_2a0ffa', ' · queue full') if full else ""))
+        if self.limit is None:
+            note = (tr('event_gifts.one_gift_queued', '1 gift queued') if len(self.values) == 1
+                    else tr('event_gifts.n_gifts_queued_traded_in_this_order', '{value0} gifts queued, traded in this order', value0=len(self.values)))
+        else:
+            full = len(self.values) >= self.limit
+            note = (tr('event_gifts.of_gifts_queued_traded_in_this_order_35fe63', '{value0} of {value1} gifts queued, traded in this order', value0=len(self.values), value1=self.limit)
+                    + (tr('event_gifts.queue_full_2a0ffa', ' · queue full') if full else ""))
         self.result.content = ft.Column([
             t.text(note, 12, t.MUTED),
             *[self._result_card(value, n) for n, value in enumerate(self.values, start=1)],

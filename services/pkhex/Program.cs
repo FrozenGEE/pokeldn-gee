@@ -114,6 +114,42 @@ static partial class Program
             return new JsonObject { ["species"] = list };
         }
 
+        // PKHeX's Unown roll ignores Shiny, and its data gives Viapois Chamber's 1% slot as Z where the game gives !
+        // [pokefirered wild_encounter.c:62]; its legality check accepts that !. Rolled here as GenerateWildMon does.
+        static void Tanoby(PK3 pk, EncounterSlot3 slot, byte letter, bool shiny, EncounterCriteria criteria)
+        {
+            const byte Exclamation = 26, Viapois = 194;
+            if (letter == Exclamation && slot.Form == 25 && slot.Location == Viapois)
+            {
+                var (min, max) = SlotMethodH.GetRangeGrass(11);
+                while (true)
+                {
+                    var seed = Util.Rand32();
+                    var esv = LCRNG.Next16(ref seed) % 100;
+                    if (esv < min || esv > max)
+                        continue;
+                    seed = LCRNG.Next(seed);
+                    uint pid;
+                    do
+                        pid = LCRNG.Next16(ref seed) << 16 | LCRNG.Next16(ref seed);
+                    while (EntityPID.GetUnownForm3(pid) != Exclamation);
+                    var iv32 = ClassicEraRNG.GetSequentialIVs(ref seed);
+                    if (shiny && !ShinyUtil.GetIsShiny3(pk.ID32, pid))
+                        continue;
+                    if (criteria.IsSpecifiedIVs(2) && !criteria.IsSatisfiedIVs(iv32))
+                        continue;
+                    pk.PID = pid;
+                    pk.IV32 = iv32;
+                    pk.RefreshAbility((int)(pid & 1));
+                    return;
+                }
+            }
+            if (letter != slot.Form)
+                return;
+            for (var n = 0; shiny && !pk.IsShiny && n < 1 << 20; n++)
+                slot.SetRandomUnown(pk, criteria, Util.Rand32());
+        }
+
         // Legends Arceus holds 16 species only in their Hisuian form (Growlithe, Zorua, Decidueye...): form 0 is absent.
         byte? FirstForm(Game game, ushort species)
         {
@@ -188,7 +224,7 @@ static partial class Program
         {
             var species = checked((ushort)(int)request["species"]!);
             var form = checked((byte)((int?)request["form"] ?? 0));
-            if (!game.Table.IsPresentInGame(species, form))
+            if (!game.Present(species, form))
                 form = FirstForm(game, species) ?? 0;
             return new JsonObject { ["ratio"] = (int)game.Table.GetFormEntry(species, form).Gender };
         }
@@ -299,7 +335,7 @@ static partial class Program
             var species = checked((ushort)(int)request["species"]!);
             var first = FirstForm(game, species) ?? throw new ArgumentException("This species is absent from the selected game.");
             var form = checked((byte)((int?)request["form"] ?? first));
-            if (!game.Table.IsPresentInGame(species, form))
+            if (!game.Present(species, form))
                 form = first;
             var (versions, trainer) = Trainer(game, request);
             var detail = PersonalFor(game, versions[0]).GetFormEntry(species, form);
@@ -372,8 +408,8 @@ static partial class Program
             };
             var forms = new JsonArray();
             var formNames = FormConverter.GetFormList(species, strings.types, strings.forms, game.Context);
-            for (byte f = 0; f < game.Table[species].FormCount; f++)
-                if (game.Table.IsPresentInGame(species, f))
+            for (byte f = 0; f < game.FormCount(species); f++)
+                if (game.Present(species, f))
                     forms.Add((JsonNode?)new JsonObject { ["id"] = f, ["name"] = f < formNames.Length && formNames[f].Length > 0 ? formNames[f] : $"Form {f}" });
             var teras = new JsonArray();
             if (blank is ITeraType && TeraTypeUtil.CanChangeTeraType(species))
@@ -434,7 +470,7 @@ static partial class Program
             var species = checked((ushort)(int)request["species"]!);
             var first = FirstForm(game, species) ?? throw new ArgumentException("This species is absent from the selected game.");
             var form = checked((byte)((int?)request["form"] ?? first));
-            if (!game.Table.IsPresentInGame(species, form))
+            if (!game.Present(species, form))
                 form = first;
             var (versions, trainer) = Trainer(game, request);
             var blank = game.Blank();
@@ -538,7 +574,7 @@ static partial class Program
                 return Make(game, forged);
             }
             var form = wish.Form.Value;
-            if (!game.Table.IsPresentInGame(species, form))
+            if (!game.Present(species, form))
                 throw new ArgumentException("This form is absent from the selected game.");
             // SetNickname cuts a longer name without saying so; the record would not carry what was asked.
             if (nickname.Length > game.Blank().MaxStringLengthNickname)
@@ -592,6 +628,8 @@ static partial class Program
                     for (int roll = 0, tries = 0; roll < 8 && tries < 64 && built is null; tries++)
                     {
                         var rolled = convertible.ConvertToPKM(trainer, criteria);
+                        if (rolled is PK3 unown && convertible is EncounterSlot3 { Species: (ushort)PKHeX.Core.Species.Unown } tanoby)
+                            Tanoby(unown, tanoby, form, shiny, criteria);
                         if (level != 0 && rolled.CurrentLevel > level && rolled.GetType() == blank.GetType())
                             continue;
                         roll++;
@@ -1211,7 +1249,7 @@ static partial class Program
         JsonObject Check(Game game, byte[] data, JsonObject request)
         {
             var pk = Parse(game, data);
-            if (!game.Table.IsPresentInGame(pk.Species, pk.Form))
+            if (!game.Present(pk.Species, pk.Form))
                 throw new InvalidDataException("This species or form is absent from the selected game.");
             if (!pk.ChecksumValid)
                 throw new InvalidDataException("The Pokemon checksum is invalid.");
@@ -1262,7 +1300,11 @@ static partial class Program
                 }
             pk.RefreshChecksum();
             var repaired = (bool?)request["repair"] == true ? RepairNames(pk, new LegalityAnalysis(pk)) : [];
-            if ((bool?)request["fresh"] == true)
+            if ((bool?)request["fresh"] == true && pk is IHomeTrack { HasTracker: true })
+            {
+                note = "kept its original PID and encryption constant because it has a HOME tracker";
+            }
+            else if ((bool?)request["fresh"] == true)
             {
                 var (pid, ec) = (pk.PID, pk.EncryptionConstant);
                 var legal = Accepted(pk, new LegalityAnalysis(pk));
@@ -1270,11 +1312,11 @@ static partial class Program
                 var high = (uint)Random.Shared.Next(0x10000);
                 pk.PID = (high << 16) | (high ^ xor);
                 pk.EncryptionConstant = (uint)Random.Shared.NextInt64(1, 1L << 32);
-                // An event Pokemon's PID is part of the event: a new one makes it illegal.
+                // Some encounters tie their PID or encryption constant to other fields.
                 if (legal && !Accepted(pk, new LegalityAnalysis(pk)))
                 {
                     (pk.PID, pk.EncryptionConstant) = (pid, ec);
-                    note = "kept its own PID: this event Pokemon is legal only with it";
+                    note = "kept its original PID and encryption constant to preserve encounter legality";
                 }
             }
             pk.ResetPartyStats();
@@ -1605,7 +1647,7 @@ static partial class Program
                 // Gen 3 PK3 has no form byte for Deoxys; its form follows the cartridge (FR/LG/E/RS).
                 if (game.Context == EntityContext.Gen3 && species == (ushort)PKHeX.Core.Species.Deoxys && form <= 3)
                     form = 0;
-                if (!game.Table.IsPresentInGame(species, form))
+                if (!game.Present(species, form))
                 {
                     errors.Add((JsonNode?)(FirstForm(game, species) is not null
                         ? $"{name} has no {set.FormName} form in this game."
@@ -1894,24 +1936,25 @@ static partial class Program
             return known && window.Start.Year > 1 ? window.Start : null;
         }
 
-        // The game's Mystery Gift Pokemon, newest first, each made as the request's trainer would receive it: its OT and
-        // language when the card fixes them, what it holds, knows and is caught in, whether the copy is legal, and its HOME
-        // tracker under the app's setting (MendGift).
+        // The game's Mystery Gift Pokemon, each made as the request's trainer would receive it: its OT, trainer ID and
+        // language when the card fixes them, what it holds, knows and is caught in, whether the copy is legal, and its
+        // HOME tracker under the app's setting (MendGift). Newest first; card ID then key order the rest.
         JsonObject GiftEventList(Game game, JsonObject request)
         {
             var (versions, trainer) = Trainer(game, request);
             var items = strings.GetItemStrings(game.Context, versions[0]);
-            var list = new List<(DateOnly? Date, JsonObject Entry)>();
+            var list = new List<(DateOnly? Date, int CardID, string Key, JsonObject Entry)>();
             foreach (var (key, gift) in GiftEvents(game))
             {
                 var (pk, la) = MakeGift(gift, versions, trainer);
                 (pk, la, var refused) = InTrainerLanguage(gift, pk, la, trainer);
+                var yourOT = YourOT(pk, trainer);
                 var moves = new JsonArray();
                 foreach (var move in pk.Moves)
                     if (move != 0)
                         moves.Add((JsonNode?)strings.movelist[move]);
                 var date = GiftDate(gift);
-                list.Add((date, new JsonObject
+                list.Add((date, gift.CardID, key, new JsonObject
                 {
                     ["key"] = key, ["card_id"] = gift.CardID, ["title"] = gift.CardTitle.Trim(),
                     ["date"] = date?.ToString("yyyy-MM-dd") ?? "",
@@ -1926,7 +1969,8 @@ static partial class Program
                         Shiny.FixedValue => pk.IsShiny ? "always" : "never", _ => "always",
                     },
                     ["tera"] = gift is ITeraTypeReadOnly tera ? strings.types[(int)tera.TeraType] : "",
-                    ["ot"] = YourOT(pk, trainer) ? "" : pk.OriginalTrainerName,
+                    ["ot"] = yourOT ? "" : pk.OriginalTrainerName,
+                    ["trainer_id"] = yourOT ? null : pk.DisplayTID,
                     ["language"] = pk.Language == trainer.Language ? 0 : pk.Language,
                     ["ball"] = strings.balllist[pk.Ball],
                     ["held_item"] = pk.HeldItem == 0 ? "" : items[pk.HeldItem],
@@ -1938,7 +1982,8 @@ static partial class Program
             }
             return new JsonObject
             {
-                ["events"] = new JsonArray(list.OrderByDescending(e => e.Date ?? DateOnly.MinValue)
+                ["events"] = new JsonArray(list.OrderByDescending(e => e.Date).ThenBy(e => e.CardID)
+                    .ThenBy(e => e.Key, StringComparer.Ordinal)
                     .Select(e => (JsonNode?)e.Entry).ToArray()),
             };
         }
@@ -2783,4 +2828,12 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
 }
 
 record Game(GameVersion[] Versions, IPersonalTable Table, EntityContext Context, Func<PKM> Blank,
-            Func<PKM, byte[]> Write);
+            Func<PKM, byte[]> Write)
+{
+    // Gen 3 keeps Unown's letter in its PID; the personal table lists one form [EntityPID.GetUnownForm3].
+    public int FormCount(ushort species) => Context == EntityContext.Gen3 && species == (ushort)Species.Unown
+        ? 28 : Table[species].FormCount;
+
+    public bool Present(ushort species, byte form) => Context == EntityContext.Gen3 && species == (ushort)Species.Unown
+        ? form < 28 : Table.IsPresentInGame(species, form);
+}

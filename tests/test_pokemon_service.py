@@ -341,6 +341,30 @@ def test_the_gba_link_player_makes_the_party_its_own_in_both_roles(service, vers
         assert not engine.owned
 
 
+def test_sword_offer_preserves_identity_by_default_and_protects_tracked_records(service, capsys):
+    egg = next(entry for entry in service.encounters("swsh", 706, TRAINER) if entry["egg"])
+    built = service.make("swsh", 706, TRAINER, options={"encounter": egg["key"]})
+    data = base64.b64decode(built["data"])
+    fields = ("pid", "encryption_constant", "tracker")
+
+    def identity(info):
+        return tuple(info[field] for field in fields)
+
+    def offer(record, fresh=False):
+        return service.check_bytes("swsh", pokemon.prepare_offer("swsh", record, fresh=fresh))
+
+    assert identity(offer(data)) == identity(built)
+    assert identity(offer(data, fresh=True)) != identity(built)
+
+    tracked = bytearray(gen8.load(data))
+    tracked[0x135:0x13D] = (123456789).to_bytes(8, "little")  # PKHeX PK8.Tracker
+    tracked = gen8.encrypt(tracked)
+    original = service.check_bytes("swsh", tracked)
+    assert original["tracker"] == "123456789"
+    assert identity(offer(tracked, fresh=True)) == identity(original)
+    assert "because it has a HOME tracker" in capsys.readouterr().out
+
+
 def test_an_event_pokemon_offered_under_a_new_pid_keeps_its_own(service, capsys):
     """Melmetal reaches Sword only as an event; its PID is part of the event."""
     built = service.make("swsh", 809, TRAINER)
@@ -348,7 +372,7 @@ def test_an_event_pokemon_offered_under_a_new_pid_keeps_its_own(service, capsys)
     offer = Path(pokemon.prepare_file("swsh", built["file"], fresh=True)).read_bytes()
     assert service.check_bytes("swsh", offer)["legal"]
     assert offer[:4] == base64.b64decode(built["data"])[:4]   # the encryption constant
-    assert "kept its own PID" in capsys.readouterr().out
+    assert "to preserve encounter legality" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("mode", ["empty", "made"])
@@ -643,6 +667,20 @@ def test_gen3_evs_past_the_vitamin_cap_build_at_the_level_met(service):
     assert built["legal"] and tuple(record[0x38:0x3E]) == (252, 252, 0, 4, 0, 0)   # PK3 EVs, decrypted, Spe fourth
 
 
+@pytest.mark.parametrize("letter, shiny", [(5, False), (26, False), (27, False), (0, True), (26, True)])
+def test_a_gen3_unown_is_built_with_the_letter_chosen(service, letter, shiny):
+    # Gen 3 keeps the letter in the PID, so PKHeX's personal table lists one form; the picker offers all 28.
+    # ! comes only from the Viapois slot PKHeX's data calls Z [pokefirered wild_encounter.c:62].
+    assert len(service.options("frlg", 201, TRAINER, "LG")["forms"]) == 28
+    built = service.make("frlg", 201, TRAINER, level=25, shiny=shiny, version="LG", options={"form": letter})
+    record = base64.b64decode(built["data"])
+    pid, ids = int.from_bytes(record[:4], "little"), int.from_bytes(record[4:8], "little")
+    # PKHeX's Unown roll ignores Shiny; a PID shone afterwards breaks the Method H frame and is refused.
+    assert not shiny or ((pid ^ ids) >> 16 ^ (pid ^ ids) & 0xFFFF) < 8
+    shifts = (24, 16, 8, 0)    # [pokefirered GetUnownLetterByPersonality]
+    assert built["legal"] and sum(((pid >> s) & 3) << (6 - 2 * i) for i, s in enumerate(shifts)) % 28 == letter
+
+
 def test_an_arceus_effort_level_is_stored_net_of_its_iv_bias(service):
     # The level the game shows is the stored value plus 3 at IV 31; storing 10 there is illegal.
     built = service.make("pla", 491, TRAINER, options={"ivs": {"hp": 31, "atk": 0}, "effort": {"hp": 10, "atk": 10}})
@@ -702,6 +740,48 @@ def test_every_scarlet_violet_mystery_gift_pokemon_is_made_for_a_trade(service, 
 OTHER_HOME_GIFTS = {"lgpe": set(), "bdsp": {9015, 9016, 9017, 9026}, "pla": {9018, 9019, 9020, 9027},
                     "za": {9031, 9032, 9033, 9034}}   # at PKHeX.Core 26.8.26
 CHINESE_ONLY = {"1501-808-0", "1502-809-0"}     # Let's Go's Chinese Meltan and Melmetal, for the receiver's trainer
+
+
+LGPE_GIFT_TRAINERS = {
+    "0001-113-0": ("ポケセン", 181116),
+    "0002-150-0": ("はかせ", 980718),
+    "0004-98-0": ("ひみつ", 132),
+    "0501-25-0": ("Bullseye", 190511),
+    "0501-133-0": ("Bullseye", 190511),
+    "0502-150-0": ("Giovanni", 190801),
+    "0503-150-0": ("Giovanni", 191104),
+    "1001-25-0": ("베스트프렌드", 190501),
+    "1001-133-0": ("베스트프렌드", 190501),
+    "1006-150-0": ("박사", 200930),
+    "1501-808-0": ("", None),
+    "1502-809-0": ("", None),
+    "1503-24-0": ("新年快乐", 250129),
+    "2001-151-0": ("", None),
+    "9028-808-0": ("HOME", 250212),
+}
+
+
+def test_lgpe_gifts_carry_the_trainer_id_the_game_shows_and_a_number_finds_one_card(service):
+    """Both Giovanni Mewtwo share a title and OT; the card and trainer IDs tell them apart, with leading zeros or
+    without, and card 502 is never 1502."""
+    pytest.importorskip("flet")
+    from gui.views.event_gifts import matches
+
+    events = service.gift_events("lgpe", TRAINER)
+    assert {e["key"]: (e["ot"], e["trainer_id"]) for e in events} == LGPE_GIFT_TRAINERS
+    assert events[0]["key"] == "9028-808-0" and events[0]["date"]
+    assert [e["card_id"] for e in events[1:]] == sorted(e["card_id"] for e in events[1:])
+
+    def found(*words):
+        return {e["key"] for e in events if matches(e, list(words))}
+
+    assert found("giovanni") == {"0502-150-0", "0503-150-0"}
+    for card, tid in (("0502", "190801"), ("0503", "191104")):
+        for words in ([card], [card.lstrip("0")], [f"#{card}"], [tid], ["mewtwo", card, tid]):
+            assert found(*words) == {f"{card}-150-0"}
+    assert found("502") == {"0502-150-0"}
+    assert found("0001") == {"0001-113-0"}      # 000132 is Krabby's trainer ID
+    assert found("000132") == {"0004-98-0"}
 
 
 @pytest.mark.parametrize("mode", ["empty", "made"])
