@@ -141,7 +141,10 @@ class App:
         if not self.settings.radio:
             return None
         from pokeldn.ldn import radios
-        return radios.radio(self.settings.radio)
+        try:
+            return radios.radio(self.settings.radio)
+        except Exception:          # a radio the platform cannot provide (Android has no USB serial)
+            return None
 
     def radio_port(self, present: list[board.Port] | None = None) -> str:
         """The chosen board if it is plugged in, else the only board present."""

@@ -41,7 +41,7 @@ if not (source / 'src' / 'CMakeLists.txt').is_file():
     raise SystemExit('Run scripts/build_unicorn.py first: it fetches the Unicorn source.')
 build = HERE / 'build' / 'unicorn'
 subprocess.run(['cmake', '-S', str(source / 'src'), '-B', str(build), '-DCMAKE_BUILD_TYPE=Release',
-                f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake', '-DANDROID_ABI=arm64-v8a',
+                f'-DCMAKE_TOOLCHAIN_FILE={ndk.as_posix()}/build/cmake/android.toolchain.cmake', '-DANDROID_ABI=arm64-v8a',
                 '-DANDROID_PLATFORM=24', '-DUNICORN_BUILD_TESTS=off', '-DUNICORN_ARCH=arm;aarch64'], check=True)
 subprocess.run(['cmake', '--build', str(build), '--parallel'], check=True)
 subprocess.run([f'{toolchain}/bin/llvm-strip', '-o', str(libs / 'libunicorn.so'), str(build / 'libunicorn.so')], check=True)

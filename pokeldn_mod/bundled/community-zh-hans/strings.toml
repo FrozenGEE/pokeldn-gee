@@ -1499,6 +1499,8 @@
 "pokemon.level_auto" = "自动"
 "pokemon.no_egg_here" = "{value0}在这个游戏里没有蛋。"
 "pokemon.no_legal_egg_here" = "这里找不到合法的{value0}蛋。{value1}"
+"pokemon.an_egg_wears_no_ribbon" = "蛋不携带任何缎带：这里列出的都要孵化之后才可能获得。"
+"pokemon.egg_word" = "蛋"
 "pokemon.level_range" = "等级为 1 至 100，留空则取最低的合法等级。"
 "pokemon.loading_47d2a5" = "正在加载…"
 "pokemon.loading_names_f355e4" = "正在加载名称"

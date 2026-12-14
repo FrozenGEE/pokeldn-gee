@@ -107,7 +107,7 @@ class PokemonPicker:
             ft.Row([t.text(tr('pokemon.level_170930', 'Level'), 11, t.MUTED), self.max_pill],
                    spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER),
             self.level], spacing=4, tight=True)
-        shiny_cell = t.labeled_control(tr('pokemon.shiny_039a0a', 'Shiny'), ft.Container(
+        self.shiny_cell = shiny_cell = t.labeled_control(tr('pokemon.shiny_039a0a', 'Shiny'), ft.Container(
             self.shiny, width=64, height=t.CONTROL_HEIGHT, alignment=ft.Alignment.CENTER))
         # A phone has to hold Level (with Max), Shiny and Egg on one line: a plain Row overflowed and cut
         # the Egg switch off at the card's edge, so the three share a responsive row, each with its width.
@@ -116,6 +116,8 @@ class PokemonPicker:
         # Species takes its own line: beside Level and Shiny a long name is cut in a narrow column.
         # Nickname and Build run the card's width: beside the sprite on a phone the hint broke in two.
         # Nickname and Build join Level and Shiny's row once the card is WIDE wide (_fit).
+        self.build_cell = ft.Container(self.build_button, alignment=ft.Alignment.BOTTOM_LEFT)
+        self.build_cell.col = {"xs": 4, "sm": 3}
         self.name_row = ft.Row([self.nickname, self.build_button], spacing=10, expand=True,
                                vertical_alignment=ft.CrossAxisAlignment.CENTER)
         self.name_row.col = {"xs": 12, "sm": 5}
@@ -149,16 +151,32 @@ class PokemonPicker:
     def _fit(self, e) -> None:
         """Nickname and Build beside Level and Shiny on a wide card, on their own line on a narrow one."""
         ft.context.disable_auto_update()
-        wide = e.width >= WIDE
+        wide = self._wide = e.width >= WIDE
         if wide == (self.name_slot.content is None):
             return
         self.name_slot.content = None if wide else self.name_row
         self.name_slot.visible = not wide
         if self.value.get("as_egg") or self.egg_page:   # the row keeps only level, shiny and the name
             self.egg_row.visible = False
-        first = list(self.level_row.controls[:3])
-        self.level_row.controls = [*first, *([self.name_row] if wide else [])]
+        self._arrange(wide)
         self.body.update()
+
+    def _arrange(self, wide: bool) -> None:
+        """What sits beside Level: an egg page has Shiny and Build only (no Egg switch, no nickname)."""
+        egg = bool(self.value.get("as_egg") or self.egg_page)
+        self.egg_row.visible = (not egg) and not self.eggless
+        if egg:
+            self.name_row.controls = []
+            self.level_row.controls = [self.shiny_cell, self.build_cell]
+        else:
+            self.name_row.controls = [self.nickname, self.build_button]
+            self.level_row.controls = [self.level_cell, self.shiny_cell, self.egg_row,
+                                       *([self.name_row] if wide else [])]
+        for control in (self.level_row, self.name_slot):
+            try:
+                control.update()
+            except Exception:
+                pass
 
     def _encounter_levels(self) -> tuple[int, int] | None:
         """The level range of the picked encounter, read from the options that list them."""
@@ -395,6 +413,7 @@ class PokemonPicker:
             except Exception:       # not on the page yet: the first render draws it
                 pass
         self.options.shape_for_egg(egg)
+        self._arrange(getattr(self, '_wide', False))   # start arranged: _fit only fires on a resize
 
     def _egg(self, e) -> None:
         """Egg-born goes with the build's options: PKHeX keeps only the Egg encounters, a hatched record."""
@@ -1017,8 +1036,8 @@ class RibbonPanel:
         if getattr(self.picker, "raid", False):    # a raid's Pokemon is built for the battle alone
             self.control.visible = False
             return
-        if self.picker.value.get("as_egg"):         # an unhatched egg cannot have won a ribbon
-            self.control.visible = False
+        if self.picker.value.get("as_egg") or getattr(self.picker, "egg_page", False):
+            self.control.visible = False        # an egg wears nothing: no chip is safe to offer
             return
         self.control.visible = bool(self.picker.value.get("file") or self.picker.value.get("species"))
         if self.key() != self.loaded_for:
@@ -1371,9 +1390,11 @@ class OfferOptions:
 
     def shape_for_egg(self, egg: bool) -> None:
         """An egg has no moves and no effort: those two sections stay out of its card."""
+        self.picker.ribbons.control.visible = not egg
+        if not egg:
+            self.picker.ribbons.refresh()
         if egg:
-            self.picker.ribbons.control.visible = False
-            self.chosen.pop("ribbons", None)          # no ribbon goes onto an egg
+            self.chosen.pop("ribbons", None)          # no ribbon goes onto an egg, but the panel stays
         for box in (self.moves_box, self.effort_box):
             if box is None:
                 continue
@@ -1597,7 +1618,8 @@ class OfferOptions:
         if "form" in self.chosen and all(f["id"] != self.chosen["form"] for f in found["forms"]):
             self.chosen.pop("form")
             self.picker.show_sprite()
-        egg_record = bool(self.picker.value.get("as_egg"))   # eggs shape the whole card below
+        # Only the eggs section filters; the trade page keeps every encounter it always had.
+        egg_record = bool(getattr(self.picker, "egg_page", False))
         encounters = found.get("encounters") or []
         if egg_record and encounters:
             eggs = [n for n in encounters if "Egg" in n["key"]]
@@ -1643,8 +1665,8 @@ class OfferOptions:
         if legendary and found.get("size"):
             self.chosen["size"] = 128
         if egg_record:
-            self.chosen["size"] = 128          # an egg hatches at the middle of the size scale
-        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'), locked=128 if (legendary or egg_record) else 0)
+            self.chosen.setdefault("size", 128)   # starts at the middle of the scale, still the player's to change
+        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'), locked=128 if legendary else 0)
                      if found.get("size") else None)
         weight_cell = self._scale_cell("weight", tr('pokemon.weight', 'Weight')) if found.get("weight") else None
         if found["held"]:

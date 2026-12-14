@@ -1429,7 +1429,10 @@ class SessionPanel:
         if run_values is None:
             return
         s = self.app.settings
-        radio = self.app.plugin_radio() if s.radio and tool.radio else None
+        try:
+            radio = self.app.plugin_radio() if s.radio and tool.radio else None
+        except Exception:          # no radio on this platform: fall through to the board/lan wording
+            radio = None
         port = (radio.scheme if radio else "" if s.radio else self.app.radio_port()) if tool.radio else "lan"
         keys = keys_problem(s.keys) if tool.radio else ""
         problems = [p for p in (

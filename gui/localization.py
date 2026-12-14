@@ -274,9 +274,21 @@ def encounter_name(value: str) -> str:
             if extras else label)
 
 
+# The nickname PKHeX gives an egg in each language: an egg is named "Egg" (or タマゴ, ŒUF, ...) and the
+# card shows the reader's own word for one instead of that foreign name.
+EGG_NAMES = {"タマゴ", "EGG", "ŒUF", "UOVO", "EI", "HUEVO", "알", "蛋"}
+
+
 def summary_text(value: str) -> str:
-    """pokeldn.pokemon.summary as shown; a quoted nickname stays as the player typed it."""
-    return " · ".join(part if part[:1] == "'" else _capital(translate(part)) for part in value.split(" · "))
+    """pokeldn.pokemon.summary as shown; a quoted nickname stays as the player typed it, except an egg's."""
+    parts = []
+    for part in value.split(" · "):
+        if part[:1] == "'" and part[-1:] == "'":
+            name = part[1:-1]
+            parts.append("'" + tr('pokemon.egg_word', 'Egg') + "'" if name.upper() in EGG_NAMES else part)
+        else:
+            parts.append(_capital(translate(part)))
+    return " · ".join(parts)
 
 
 def _capital(part: str) -> str:

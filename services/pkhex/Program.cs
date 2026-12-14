@@ -933,7 +933,7 @@ static partial class Program
         // The name a game gives an egg in each language; the legality check compares the nickname with it.
         static string EggName(byte language) => language switch
         {
-            1 => "タマゴ", 3 => "ŒUF", 4 => "UOVO", 5 => "EI", 7 => "HUEVO", 8 => "알", 9 => "蛋", 10 => "蛋",
+            1 => "タマゴ", 2 => "Egg", 3 => "ŒUF", 4 => "UOVO", 5 => "EI", 7 => "HUEVO", 8 => "알", 9 => "蛋", 10 => "蛋",
             _ => "EGG",
         };
 
@@ -986,9 +986,19 @@ static partial class Program
                         _ => 0,
                     };
                     pk.SetNickname(EggName((byte)pk.Language));
-                    // Scarlet/Violet hand an egg over at the picnic: met location 6 is where it hatches,
-                    // and 30023 (Picnic9) records the picnic it came from [EncounterEgg9].
-                    pk.EggLocation = 0;
+                    // A ball the mother passed down. Which balls a game lets an egg inherit differs (Scarlet/Violet
+                    // take a Safari Ball, FireRed/LeafGreen do not), so it is applied here and the legality check
+                    // below refuses one this game cannot pass on -- the form shows why instead of quietly handing
+                    // over a Poke Ball.
+                    if (request["options"] is JsonObject eggOptions && eggOptions["ball"] is not null)
+                    {
+                        var wantedBall = (int)eggOptions["ball"]!;
+                        if (wantedBall > 0)
+                            pk.Ball = (byte)wantedBall;
+                    }
+                    // A Scarlet/Violet egg is received at a picnic: 30023 (Picnic9) is what "the egg came from"
+                    // records [EncounterEgg9], the met location itself stays empty and the met level is 1.
+                    pk.EggLocation = (ushort)(pk is PK9 ? 30023 : 0);
                     // An egg knows nothing yet: its move slots are empty, and its four relearn moves are the ones
                     // it hatches with (the conversion leaves them, Scarlet/Violet check them against the encounter).
                     // Temporary probe: EGGVAR=met,moves,relearn chooses how a Switch egg is filled.
@@ -1015,14 +1025,26 @@ static partial class Program
                         var laid = DateOnly.FromDateTime(DateTime.Today);
                         pk.EggMetDate = laid;
                         pk.MetDate = laid;
-                        // The egg itself: hatches at 6, met level 1, level 1 [EncounterEgg9].
-                        pk.MetLocation = 6;
+                        // The egg itself: no met location, met level 1, level 1 [EncounterEgg9].
+                        pk.MetLocation = 0;
                         pk.MetLevel = 1;
                         pk.CurrentLevel = 1;
                         pk.SetRelearnMoves(pk.Moves.ToArray());
+                        // The trainer's language is the record's language; the egg name has to match it exactly.
+                        var eggLanguage = (byte)(request["trainer"] is JsonObject who && who["language"] is not null
+                            ? (int)who["language"]! : pk.Language);
+                        pk.Language = eggLanguage;      // the record speaks the trainer's language
+                        // The egg's name is the species' default, not a nickname the trainer chose.
+                        pk.SetNickname(EggName(eggLanguage), false);
                     }
                     if (pk.Species != species)
                         continue;
+                    if (Environment.GetEnvironmentVariable("EGGDEBUG") is { Length: > 0 })
+                        System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pokeldn-egg.log"),
+                            $"EGG lang={pk.Language} nick='{pk.Nickname}' ver={pk.Version} ball={pk.Ball} " +
+                            $"eggLoc={pk.EggLocation} metLoc={pk.MetLocation} metLv={pk.MetLevel} eggDate={pk.EggMetDate} " +
+                            $"moves={string.Join(',', pk.Moves.ToArray())} relearn={string.Join(',', pk.RelearnMoves.ToArray())}"
+                            + Environment.NewLine);
                     if (shiny && !pk.IsShiny)
                         continue;
                     if (nickname.Length > 0)
