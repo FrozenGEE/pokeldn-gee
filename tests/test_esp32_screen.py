@@ -354,3 +354,48 @@ def test_the_gee_mirror_draws_the_320x240_pages_and_animates_the_ball():
     assert len(rows) == 240 and all(len(row) == 320 for row in rows) and any(any(row) for row in rows)
     later, _ = scene.draw(0, 0, 0, 0, 0, 1400)
     assert later != frame
+
+@needs_cc
+def test_an_offer_shown_before_the_board_opens_reaches_it_once_it_does(monkeypatch, scene):
+    """Issue #87: a launcher shows its offer, then opens the board when it creates the network. A
+    warm restart drew the offer before the open and the board showed only its hosting screen."""
+    from ldn import wlan
+    from pokeldn.ldn import esp32_sim, esp32_wlan
+    monkeypatch.setattr(screen, "sprite_bits", lambda species, size=64, **form: None)
+    monkeypatch.setenv("POKELDN_RADIO", "esp32:sim")
+    monkeypatch.setattr(esp32_wlan, "_radio", None)
+    monkeypatch.setattr(esp32_wlan, "_pending_display", [])
+    assert screen.offer("lgpe", species=25, name="Pikachu")
+    assert screen.drain(5)
+    board = esp32_sim.SimulatedBoard(esp32_sim.Air())
+    radio = esp32.Radio(board.host_stream())
+    try:
+        esp32_wlan.use(radio=radio)
+        radio.drain()
+        assert esp32_wlan._pending_display == []
+    finally:
+        esp32_wlan.forget()
+        radio.close()
+        wlan.set_factory(None)
+    assert board.displays == [esp32.display_sprite_payload("ours", []),
+                              esp32.display_show_payload("trade", 0, "Let's Go", "Pikachu")]
+
+
+def test_forgetting_the_board_drops_the_screen_commands_still_waiting(monkeypatch):
+    from pokeldn.ldn import esp32_wlan
+    monkeypatch.setattr(esp32_wlan, "_radio", None)
+    monkeypatch.setattr(esp32_wlan, "_pending_display", [])
+    assert not esp32_wlan.display(esp32.display_show_payload("arrived"))
+    assert esp32_wlan.forget() is None and esp32_wlan._pending_display == []
+
+
+def test_the_board_info_is_the_opens_hello_and_sends_no_other(monkeypatch):
+    """A HELLO resets the board's screen (radio.c CMD_HELLO): asking the firmware version again wiped it."""
+    from pokeldn.ldn import esp32_wlan
+
+    class Opened:
+        info = object()
+
+        def hello(self):
+            raise AssertionError("a second HELLO")
+    assert esp32_wlan.board_info(Opened()) is Opened.info

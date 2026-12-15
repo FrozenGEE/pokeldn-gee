@@ -1,23 +1,15 @@
-# pokeldn 0.69.21
+# pokeldn 0.70.3
 
 This desktop app trades with seven Pokemon game families on a Switch or Switch 2
 through an ESP32 radio connected by USB. Nothing is installed on the console.
 
 ## What is new
 
-- Merged upstream 0.69.18 through 0.69.21: a USB Wi-Fi adapter now joins and hosts through
-  ldnd.exe 0.0.5 (the older `ldnrs` program and its settings move over on their own), and a FireRed
-  or LeafGreen Unown can be built with any of its 28 letters, shiny included.
-- Updated libraries: flet 1.1.4, esptool 5.7.0, certifi 2026.11.20. The radio firmware's Pia decoder
-  is zstd 1.6.0; boards on 1.12.0 need no update. The macOS build keeps the viewer's file-picker
-  entitlement under Flet 1.1.4.
-- Merged upstream 0.69.6 through 0.69.15 and kept this build's own features: the single game picker for FireRed and LeafGreen, a name the game refuses is cut instead of the Pokemon being refused, and PKHeX.Core 26.12.2 with Legends Z-A's Spewpa and Vivillon gifts.
-- Deoxys shows the form its own version has in FireRed and LeafGreen, and a pasted `Deoxys-Attack` or `Deoxys-Defense` keeps that form.
-- A queued run starts with the tool and the settings it was queued with.
-- A manual backup keeps all three of its automatic snapshots when it is saved or cancelled.
-- The games page rebuilds less: a command preview is built when it opens, and each sprite is decoded once.
+- Sword/Shield trades: the board's screen shows the offered Pokemon as soon as the session starts,
+  as the other games do, instead of waiting for a console to join. Trade-back sessions now show it too.
+  Thanks to SJ1133 for the report.
 
-The radio firmware stays at 1.12.0; the controller firmware stays at 1.3.0.
+The radio firmware is 1.13.0; the controller firmware stays at 1.3.0.
 
 pokeldn is an unofficial fan project, not affiliated with Nintendo or The Pokemon Company. It is not
 meant for commercial or promotional use; see the License section of the README.
@@ -37,8 +29,8 @@ Each app includes PKHeX.Core and firmware for classic ESP32, ESP32-S2, ESP32-S3,
 and ESP-IDF are bundled or unnecessary for running the app. Supply your own `prod.keys`.
 The separate `pokeldn-radio*.bin` (wireless; `-ble` for Bluetooth wireless) and `pokeldn-pad*.bin` (controller) files are merged
 firmware images for manual flashing at address `0x0`; the app selects the right image for the
-connected chip; `pokeldn-radio-e32r40t.bin` and `pokeldn-radio-szpi.bin` are for those screen boards.
-`SHA256SUMS` covers all seventeen downloads.
+connected chip; `pokeldn-radio-e32r40t.bin`, `pokeldn-radio-ideaspark19.bin` and `pokeldn-radio-szpi.bin` are for those screen boards.
+`SHA256SUMS` covers all eighteen downloads.
 
 Code signing policy: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
 [SignPath Foundation](https://signpath.org); [what is signed, team roles and privacy](https://decryptu.github.io/pokeldn/code_signing.html).

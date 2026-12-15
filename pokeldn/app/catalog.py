@@ -35,7 +35,7 @@ class Field:
     template: str = ""            # the value is passed as template.format(value), e.g. "ball={}"
     limits: tuple[tuple[str, int, str], ...] = ()   # (NAME, highest, why) for NAME=VALUE text
     choice_help: tuple[tuple[str, str], ...] = ()
-    queue: int = 1                # a pokemon field: how many trades one session can carry
+    queue: int | None = 1         # a pokemon field: trades per session (1 = single, None = unlimited)
     more: str = ""                # a pokemon field: the flag for the second and later offers
     count: str = ""               # a pokemon field: the flag that carries how many there are
     hidden: bool = False          # applied with its default, set on the Advanced tab instead of Basic
@@ -52,6 +52,11 @@ class Field:
                                   # Start (command.prepare)
 
     identity: str = ""         # stable key for a translated positional field
+
+    @property
+    def queued(self) -> bool:
+        """True when this pokemon field queues multiple trades in one session."""
+        return self.queue is None or self.queue > 1
 
     @property
     def key(self) -> str:
@@ -190,7 +195,7 @@ def _swsh_lair_legendaries():
 
 
 SWSH_LAIR_LEGENDARIES = _swsh_lair_legendaries()
-FRESH_PID = Field("--fresh-pid", tr('catalog.new_pid_each_run_a6f96e', 'New PID each run'), "switch", default=True, hidden=True,
+FRESH_PID = Field("--fresh-pid", tr('catalog.new_pid_each_run_a6f96e', 'New PID each run'), "switch", default=False, hidden=True,
                   help=tr('catalog.offer_the_pokemon_under_a_new_pid_and_encryption_consta_4e58db', 'Offer the Pokemon under a new PID and encryption constant, so a save that already received it takes it again. Turn it off for a file whose PID must stay, such as an event Pokemon.'))
 FOR_RECEIVER = Field("--for-receiver", tr('catalog.made_for_the_receiving_player_1dfdde', 'Made for the receiving player'), "switch", default=True, hidden=True,
                      your_ot=True,
@@ -215,10 +220,10 @@ def join_seconds(default: str) -> Field:
                  help=tr('catalog.how_long_the_joiner_stays_connected_once_it_joins_the_c_4b4161', 'How long the joiner stays connected once it joins the console, then it leaves on its own.'))
 
 
-QUEUE = 6   # a party's worth
+QUEUE: int | None = None   # unlimited trades in one session
 
 
-def offer(flag: str = "", help: str = "", queue: int = 1, more: str = "", count: str = "") -> Field:
+def offer(flag: str = "", help: str = "", queue: int | None = 1, more: str = "", count: str = "") -> Field:
     """Every title's trade offer: left empty, the session trades a random legal Pokemon."""
     return Field(flag, tr('catalog.pokemon_to_offer_585ae1', 'Pokemon to offer'), "pokemon", random=True,
                  help=help, queue=queue, more=more, count=count,
@@ -876,7 +881,7 @@ def _with_npc_trades(game: Game) -> Game:
     host = next((tool for tool in game.tools if tool.key == NPC_HOSTS.get(game.key, "")), None)
     if host is None:
         return game
-    offer = next(field for field in host.fields if field.kind == "pokemon" and field.queue > 1)
+    offer = next(field for field in host.fields if field.kind == "pokemon" and field.queued)
     field = replace(offer, kind="npctrade")
     npc = replace(host, key=f"{game.key}-npc-trades", name=tr('catalog.npc_trades', 'NPC Pokemon'),
                   summary=tr('catalog.npc_trades_summary',

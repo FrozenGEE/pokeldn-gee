@@ -10,8 +10,10 @@ import flet as ft
 
 from gui.app import keys_problem
 from pokeldn import console_trainer, panel, progress
+
 from pokeldn.app import bank, command, created, failure, panels, events_gallery, gift_builder, online, received, runner
 from pokeldn.ldn import LINK_PREFIX, ldnd, ldnd_daemon
+
 from pokeldn.swsh import raid_event as swsh_raid_event
 from pokeldn.sv import raid_event as raid_events
 from gui import board, theme as t
@@ -527,7 +529,7 @@ class GamesView:
                 out.append(t.card(item.label, note, trailing=control))
             elif kind == "field" and item.kind == "switch":
                 out.append(t.card(item.label, None, item.help, trailing=self.input(item)))
-            elif kind == "field" and item.kind == "pokemon" and item.queue > 1 and not (item.events or item.raids):
+            elif kind == "field" and item.kind == "pokemon" and item.queued and not (item.events or item.raids):
                 # "Add a trade" sits under the card, outside it.
                 queue = self.offer_queue(item)
                 queue.card = t.card(item.label, queue.control, self.description(item))
@@ -680,7 +682,7 @@ class GamesView:
             picker = EventRaidPicker if field.raids else EventGiftPicker
             return picker(self.app, self.game.key, value, picked,
                           limit=field.queue).control
-        if field.kind == "pokemon" and field.queue > 1:
+        if field.kind == "pokemon" and field.queued:
             return self.offer_queue(field).control
         if field.kind == "pokemon":
             first = command.offers(value)
@@ -1582,7 +1584,11 @@ class SessionPanel:
         self.app.process.stop()
 
     def _exited(self, code: int) -> None:
+
         self.app.ldnd_run_line = None
+        screen = getattr(self, "board_screen", None)
+        if screen is not None and hasattr(screen, "ended"):
+            screen.ended()
         def done():
             self.failure = self.watch.verdict(code, self.stopping) if self.watch else None
             if self.failure is not None or (code and not self.stopping):

@@ -715,9 +715,9 @@ class PokemonPicker:
 
 
 class OfferQueue:
-    """The Pokemon one session trades, in order: one picker per trade, up to `limit`."""
+    """The Pokemon one session trades, in order: one picker per trade, up to `limit` (None = unlimited)."""
 
-    def __init__(self, app, game: str, value, limit: int, on_change, version: str = ""):
+    def __init__(self, app, game: str, value, limit: int | None, on_change, version: str = ""):
         self.app, self.game, self.limit, self.on_change, self.version = app, game, limit, on_change, version
         self.slots: list[dict] = []
         self.rows = ft.Column(spacing=10)
@@ -759,11 +759,15 @@ class OfferQueue:
             slot["box"].border = ft.Border(top=ft.BorderSide(1, t.DIVIDER)) if n > 1 else None
             slot["box"].padding = ft.Padding(0, 12 if n > 1 else 0, 0, 4) if several else None
         self.rows.controls = [slot["box"] for slot in self.slots]
-        full = len(self.slots) >= self.limit
+        full = self.limit is not None and len(self.slots) >= self.limit
         self.add_box.disabled = full
         self.add_box.opacity = 0.5 if full else 1.0
-        self.count.value = (tr('pokemon.of_traded_in_this_order_62513d', '{value0} of {value1}, traded in this order', value0=len(self.slots), value1=self.limit) if several
-                            else tr('pokemon.up_to_pokemon_in_one_session_8ad4e5', 'Up to {value0} Pokemon in one session', value0=self.limit))
+        if self.limit is None:
+            self.count.value = (tr('pokemon.queued_in_order', '{value0} queued, traded in this order', value0=len(self.slots)) if several
+                                else tr('pokemon.add_more_pokemon_in_one_session', 'Queue as many Pokemon as you want in one session'))
+        else:
+            self.count.value = (tr('pokemon.of_traded_in_this_order_62513d', '{value0} of {value1}, traded in this order', value0=len(self.slots), value1=self.limit) if several
+                                else tr('pokemon.up_to_pokemon_in_one_session_8ad4e5', 'Up to {value0} Pokemon in one session', value0=self.limit))
         if drop.AVAILABLE and not full:
             self.count.value += tr('pokemon.or_drop_files_here_0ae5f0', '; or drop files here')
         self.count.color = t.MUTED
@@ -776,7 +780,7 @@ class OfferQueue:
             following = self.slots[at] if at < len(self.slots) else None
             if following is not None and not following["value"].get("species"):
                 placed.append((following, item))
-            elif len(self.slots) < self.limit:
+            elif self.limit is None or len(self.slots) < self.limit:
                 placed.append((self._slot({}, at), item))
             else:
                 break
@@ -825,7 +829,7 @@ class OfferQueue:
         self._save()
 
     def _add(self, e) -> None:
-        if len(self.slots) >= self.limit:
+        if self.limit is not None and len(self.slots) >= self.limit:
             return
         self._slot({})
         self._render()
@@ -836,7 +840,7 @@ class OfferQueue:
     def _duplicate(self, slot: dict, value: dict) -> None:
         """A copy of `slot` right after it. A built one is built again with the same choices: the same file
         twice carries one PID, which BDSP refuses once its save holds it."""
-        if len(self.slots) >= self.limit:
+        if self.limit is not None and len(self.slots) >= self.limit:
             self.count.value = tr('pokemon.queue_full', 'One session trades at most {value0}.', value0=self.limit)
             self.count.color = t.AMBER
             self.count.update()
@@ -1561,9 +1565,9 @@ class OfferOptions:
                      and size_is_locked(getattr(self.picker, "game", ""),
                                         int(self.picker.value.get("species") or 0), int(self.chosen.get("form") or 0)))
         if legendary and found.get("size"):
-            self.chosen["size"] = 128
-        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'), locked=128 if legendary else 0)
-                     if found.get("size") else None)
+            self.chosen.pop("size", None)       # a locked legendary size is never written: PKHeX derives it from EC
+        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'))
+                     if found.get("size") and not legendary else None)
         weight_cell = self._scale_cell("weight", tr('pokemon.weight', 'Weight')) if found.get("weight") else None
         if found["held"]:
             second.insert(0, t.labeled_control(tr('pokemon.held_item_6af4a4', 'Held item'), self._choice("held_item", found["held"], search=True, any_label=tr('pokemon.default', 'Default')),

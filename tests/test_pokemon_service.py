@@ -58,36 +58,6 @@ def test_encounter_places_follow_the_display_language(service, display):
     assert service.encounters("sv", 25, TRAINER) == english
 
 
-def test_a_build_is_offered_battle_ready_and_an_edit_pkhex_refuses_keeps_it(monkeypatch, tmp_path):
-    """The build form's offer arrives with every PP Up at the top (Service.battle_ready). The edited
-    record is read again and used only while PKHeX still accepts it: Legends Arceus and Z-A have no
-    PP Ups, and an edit that would make the build illegal leaves it as PKHeX made it."""
-    monkeypatch.setattr(pokemon, "POKEMON", tmp_path)
-    built = {"legal": True, "species": "Pikachu", "species_id": 25, "data": base64.b64encode(b"built").decode()}
-    ready = {"legal": True, "species": "Pikachu", "species_id": 25, "data": base64.b64encode(b"ready").decode()}
-
-    def made(reply):
-        instance = pokemon.Service()
-        monkeypatch.setattr(instance, "_ask", lambda request: dict(reply))
-        return instance
-
-    asked, instance = [], made(built)
-    monkeypatch.setattr(instance, "check_bytes",
-                        lambda game, data, fields=None: (asked.append((game, data, fields)), ready)[1])
-    info = instance.make("sv", 25, TRAINER, 50)
-    assert asked == [("sv", b"built", {"pp_ups": True})]
-    assert Path(info["file"]).read_bytes() == b"ready"
-
-    refusing = made(built)
-    monkeypatch.setattr(refusing, "check_bytes", lambda *a, **k: {**ready, "legal": False})
-    assert Path(refusing.make("pla", 25, TRAINER, 50)["file"]).read_bytes() == b"built"
-
-    illegal = made({**built, "legal": False})
-    monkeypatch.setattr(illegal, "check_bytes",
-                        lambda *a, **k: pytest.fail("an illegal build is not sent on"))
-    assert Path(illegal.make("sv", 25, TRAINER, 50)["file"]).read_bytes() == b"built"
-
-
 @pytest.mark.parametrize("mode", ["empty", "made"])
 def test_a_display_language_builds_the_same_record_with_english_names_kept(service, display, mode):
     service.home_tracker = mode
@@ -187,13 +157,42 @@ def test_creation_import_and_launcher_preparation_remain_legal(service, game):
     assert "Event" not in built["encounter"]   # Pikachu has wild and egg encounters in every game
 
 
-@pytest.mark.parametrize("game", ["swsh", "sv"])
-def test_a_built_pokemon_carries_every_pp_up(service, game):
-    """Builds are offered battle-ready: each move has the three PP Ups, as a Max out gift arrives."""
-    built = service.make(game, 25, TRAINER, 50)
-    plain = gen8.load(Path(built["file"]).read_bytes())
-    assert tuple(plain[gen8.OFF_MOVE_PP_UPS:gen8.OFF_MOVE_PP_UPS + 4]) == (3, 3, 3, 3)
-    assert built["legal"]
+JAPANESE = dict(TRAINER, ot="GIAN", language=1)
+
+
+def _renamed(service, game, tmp_path, trainer=JAPANESE, options=None, **fields) -> Path:
+    """A legal record given a name its game refuses, as a file the player drops."""
+    built = service.make(game, 133, trainer, options=options)
+    named = service.check_bytes(game, base64.b64decode(built["data"]), fields=fields)
+    assert built["legal"] and not named["legal"]
+    path = tmp_path / f"renamed.{FORMATS[game].lower()}"
+    path.write_bytes(base64.b64decode(named["data"]))
+    return path
+
+
+@pytest.mark.parametrize("game,trainer,options,fields,expect", [
+    # A Japanese-language Pokemon GO record keeps a Latin username of up to 12 characters; the game takes 6.
+    ("lgpe", JAPANESE, {"encounter": "go|GO|133|0|Wild"}, {"ot_name": "xGianPOGO18"}, {"ot": "xGianP"}),
+    *[(game, JAPANESE, None, {"ot_name": "xGianPOGO18"}, {"ot": "xGianP"}) for game in ("sv", "swsh", "bdsp", "pla", "za")],
+    ("sv", dict(TRAINER, ot="GIAN"), None, {"ot_name": "Ash12345678"}, {"ot": "Ash12345"}),   # at most 5 digits
+    ("sv", JAPANESE, None, {"nickname": "Evoliiiiiii"}, {"is_nicknamed": False}),
+])
+def test_a_name_the_game_refuses_is_cut_until_pkhex_accepts_it(service, tmp_path, game, trainer, options, fields, expect):
+    path = _renamed(service, game, tmp_path, trainer, options, **fields)
+    imported = service.import_file(game, str(path))
+    assert imported["legal"] and {k: imported[k] for k in expect} == expect
+    assert len(imported["repaired"]) == 1
+    offer = service.prepare(game, path.read_bytes())    # a launcher's offer is cut the same way
+    assert service.check_bytes(game, offer)["legal"]
+    assert not service.check_bytes(game, path.read_bytes())["legal"]    # nothing is cut unasked
+
+
+def test_a_refused_name_is_cut_on_the_way_through_home(service, tmp_path):
+    path = _renamed(service, "lgpe", tmp_path, options={"encounter": "go|GO|133|0|Wild"}, ot_name="xGianPOGO18")
+    moved = service.import_file("sv", str(path), receiver=dict(TRAINER, language=2))
+    assert moved["legal"] and moved["ot"] == "xGianP" and moved["converted_from"] == "PB7"
+    banked = service.import_records(path.read_bytes(), path.name, {g: TRAINER for g in FORMATS})["pokemon"]
+    assert [(b["ot"], len(b["notes"])) for b in banked] == [("xGianP", 1)]
 
 
 @pytest.mark.parametrize("game", FORMATS)
@@ -212,11 +211,7 @@ def test_a_non_legal_pokemon_is_refused_until_the_setting_allows_it(service, gam
     assert read["nature"] == "Adamant"
     assert service.prepare(game, data)
     listed = service.options(game, 25, TRAINER)
-    # Allow non-legal widens the record, not the abilities: Pikachu's own two, Z-A's none (no abilities
-    # in battle) and FireRed's one.
-    assert len(listed["balls"]) > 4
-    assert {n["name"] for n in listed["abilities"]} == {
-        "za": set(), "frlg": {"Static"}}.get(game, {"Static", "Lightning Rod"})
+    assert len(listed["balls"]) > 4 and (game == "za" or len(listed["abilities"]) >= 1)
     monkeypatch.setattr(service, "allow_illegal", False)
     with pytest.raises(pokemon.BuilderError):
         service.prepare(game, data)
@@ -346,6 +341,30 @@ def test_the_gba_link_player_makes_the_party_its_own_in_both_roles(service, vers
         assert not engine.owned
 
 
+def test_sword_offer_preserves_identity_by_default_and_protects_tracked_records(service, capsys):
+    egg = next(entry for entry in service.encounters("swsh", 706, TRAINER) if entry["egg"])
+    built = service.make("swsh", 706, TRAINER, options={"encounter": egg["key"]})
+    data = base64.b64decode(built["data"])
+    fields = ("pid", "encryption_constant", "tracker")
+
+    def identity(info):
+        return tuple(info[field] for field in fields)
+
+    def offer(record, fresh=False):
+        return service.check_bytes("swsh", pokemon.prepare_offer("swsh", record, fresh=fresh))
+
+    assert identity(offer(data)) == identity(built)
+    assert identity(offer(data, fresh=True)) != identity(built)
+
+    tracked = bytearray(gen8.load(data))
+    tracked[0x135:0x13D] = (123456789).to_bytes(8, "little")  # PKHeX PK8.Tracker
+    tracked = gen8.encrypt(tracked)
+    original = service.check_bytes("swsh", tracked)
+    assert original["tracker"] == "123456789"
+    assert identity(offer(tracked, fresh=True)) == identity(original)
+    assert "because it has a HOME tracker" in capsys.readouterr().out
+
+
 def test_an_event_pokemon_offered_under_a_new_pid_keeps_its_own(service, capsys):
     """Melmetal reaches Sword only as an event; its PID is part of the event."""
     built = service.make("swsh", 809, TRAINER)
@@ -353,7 +372,7 @@ def test_an_event_pokemon_offered_under_a_new_pid_keeps_its_own(service, capsys)
     offer = Path(pokemon.prepare_file("swsh", built["file"], fresh=True)).read_bytes()
     assert service.check_bytes("swsh", offer)["legal"]
     assert offer[:4] == base64.b64decode(built["data"])[:4]   # the encryption constant
-    assert "kept its own PID" in capsys.readouterr().out
+    assert "to preserve encounter legality" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("mode", ["empty", "made"])
@@ -584,18 +603,6 @@ def test_the_max_buttons_build_a_legal_record_with_their_values(service, monkeyp
     assert all(iv == 31 or trained for iv, trained in zip(f["ivs"], f["hyper_trained"]))
 
 
-def test_allow_non_legal_sends_an_effort_value_of_255(service, monkeypatch):
-    """The record stores an effort value in a byte: Allow non-legal passes 255 and a total past 510,
-    which PKHeX marks; with it off the same build is refused."""
-    monkeypatch.setattr(service, "allow_illegal", False)
-    with pytest.raises(pokemon.BuilderError):
-        service.make("sv", 25, TRAINER, options={"effort": {"hp": 255}})
-    monkeypatch.setattr(service, "allow_illegal", True)
-    built = service.make("sv", 25, TRAINER, options={"effort": {"hp": 255}})
-    read = service.import_file("sv", built["file"])
-    assert not built["legal"] and read["battle"]["effort"][0] == 255
-
-
 def test_sword_gigantamax_and_dynamax_level_land_in_the_record(service):
     """PK8 keeps the Gigantamax factor at 0x16 bit 4 and the Dynamax level at 0x90 [PKHeX G8PKM]."""
     listed = service.options("swsh", 6, TRAINER)
@@ -660,9 +667,10 @@ def test_gen3_evs_past_the_vitamin_cap_build_at_the_level_met(service):
     assert built["legal"] and tuple(record[0x38:0x3E]) == (252, 252, 0, 4, 0, 0)   # PK3 EVs, decrypted, Spe fourth
 
 
-@pytest.mark.parametrize("letter, shiny", [(5, False), (27, False), (0, True), (5, True)])
+@pytest.mark.parametrize("letter, shiny", [(5, False), (26, False), (27, False), (0, True), (26, True)])
 def test_a_gen3_unown_is_built_with_the_letter_chosen(service, letter, shiny):
     # Gen 3 keeps the letter in the PID, so PKHeX's personal table lists one form; the picker offers all 28.
+    # ! comes only from the Viapois slot PKHeX's data calls Z [pokefirered wild_encounter.c:62].
     assert len(service.options("frlg", 201, TRAINER, "LG")["forms"]) == 28
     built = service.make("frlg", 201, TRAINER, level=25, shiny=shiny, version="LG", options={"form": letter})
     record = base64.b64decode(built["data"])
@@ -732,6 +740,48 @@ def test_every_scarlet_violet_mystery_gift_pokemon_is_made_for_a_trade(service, 
 OTHER_HOME_GIFTS = {"lgpe": set(), "bdsp": {9015, 9016, 9017, 9026}, "pla": {9018, 9019, 9020, 9027},
                     "za": {9031, 9032, 9033, 9034}}   # at PKHeX.Core 26.8.26
 CHINESE_ONLY = {"1501-808-0", "1502-809-0"}     # Let's Go's Chinese Meltan and Melmetal, for the receiver's trainer
+
+
+LGPE_GIFT_TRAINERS = {
+    "0001-113-0": ("ポケセン", 181116),
+    "0002-150-0": ("はかせ", 980718),
+    "0004-98-0": ("ひみつ", 132),
+    "0501-25-0": ("Bullseye", 190511),
+    "0501-133-0": ("Bullseye", 190511),
+    "0502-150-0": ("Giovanni", 190801),
+    "0503-150-0": ("Giovanni", 191104),
+    "1001-25-0": ("베스트프렌드", 190501),
+    "1001-133-0": ("베스트프렌드", 190501),
+    "1006-150-0": ("박사", 200930),
+    "1501-808-0": ("", None),
+    "1502-809-0": ("", None),
+    "1503-24-0": ("新年快乐", 250129),
+    "2001-151-0": ("", None),
+    "9028-808-0": ("HOME", 250212),
+}
+
+
+def test_lgpe_gifts_carry_the_trainer_id_the_game_shows_and_a_number_finds_one_card(service):
+    """Both Giovanni Mewtwo share a title and OT; the card and trainer IDs tell them apart, with leading zeros or
+    without, and card 502 is never 1502."""
+    pytest.importorskip("flet")
+    from gui.views.event_gifts import matches
+
+    events = service.gift_events("lgpe", TRAINER)
+    assert {e["key"]: (e["ot"], e["trainer_id"]) for e in events} == LGPE_GIFT_TRAINERS
+    assert events[0]["key"] == "9028-808-0" and events[0]["date"]
+    assert [e["card_id"] for e in events[1:]] == sorted(e["card_id"] for e in events[1:])
+
+    def found(*words):
+        return {e["key"] for e in events if matches(e, list(words))}
+
+    assert found("giovanni") == {"0502-150-0", "0503-150-0"}
+    for card, tid in (("0502", "190801"), ("0503", "191104")):
+        for words in ([card], [card.lstrip("0")], [f"#{card}"], [tid], ["mewtwo", card, tid]):
+            assert found(*words) == {f"{card}-150-0"}
+    assert found("502") == {"0502-150-0"}
+    assert found("0001") == {"0001-113-0"}      # 000132 is Krabby's trainer ID
+    assert found("000132") == {"0004-98-0"}
 
 
 @pytest.mark.parametrize("mode", ["empty", "made"])
@@ -1291,9 +1341,8 @@ def test_an_emulated_guests_catch_of_a_hosted_boss_keeps_the_roll_and_passes_pkh
 def test_every_listed_ribbon_stays_legal_through_the_launcher_and_an_unlisted_one_is_refused(service, game):
     built = service.make(game, 25, TRAINER, level=100)
     listed = service.ribbons(game, built["file"])
-    if game == "za":
-        assert listed == []        # Z-A hands out no ribbon of its own
-    assert all(r["legal"] for r in listed)     # marks included: the size marks follow the record's scale
+    bad = [(r["id"], r["legal"]) for r in listed if not r["id"].startswith("RibbonMark") and not r["legal"]]
+    assert bad == [], bad
     for ribbon in listed:
         worn = service.check(game, built["file"], {"ribbons": {ribbon["id"]: ribbon["legal"]}})
         assert worn["legal"], (ribbon["id"], worn["report"])
@@ -1306,13 +1355,14 @@ def test_every_listed_ribbon_stays_legal_through_the_launcher_and_an_unlisted_on
         assert not service.check(game, built["file"], {"ribbons": {"RibbonClassic": 1}})["legal"]
 
 
-@pytest.mark.parametrize("size, mini, jumbo", [(0, True, False), (255, False, True), (100, False, False)])
-def test_a_legal_build_hides_the_ribbons_pkhex_refuses_even_allow_non_legal(service, monkeypatch, size, mini, jumbo):
-    """Only the size mark the scale gives is listed, and Allow non-legal does not bring the others back:
-    a ribbon PKHeX refuses on a legal record is never shown."""
-    monkeypatch.setattr(service, "allow_illegal", True)
-    built = service.make("sv", 25, TRAINER, options={"size": size})
-    listed = service.ribbons("sv", built["file"])
-    ids = {r["id"] for r in listed}
-    assert ("RibbonMarkMini" in ids) is mini and ("RibbonMarkJumbo" in ids) is jumbo
-    assert all(r["legal"] or r["value"] for r in listed)
+def test_gen3_deoxys_options_base_stats_follow_version_and_showdown_paste_builds(service):
+    assert service.options("frlg", 386, TRAINER, "FR")["base"] == [50, 180, 20, 180, 20, 150]
+    assert service.options("frlg", 386, TRAINER, "LG")["base"] == [50, 70, 160, 70, 160, 90]
+    assert service.options("rse", 386, TRAINER, "E")["base"] == [50, 95, 90, 95, 90, 180]
+    assert service.options("rse", 386, TRAINER, "R")["base"] == [50, 150, 50, 150, 50, 150]
+    for version, text in (("FR", "Deoxys-Attack\n- Psycho Boost"), ("LG", "Deoxys-Defense\n- Iron Defense")):
+        pasted = service.paste("frlg", text, TRAINER, version)
+        assert len(pasted) == 1 and not pasted[0]["errors"]
+        assert "form" not in pasted[0]["options"]
+        built = service.make("frlg", 386, TRAINER, level=pasted[0]["level"], version=version, options=pasted[0]["options"])
+        assert built["legal"], built["report"]

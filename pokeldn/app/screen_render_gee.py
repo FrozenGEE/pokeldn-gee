@@ -13,6 +13,7 @@ BYTES = STRIDE * H
 FONT = base.FONT
 
 
+IDLE = 0        # board mode (radio.c MODE_IDLE), same as the shared renderer
 def clear(fb: bytearray) -> None:
     fb[:] = b"\0" * BYTES
 
