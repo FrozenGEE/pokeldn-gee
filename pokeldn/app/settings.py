@@ -25,8 +25,9 @@ VERSIONS = {"frlg": (("firered", 4), ("leafgreen", 5)), "lgpe": (("pikachu", 42)
 VERSION_GAME = {key: game for game, versions in VERSIONS.items() for key, _ in versions}
 
 
-# A game's language until the player picks one: 1 Japanese, 9 Simplified Chinese (PKHeX ids).
-DEFAULT_LANGUAGES = {"frlg": 1, "rse": 1, "lgpe": 9, "swsh": 9, "bdsp": 9, "pla": 9,
+# A game's language until the player picks one: PKHeX ids. Gen 3 has no Chinese build (1 Japanese,
+# 2 English, 3 French, 4 Italian, 5 German, 7 Spanish), so it opens in English, not Japanese.
+DEFAULT_LANGUAGES = {"frlg": 2, "rse": 2, "lgpe": 9, "swsh": 9, "bdsp": 9, "pla": 9,
                     "sv": 9, "za": 9}
 
 

@@ -120,7 +120,7 @@ class GiftBuilder:
         self.show_summary()
         if mode == "save":
             summary = ft.Column([self.when, self.effects, self.status], spacing=10)
-            return [t.card(tr('gifts.gift_1a596a', 'Gift'), ft.Column([modes, body], spacing=14)), t.card(tr('gifts.before_you_start_74e492', 'Before you start'), summary)]
+            return [*self.note(), t.card(tr('gifts.gift_1a596a', 'Gift'), ft.Column([modes, body], spacing=14)), t.card(tr('gifts.before_you_start_74e492', 'Before you start'), summary), *self.signature()]
         actions = [self.save_button]
         if (mode == "preset" and self.module.PRESET[self.value["preset"]].state is not None
                 and any(m[0] == "build" for m in gift_builder.modes(self.game))):
@@ -129,7 +129,34 @@ class GiftBuilder:
                              ft.Row(actions, alignment=ft.MainAxisAlignment.END)], spacing=10)
         head = ft.Column([modes], spacing=14)
         gift = drop.target(t.card(tr('gifts.gift_1a596a', 'Gift'), ft.Column([head, body], spacing=14)), self._dropped)
-        return [gift, t.card(tr('gifts.before_you_send_c1a8a2', 'Before you send'), summary)]
+        return [*self.note(), gift, t.card(tr('gifts.before_you_send_c1a8a2', 'Before you send'), summary), *self.signature()]
+
+    def note(self) -> list[ft.Control]:
+        """The wonder card limit sits above the card, before anything is picked."""
+        if self.game != "frlg":
+            return []
+        return [t.text(tr(
+            'gifts.one_card_at_a_time_5d1e08',
+            'A gift arrives as a Wonder Card, and a save holds one: delete the card before '
+            'taking another. A card deleted before its gift is claimed loses that gift.'), 12, t.MUTED)]
+
+    def signature(self) -> list[ft.Control]:
+        """The Wonder Card foot line: the trainer name, or whatever the page types here."""
+        if self.game != "frlg":
+            return []
+        if not self.value.get("signature"):
+            self.value["signature"] = str(self.app.settings.name(self.game) or "")
+        self.signature_box = t.field(value=str(self.value["signature"]), on_change=self._signature_changed)
+        help_text = tr(
+            "gifts.card_signature_help_5f1b03",
+            "About twelve characters to a line: this replaces the line printed at the foot of every card.")
+        return [t.card(
+            tr("gifts.card_signature_9c2a44", "Card signature"),
+            ft.Column([self.signature_box, t.text(help_text, 12, t.MUTED)], spacing=6))]
+
+    def _signature_changed(self, event) -> None:
+        self.value["signature"] = str(event.control.value or "")
+        self.commit()
 
     def exts(self) -> tuple[str, ...]:
         return ("pokegift", "wc8") if self.game == "swsh" else ("pokegift", "wc3")

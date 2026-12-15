@@ -80,7 +80,7 @@ def test_a_friendship_past_255_or_empty_is_not_sent(typed, sent):
 
 
 class StubPicker:
-    def __init__(self, app, game, value, on_change, version="", on_team=None, on_more=None, glow=None, on_duplicate=None):
+    def __init__(self, app, game, value, on_change, version="", on_team=None, on_more=None, glow=None, on_duplicate=None, egg=False):
         self.on_change, self.on_team, self.on_more, self.on_duplicate = on_change, on_team, on_more, on_duplicate
         self.control, self.applied, self.value, self.built = SimpleNamespace(), None, value, False
 
@@ -468,7 +468,7 @@ def test_a_raid_build_form_has_no_egg_and_our_pokemon_starts_at_level_100():
 
 
 @pytest.mark.parametrize("game", ["sv", "swsh"])
-def test_a_raid_build_form_has_no_friendship_markings_or_ribbons(game):
+def test_a_raid_build_form_keeps_friendship_but_no_markings_or_ribbons(game):
     """A raid's Pokemon is built for the battle alone: a record it showed before keeps none of them,
     and the panel never lists ribbons for it."""
     app = SimpleNamespace(settings=SimpleNamespace(sprites=False, default_markings=1), ui=lambda fn: None)
@@ -478,7 +478,7 @@ def test_a_raid_build_form_has_no_friendship_markings_or_ribbons(game):
     picker.ribbons.refresh()
     assert not picker.ribbons.control.visible
     picker.options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6}})
-    assert "friendship" not in picker.options.chosen
+    assert picker.options.chosen.get("friendship") == 255     # every fresh build starts at the top
     assert "markings" not in picker.options.chosen
     assert "ribbons" not in picker.options.chosen
 
@@ -492,7 +492,7 @@ def test_ribbons_marked_before_a_build_are_worn_after_every_build_and_a_refused_
                 "icon": None, "icon_set": None}]
     worn: dict[str, dict] = {}
 
-    def make(game, species, owner, level, shiny, nickname, version, options, wear_ribbons=True):
+    def make(game, species, owner, level, shiny, nickname, version, options, wear_ribbons=True, as_egg=False):
         # The picker's preview carries the panel's picks now, so what a pick makes illegal drops out.
         worn["built.pk8"] = {}
         return {"file": "built.pk8", "species": "Pikachu", "level": 5, "legal": True, "report": "",
@@ -581,7 +581,10 @@ def test_the_gift_builder_renders_every_mode_and_kind_and_exports_what_it_shows(
     builder.select_native_build = select_native_build
     for mode, *_ in gift_builder.modes(gift_builder.GAMES[key]):
         builder.value["mode"] = mode
-        assert len(builder.cards()) == 2
+        shown = builder.cards()
+        # Two cards; a FireRed page also opens on the Wonder Card limit line and carries the
+        # card signature, so it shows three.
+        assert len([item for item in shown if not isinstance(item, ft.Text)]) == (3 if key == "frlg-gift" else 2)
     if key == "swsh-gift":
         builder.value["mode"] = "event"
         for event in module.OFFICIAL.load():
@@ -1500,7 +1503,7 @@ def test_an_illegal_build_is_remade_as_pokeldn_with_all_fives_and_red_markings(m
     from pokeldn.app.settings import Settings
     calls = []
 
-    def make(game, species, trainer, level, shiny, nickname, version, options, wear_ribbons=True):
+    def make(game, species, trainer, level, shiny, nickname, version, options, wear_ribbons=True, as_egg=False):
         calls.append((dict(trainer), dict(options)))
         return {"file": f"f{len(calls)}.pk9", "species": "Pikachu", "level": 5,
                 "legal": len(calls) > 1, "report": "" if len(calls) > 1 else "bad",

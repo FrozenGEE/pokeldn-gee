@@ -67,6 +67,9 @@ def build_parser(file_config=None, *, shared_path=None, local_path=None):
     parser.add_argument(
         "--item", type=lambda v: int(v, 0), default=0, metavar="N",
         help="with a gift that hands out an item: hand out item N instead of the gift's own")
+    parser.add_argument(
+        "--signature", default="", metavar="TEXT",
+        help="sign the Wonder Card with TEXT instead of the line the gift prints; the card itself is unchanged")
     parser.add_argument("--export-gift", metavar="FILE",
                         help="save a .pokegift file and exit without using the radio")
     parser.add_argument("--save-to-board", action="store_true",
@@ -856,14 +859,17 @@ def build_run_config(parser, args):
                 # a named gift keeps its definition in the registry; --item needs it in hand to rewrite
                 definition = gift_registry.GIFT_REGISTRY.entry(args.gift).definition
             definition = gift_registry.with_item(definition, args.item)
+            definition = gift_registry.with_signature(definition, args.signature)
             if emerald:
                 if phrase is not None or args.denied_message is not None:
                     parser.error("--questionnaire gates a FireRed session; an Emerald session sends "
                                  "no questionnaire check")
                 from pokeldn.rse.gifts import EmeraldPayload
                 payload = EmeraldPayload.composed(
-                    gift_registry.with_item(definition, args.item) or
-                    gift_registry.with_item(gift_registry.GIFT_REGISTRY.entry(args.gift).definition, args.item),
+                    gift_registry.with_signature(
+                        gift_registry.with_item(definition, args.item) or
+                        gift_registry.with_item(gift_registry.GIFT_REGISTRY.entry(args.gift).definition, args.item),
+                        args.signature),
                     name=args.event_pokemon or wonder_card_events.DEFAULT_EVENT_POKEMON,
                     flag_id=gift_registry.resolve_flag_id(args), dump_file=args.dump_file)
             else:
@@ -1054,6 +1060,7 @@ def main(argv=None):
         definition = gift_registry.with_item(config.payload.definition or
                                              (gift_registry.GIFT_REGISTRY.entry(args.gift).definition
                                               if not args.gift_file else None), args.item)
+        definition = gift_registry.with_signature(definition, args.signature)
         try:
             artifact_path = gift_artifact.write_artifact(
                 args.artifact_dir, gift=args.gift, flag_id=config.payload.flag_id,

@@ -22,6 +22,8 @@ out = HERE / 'build' / 'pkhex'
 # path ("path:pattern"); the bare names are found through PATH, the NDK's bin. A NativeAOT build on
 # Linux and macOS uses command -v, where the full paths work, so this is harmless there.
 alt = ['-p:CppCompilerAndLinkerAlternative=clang', '-p:ObjCopyName=llvm-objcopy'] if os.name == 'nt' else []
+if os.name == 'nt':     # ILC looks the bare names up in PATH, so the NDK's bin must be on it
+    os.environ['PATH'] = f'{toolchain}/bin' + os.pathsep + os.environ.get('PATH', '')
 objcopy = [] if os.name == 'nt' else [f'-p:ObjCopyName={toolchain}/bin/llvm-objcopy']
 subprocess.run(['dotnet', 'publish', str(ROOT / 'services/pkhex/pkhex.csproj'), '-c', 'Release',
                 '-r', 'linux-bionic-arm64', '-o', str(out),
@@ -39,7 +41,7 @@ if not (source / 'src' / 'CMakeLists.txt').is_file():
     raise SystemExit('Run scripts/build_unicorn.py first: it fetches the Unicorn source.')
 build = HERE / 'build' / 'unicorn'
 subprocess.run(['cmake', '-S', str(source / 'src'), '-B', str(build), '-DCMAKE_BUILD_TYPE=Release',
-                f'-DCMAKE_TOOLCHAIN_FILE={ndk}/build/cmake/android.toolchain.cmake', '-DANDROID_ABI=arm64-v8a',
+                f'-DCMAKE_TOOLCHAIN_FILE={ndk.as_posix()}/build/cmake/android.toolchain.cmake', '-DANDROID_ABI=arm64-v8a',
                 '-DANDROID_PLATFORM=24', '-DUNICORN_BUILD_TESTS=off', '-DUNICORN_ARCH=arm;aarch64'], check=True)
 subprocess.run(['cmake', '--build', str(build), '--parallel'], check=True)
 subprocess.run([f'{toolchain}/bin/llvm-strip', '-o', str(libs / 'libunicorn.so'), str(build / 'libunicorn.so')], check=True)
