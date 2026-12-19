@@ -52,6 +52,8 @@ static partial class Program
 
     {
 
+        ExtraGifts.Load();
+
         var strings = GameInfo.GetStrings("en");
 
         var displayLanguage = "en";
@@ -138,8 +140,6 @@ static partial class Program
 
                     "species" => Species(game),
 
-                    "hatchable" => Hatchable(game),
-
                     "names" => Names(game, (string)request["list"]!),
 
                     "options" => Options(game, request),
@@ -152,7 +152,7 @@ static partial class Program
 
                     "gender_ratio" => GenderRatio(game, request),
 
-                    "make" => (bool?)request["as_egg"] ?? false ? MakeEgg(game, request) : Make(game, request),
+                    "make" => Make(game, request),
 
                     "paste" => Paste(game, request),
 
@@ -244,76 +244,6 @@ static partial class Program
 
         }
 
-
-
-
-        // The species that can come out of an egg here: a base form (PKHeX knows no pre-evolution) whose family
-
-        // still has someone that can breed. A baby is hatchable even though it is itself Undiscovered [EggGroup
-
-        // 15] - Pichu comes out of a Pikachu's egg - while a legendary, with no breedable relative, does not.
-
-        JsonObject Hatchable(Game game)
-
-        {
-
-            var tree = EvolutionTree.GetEvolutionTree(game.Context);
-
-            bool Breeds(ushort s) => game.Table[s].EggGroup1 != 15 || game.Table[s].EggGroup2 != 15;
-
-            var breedable = new HashSet<ushort>();
-
-            for (ushort s = 1; s <= game.Table.MaxSpeciesID; s++)
-
-            {
-
-                if (!game.Present(s, 0) || !Breeds(s))
-
-                    continue;
-
-                breedable.Add(s);
-
-                foreach (var (species, _) in tree.Reverse.GetPreEvolutions(s, 0))
-
-                    breedable.Add(species);     // a breedable descendant makes its ancestors' base form hatchable
-
-            }
-
-
-
-            var list = new JsonArray();
-
-            for (ushort s = 1; s <= game.Table.MaxSpeciesID; s++)
-
-            {
-
-                if (!game.Present(s, 0))
-
-                    continue;
-
-                var hasPre = false;
-
-                foreach (var _ in tree.Reverse.GetPreEvolutions(s, 0))
-
-                {
-
-                    hasPre = true;
-
-                    break;
-
-                }
-
-                if (hasPre || !breedable.Contains(s))
-
-                    continue;
-
-                list.Add((JsonNode?)new JsonObject { ["id"] = s, ["name"] = strings.specieslist[s] });
-
-            }
-
-            return new JsonObject { ["species"] = list };
-
-        }
 
 
 
@@ -1859,280 +1789,6 @@ static partial class Program
                             ? $"No legal {name} in this game can know these moves together."
 
                             : $"PKHeX has no legal {name} for this game.");
-
-        }
-
-
-
-        // The name a game gives an egg in each language; the legality check compares the nickname with it.
-
-        static string EggName(byte language) => language switch
-
-        {
-
-            1 => "タマゴ", 2 => "Egg", 3 => "ŒUF", 4 => "UOVO", 5 => "EI", 7 => "HUEVO", 8 => "알", 9 => "蛋", 10 => "蛋",
-
-            _ => "EGG",
-
-        };
-
-
-
-        // A Pokemon still in its egg: the receiver hatches it themselves. An egg is always its own species, so the
-
-        // build takes the Egg encounters and stops there: no level, moves, item or ribbon to put on, and the PID and
-
-        // IVs come from the encounter as the game rolls them. A swapped egg would be refused by the receiving game.
-
-        JsonObject MakeEgg(Game game, JsonObject request)
-
-        {
-
-            var species = checked((ushort)(int)request["species"]!);
-
-            var first = FirstForm(game, species) ?? throw new ArgumentException("This species is absent from the selected game.");
-
-            var form = checked((byte)((int?)request["form"] ?? first));
-
-            if (!game.Present(species, form))
-
-                form = first;
-
-            var shiny = (bool?)request["shiny"] ?? false;
-
-            var nickname = (string?)request["nickname"] ?? "";
-
-            var wish = Wish.From(request["options"] as JsonObject);
-
-            var (versions, trainer) = Trainer(game, request);
-
-            var blank = game.Blank();
-
-            blank.Species = species;
-
-            blank.Form = form;
-
-            var detail = game.Table.GetFormEntry(species, form);
-
-            var gender = detail.OnlyFemale ? Gender.Female : detail.OnlyMale ? Gender.Male
-
-                : detail.Genderless ? Gender.Random : wish.Gender ?? Gender.Random;
-
-            if (gender != Gender.Random)
-
-                blank.Gender = (byte)gender;
-
-            string? problem = null;
-
-            var encounters = Encounters(blank, trainer, ReadOnlyMemory<ushort>.Empty, versions,
-
-                e => e.IsEgg && (wish.Encounter is null || EncounterKey(e) == wish.Encounter));
-
-            foreach (var encounter in encounters)
-
-            {
-
-                if (encounter is not IEncounterConvertible convertible)
-
-                    continue;
-
-                var criteria = wish.Criteria(detail) with { Gender = gender };
-
-                if (shiny)
-
-                    criteria = criteria with { Shiny = Shiny.Always };
-
-                for (var roll = 0; roll < 8; roll++)
-
-                {
-
-                    var pk = convertible.ConvertToPKM(trainer, criteria);
-
-                    // The conversion hatches the egg unless it was asked for one: an egg is the record with the
-
-                    // IsEgg bit set and the met level the egg is received at, which is what a trade hands over.
-
-                    if (!pk.IsEgg)
-
-                        pk.IsEgg = true;
-
-                    // An egg stores its remaining hatch counter in the friendship field; the oldest games call 0
-
-                    // a fresh egg, the Switch ones refuse anything below 1 [EggStateLegality.GetMinimumEggHatchCycles].
-
-                    pk.OriginalTrainerFriendship = pk switch
-
-                    {
-
-                        // A Switch egg stores its remaining hatch cycles here: 0 is not allowed, and anything
-
-                        // above the species' cycle count is refused [EggStateLegality.GetMinimumEggHatchCycles].
-
-                        PK9 => 1,
-
-                        _ => 0,
-
-                    };
-
-                    pk.SetNickname(EggName((byte)pk.Language));
-
-                    // A ball the mother passed down. Which balls a game lets an egg inherit differs (Scarlet/Violet
-
-                    // take a Safari Ball, FireRed/LeafGreen do not), so it is applied here and the legality check
-
-                    // below refuses one this game cannot pass on -- the form shows why instead of quietly handing
-
-                    // over a Poke Ball.
-
-                    if (request["options"] is JsonObject eggOptions && eggOptions["ball"] is not null)
-
-                    {
-
-                        var wantedBall = (int)eggOptions["ball"]!;
-
-                        if (wantedBall > 0)
-
-                            pk.Ball = (byte)wantedBall;
-
-                    }
-
-                    // A Scarlet/Violet egg is received at a picnic: 30023 (Picnic9) is what "the egg came from"
-
-                    // records [EncounterEgg9], the met location itself stays empty and the met level is 1.
-
-                    pk.EggLocation = (ushort)(pk is PK9 ? 30023 : 0);
-
-                    // An egg knows nothing yet: its move slots are empty, and its four relearn moves are the ones
-
-                    // it hatches with (the conversion leaves them, Scarlet/Violet check them against the encounter).
-
-                    // Temporary probe: EGGVAR=met,moves,relearn chooses how a Switch egg is filled.
-
-                    if (pk is PK9 or PK8 && Environment.GetEnvironmentVariable("EGGVAR") is { Length: > 0 } probe)
-
-                    {
-
-                        var parts = probe.Split(',');
-
-                        if (int.TryParse(parts[0], out var met))
-
-                            pk.MetLocation = (ushort)met;
-
-                        if (parts.Length > 1 && parts[1] == "none")
-
-                            pk.SetMoves(new ushort[4]);
-
-                        if (parts.Length > 2)
-
-                        {
-
-                            if (parts[2] == "none")
-
-                                pk.SetRelearnMoves(new ushort[4]);
-
-                            else if (parts[2] == "copy")
-
-                                pk.SetRelearnMoves(pk.Moves.ToArray());
-
-                        }
-
-                    }
-
-                    else if (pk is PK9 or PK8)
-
-                        pk.SetRelearnMoves(pk.Moves.ToArray());
-
-                    // An egg is dated when it was laid: an empty date is not a calendar date.
-
-                    if (pk is PK9)
-
-                    {
-
-                        var laid = DateOnly.FromDateTime(DateTime.Today);
-
-                        pk.EggMetDate = laid;
-
-                        pk.MetDate = laid;
-
-                        // The egg itself: no met location, met level 1, level 1 [EncounterEgg9].
-
-                        pk.MetLocation = 0;
-
-                        pk.MetLevel = 1;
-
-                        pk.CurrentLevel = 1;
-
-                        pk.SetRelearnMoves(pk.Moves.ToArray());
-
-                        // The trainer's language is the record's language; the egg name has to match it exactly.
-
-                        var eggLanguage = (byte)(request["trainer"] is JsonObject who && who["language"] is not null
-
-                            ? (int)who["language"]! : pk.Language);
-
-                        pk.Language = eggLanguage;      // the record speaks the trainer's language
-
-                        // The egg's name is the species' default, not a nickname the trainer chose.
-
-                        pk.SetNickname(EggName(eggLanguage));
-
-                    }
-
-                    if (pk.Species != species)
-
-                        continue;
-
-                    if (Environment.GetEnvironmentVariable("EGGDEBUG") is { Length: > 0 })
-
-                        System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pokeldn-egg.log"),
-
-                            $"EGG lang={pk.Language} nick='{pk.Nickname}' ver={pk.Version} ball={pk.Ball} " +
-
-                            $"eggLoc={pk.EggLocation} metLoc={pk.MetLocation} metLv={pk.MetLevel} eggDate={pk.EggMetDate} " +
-
-                            $"moves={string.Join(',', pk.Moves.ToArray())} relearn={string.Join(',', pk.RelearnMoves.ToArray())}"
-
-                            + Environment.NewLine);
-
-                    if (shiny && !pk.IsShiny)
-
-                        continue;
-
-                    if (nickname.Length > 0)
-
-                        pk.SetNickname(nickname);
-
-                    var la = new LegalityAnalysis(pk);
-
-                    // PKHeX 26.12.2 cannot certify a Scarlet/Violet egg: its own converter hatches the egg,
-
-                    // and the egg checker then demands EggLocation none while the matcher wants 30023.
-
-                    // Everything else about the record is checked; only these three egg-only complaints are let through.
-
-                    if (!Accepted(pk, la) && !(pk is PK9 && la.Results.Where(r => !r.Valid).All(r => r.Result is LegalityCheckResultCode.EggLocationNone or LegalityCheckResultCode.DateCalendarInvalidEgg or LegalityCheckResultCode.EncInvalid)))
-
-                    {
-
-                        problem ??= la.Report(displayLanguage);
-
-                        continue;
-
-                    }
-
-                    return Describe(game, pk, la);
-
-                }
-
-            }
-
-            var name = strings.specieslist[species];
-
-            throw new InvalidOperationException(problem is not null
-
-                ? $"No legal {name} egg here. {problem}"
-
-                : $"{name} has no egg in this game.");
 
         }
 
@@ -4822,7 +4478,7 @@ static partial class Program
 
                 EntityContext.Gen9 => EncounterEvent.MGDB_G9,
 
-                EntityContext.Gen9a => EncounterEvent.MGDB_G9A,
+                EntityContext.Gen9a => [.. EncounterEvent.MGDB_G9A, .. EncounterEvent.EGDB_G9A],
 
                 _ => throw new ArgumentException("PKHeX has no Mystery Gift Pokemon for this game."),
 

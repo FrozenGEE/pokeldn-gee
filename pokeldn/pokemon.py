@@ -165,17 +165,6 @@ class Service:
                                               key=lambda s: s["name"])
         return self.species_cache[game]
 
-    def hatchable(self, game: str) -> list[dict]:
-        """The species that can come out of an egg here; a baby counts, a legendary does not."""
-        key = f"{game}:hatchable"
-        if key not in self.species_cache:
-            try:
-                self.species_cache[key] = self._ask({"cmd": "hatchable", "game": game})["species"]
-            except Exception:
-                # an older helper (Android before 0.69.27) has no hatchable command: no filter, not no page
-                self.species_cache[key] = []
-        return self.species_cache[key]
-
     def names(self, game: str, kind: str) -> list[dict]:
         """Names by ID; form IDs encode (national species << 8) | form, unlike cartridge species3 IDs."""
         key = f"{game}:{kind}"
@@ -234,19 +223,17 @@ class Service:
 
     def make(self, game: str, species: int, trainer: dict, level: int = 0, shiny: bool = False,
              nickname: str = "", version: str = "", options: dict | None = None,
-             wear_ribbons: bool = True, as_egg: bool = False) -> dict:
+             wear_ribbons: bool = True) -> dict:
         """options: form, nature, ability, gender, held_item, ball (ids), friendship (0-255), moves (up to four
         ids), alpha (Legends Arceus and Z-A; true or false), ivs / effort as {hp, atk, def, spa, spd, spe},
         encounter (an encounters() key), sweet (Alcremie, 0-6), gigantamax and dynamax_level (Sword/Shield),
         size (0-255, Let's Go onward), tera (Scarlet/Violet, a type id or 99 for Stellar)."""
         request = {"cmd": "make", "game": game, "species": species, "level": level, "shiny": shiny,
                    "nickname": nickname, "trainer": trainer, "version": version, "options": options or {}}
-        if as_egg:                # the receiver hatches it: no level, moves, item or ribbon to add
-            request["as_egg"] = True
         if not wear_ribbons:      # the build form's ribbon panel decided; it puts on its own set
             request["wear_ribbons"] = False
         reply = self._ask(request)
-        reply = reply if as_egg else self.battle_ready(game, reply)
+        reply = self.battle_ready(game, reply)
         reply["file"] = self.keep(game, reply)
         return reply
 

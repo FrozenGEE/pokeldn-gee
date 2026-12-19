@@ -492,7 +492,7 @@ def test_ribbons_marked_before_a_build_are_worn_after_every_build_and_a_refused_
                 "icon": None, "icon_set": None}]
     worn: dict[str, dict] = {}
 
-    def make(game, species, owner, level, shiny, nickname, version, options, wear_ribbons=True, as_egg=False):
+    def make(game, species, owner, level, shiny, nickname, version, options, wear_ribbons=True):
         # The picker's preview carries the panel's picks now, so what a pick makes illegal drops out.
         worn["built.pk8"] = {}
         return {"file": "built.pk8", "species": "Pikachu", "level": 5, "legal": True, "report": "",
@@ -1503,7 +1503,7 @@ def test_an_illegal_build_is_remade_as_pokeldn_with_all_fives_and_red_markings(m
     from pokeldn.app.settings import Settings
     calls = []
 
-    def make(game, species, trainer, level, shiny, nickname, version, options, wear_ribbons=True, as_egg=False):
+    def make(game, species, trainer, level, shiny, nickname, version, options, wear_ribbons=True):
         calls.append((dict(trainer), dict(options)))
         return {"file": f"f{len(calls)}.pk9", "species": "Pikachu", "level": 5,
                 "legal": len(calls) > 1, "report": "" if len(calls) > 1 else "bad",
@@ -3109,3 +3109,38 @@ def test_every_gui_icon_exists_and_dropdown_chevrons_keep_room():
     theme = t.app_theme()
     assert theme.icon_button_theme is not None
     assert theme.icon_button_theme.style.padding == ft.Padding.all(0)
+
+def test_raid_and_npc_pickers_accept_an_unlimited_queue(monkeypatch):
+    """0.70.x makes Fields unbounded by queue: Field.queue None is unlimited. The fork's raid / NPC
+    pickers open on a full queue again and must not compare None with an int."""
+    import flet as ft
+    from gui.views import event_gifts, event_raids, npc_trades
+    monkeypatch.setattr(ft.BaseControl, "update", lambda self: None)
+    fake = SimpleNamespace(Thread=lambda target, daemon=None, args=None, **_: SimpleNamespace(start=lambda: None))
+    monkeypatch.setattr(event_gifts, "threading", fake)
+    monkeypatch.setattr(event_raids, "threading", fake)
+    monkeypatch.setattr(npc_trades, "threading", fake)
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False, gift_maxed=False, save=lambda: None,
+                                                   trainer=lambda game: {}), page=None, ui=lambda fn: fn())
+    for cls in (event_gifts.EventGiftPicker, event_raids.EventRaidPicker):
+        picker = cls(app, "sv", None, lambda v: None, limit=None)
+        assert picker.limit is None and picker.queued
+        picker._show_result()
+    npc = npc_trades.NpcTradePicker(app, "sv", None, lambda v: None, limit=None)
+    assert npc.limit is None and npc.queued
+    npc.render_queue()
+
+
+def test_a_new_trade_starts_at_full_friendship(monkeypatch):
+    """Adding a second trade and picking a species gives it friendship 255 before More options is opened."""
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False), ui=lambda fn: None)
+    picker = pokemon.PokemonPicker(app, "sv", {}, lambda v: None)
+    monkeypatch.setattr(picker, "show_sprite", lambda *a, **k: None)
+    monkeypatch.setattr(picker, "load_variants", lambda *a, **k: None)
+    monkeypatch.setattr(picker, "clear_button", SimpleNamespace(
+        visible=True, update=lambda: None))
+    monkeypatch.setattr(picker.options, "species_changed", lambda: None)
+    monkeypatch.setattr(picker.ribbons, "refresh", lambda: None)
+    picker._pick(SimpleNamespace(control=SimpleNamespace(value="25")))
+    assert picker.options.chosen["friendship"] == 255
+    assert picker.value["options"]["friendship"] == 255

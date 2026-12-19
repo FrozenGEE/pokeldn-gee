@@ -111,7 +111,8 @@ class NpcTradePicker:
 
     def __init__(self, app, game: str, value: dict | list[dict] | None, on_change, limit: int = 6):
         self.app, self.game, self.on_change = app, game, on_change
-        self.limit = max(1, int(limit))
+        self.limit = None if limit is None else max(1, int(limit))
+        self.queued = self.limit is None or self.limit > 1
         self.values = [dict(v) for v in command.offers(value)[:self.limit] if v.get("file")]
         self.rows = trades(game)
         self.names: dict[int, str] = {}
@@ -305,7 +306,7 @@ class NpcTradePicker:
     def _card(self, row: dict) -> ft.Control:
         species = int(row.get("species") or 0)
         form = int(row.get("form") or 0)
-        disabled = self.busy or len(self.values) >= self.limit
+        disabled = self.busy or (self.limit is not None and len(self.values) >= self.limit)
         return ft.Container(ft.Row([
             Sprite(self.app, species, False, size=MINI, form=form).control,
             ft.Column([t.text(self._species_name(species, form), 13, weight=ft.FontWeight.W_600, max_lines=1,
@@ -323,15 +324,24 @@ class NpcTradePicker:
 
     def render_queue(self) -> None:
         if not self.values:
-            self.queue.controls = [t.text(
-                tr('npc_trades.choose', 'Choose up to {value0} trades; the host hands them over in this order.',
-                   value0=self.limit), 12, t.MUTED)] if self.limit > 1 else []
+            if not self.queued:
+                self.queue.controls = []
+            elif self.limit is None:
+                self.queue.controls = [t.text(tr('npc_trades.choose_any', 'Choose trades; the host hands them over in this order.'), 12, t.MUTED)]
+            else:
+                self.queue.controls = [t.text(
+                    tr('npc_trades.choose', 'Choose up to {value0} trades; the host hands them over in this order.',
+                       value0=self.limit), 12, t.MUTED)]
             return
         rows = []
         for number, value in enumerate(self.values, start=1):
             rows.append(self._queued(value, number))
-        rows.append(t.text(tr('npc_trades.queued_count', '{value0} of {value1} trades queued, in this order',
-                              value0=len(self.values), value1=self.limit), 12, t.MUTED))
+        if self.limit is None:
+            note = tr('npc_trades.queued_unlimited', '{value0} queued, handed over in this order', value0=len(self.values))
+        else:
+            note = tr('npc_trades.queued_count', '{value0} of {value1} trades queued, in this order',
+                      value0=len(self.values), value1=self.limit)
+        rows.append(t.text(note, 12, t.MUTED))
         self.queue.controls = rows
 
     def _queued(self, value: dict, number: int) -> ft.Control:
@@ -369,7 +379,7 @@ class NpcTradePicker:
         return " · ".join(parts)
 
     def _pick(self, row: dict) -> None:
-        if self.busy or len(self.values) >= self.limit:
+        if self.busy or (self.limit is not None and len(self.values) >= self.limit):
             return
         species = int(row.get("species") or 0)
         self.busy = True

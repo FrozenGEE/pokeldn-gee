@@ -124,14 +124,6 @@ def error_message(error: Exception | str) -> str:
     if isinstance(error, OSError):
         return str(error)
     text = str(error)
-    # PKHeX's egg messages name the species, so the pack can only translate the frame around it.
-    if text.endswith(" has no egg in this game."):
-        return tr('pokemon.no_egg_here', '{value0} has no egg in this game.',
-                  value0=text[:-len(" has no egg in this game.")])
-    if text.startswith("No legal ") and " egg here. " in text:
-        species, problem = text[len("No legal "):].split(" egg here. ", 1)
-        return tr('pokemon.no_legal_egg_here', 'No legal {value0} egg here. {value1}',
-                  value0=species, value1=i18n.message(problem))
     return i18n.message(text)
 
 
@@ -160,7 +152,6 @@ _ENCOUNTER_KINDS = {
     # PKHeX's long name for a record that matched no encounter at all (an illegal build it forged).
     "Invalid": lambda: tr('pokemon.encounter_invalid', 'No matching encounter'),
     "Trade": lambda: tr('pokemon.encounter_trade', 'Trade'),
-    "Egg": lambda: tr('pokemon.encounter_egg', 'Egg'),
 }
 _ENCOUNTER_GAMES = {
     "FR": lambda: tr('settings.game_firered', 'FireRed'),
@@ -206,7 +197,6 @@ _ENCOUNTER_METHODS = {
 _ENCOUNTER_GO = {
     "Raid": lambda: tr('pokemon.encounter_go_raid', 'Raid'),
     "Wild": lambda: tr('pokemon.encounter_go_wild', 'Wild'),
-    "Egg": lambda: tr('pokemon.encounter_go_egg', 'Egg'),
     "MaxBattle": lambda: tr('pokemon.encounter_go_max_battle', 'Max Battle'),
     "SpecialResearch": lambda: tr('pokemon.encounter_go_special_research', 'Special Research'),
     "TimedResearch": lambda: tr('pokemon.encounter_go_timed_research', 'Timed Research'),
@@ -274,18 +264,12 @@ def encounter_name(value: str) -> str:
             if extras else label)
 
 
-# The nickname PKHeX gives an egg in each language: an egg is named "Egg" (or タマゴ, ŒUF, ...) and the
-# card shows the reader's own word for one instead of that foreign name.
-EGG_NAMES = {"タマゴ", "EGG", "ŒUF", "UOVO", "EI", "HUEVO", "알", "蛋"}
-
-
 def summary_text(value: str) -> str:
-    """pokeldn.pokemon.summary as shown; a quoted nickname stays as the player typed it, except an egg's."""
+    """pokeldn.pokemon.summary as shown; a quoted nickname stays as the player typed it."""
     parts = []
     for part in value.split(" · "):
         if part[:1] == "'" and part[-1:] == "'":
-            name = part[1:-1]
-            parts.append("'" + tr('pokemon.egg_word', 'Egg') + "'" if name.upper() in EGG_NAMES else part)
+            parts.append(part)
         else:
             parts.append(_capital(translate(part)))
     return " · ".join(parts)

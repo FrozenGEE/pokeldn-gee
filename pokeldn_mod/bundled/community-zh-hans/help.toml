@@ -1,7 +1,3 @@
-# POKELDN 界面简体中文语言包：高级选项帮助文本（help）
-# 存放未写英文 help 的旗标描述；键格式为 "工具键:--旗标"。
-
-# 朱/紫 交换 Host、太晶团体战 Host（sv-host / sv-raid-host）
 "sv-host:--seconds" = "本次运行的时长上限，秒（默认 240）"
 "sv-host:--channel" = "LDN 频道号；默认自动选择"
 "sv-host:--app-version" = "广播的游戏版本号；默认取游戏当前版本"
@@ -26,8 +22,6 @@
 "sv-raid-host:--host-player-id" = "主机玩家 id，32 位十六进制数（16 字节）"
 "sv-raid-host:--raid-version" = "巢穴遭遇使用的游戏版本（scarlet 或 violet，默认 violet）"
 "sv-raid-host:--raid-map" = "巢穴所在的地图（paldea、kitakami 或 blueberry，默认 paldea）"
-
-# 朱/紫 加入系（sv-join / sv-raid-join / sv-circle-join / sv-circle-encounters-join）
 "sv-join:--channels" = "扫描的频道列表，逗号分隔（默认 1,6,11）"
 "sv-join:--spawn-shiny" = "生成的个体为异色"
 "sv-join:--spawn-form" = "生成个体的形态编号"
@@ -40,8 +34,6 @@
 "sv-circle-encounters-join:--channels" = "扫描的频道列表，逗号分隔（默认 1,6,11）"
 "sv-circle-encounters-join:--spawn-shiny" = "生成的个体为异色"
 "sv-circle-encounters-join:--spawn-form" = "生成个体的形态编号"
-
-# 高级选项：剑/盾（Sword/Shield）
 "swsh-join:--channels" = "扫描使用的 Wi-Fi 频道列表，逗号分隔（默认 1,6,11）"
 "swsh-lan:--channels" = "扫描使用的 Wi-Fi 频道列表，逗号分隔（默认 1,6,11）"
 "swsh-raid-join:--channels" = "扫描使用的 Wi-Fi 频道列表，逗号分隔（默认 1,6,11）"
@@ -152,8 +144,6 @@
 "swsh-lan-host:--trainer-tid" = "写入交易快照的训练家 ID（TID，默认 12345）"
 "swsh-raid-host:--trainer-tid" = "写入交易快照的训练家 ID（TID，默认 12345）"
 "swsh-lair-raid-host:--trainer-tid" = "写入交易快照的训练家 ID（TID，默认 12345）"
-
-# 高级选项：晶灿钻石/明亮珍珠（BDSP）
 "bdsp-join:--ack-seconds" = "向主机重播 ack 的最长持续秒数（默认 6）"
 "bdsp-join:--card-body" = "训练家卡的身型编号（bodyType），默认 1"
 "bdsp-join:--card-fashion" = "训练家卡的服装编号（fashionId），默认 3"
@@ -180,15 +170,11 @@
 "bdsp-host:--network-id" = "房间广播的 32 位 network id；默认随机"
 "bdsp-host:--recruiting" = "回答 NetCharacterStateData 时的 isRecruiment 字节（默认 0）"
 "bdsp-host:--session-param" = "广播中的 32 位 session param，作会话密钥种子；默认随机"
-
-# 高级选项：传说阿尔宙斯（Legends Arceus）
 "pla-host:--channel" = "主机 AP 使用的 Wi-Fi 频道；不填则由 LDN 层决定"
 "pla-join:--channels" = "扫描的频道列表，逗号分隔（默认 1,6,11）"
 "pla-join:--connect-timeout" = "加入网络的超时秒数（默认 6；ldnrs 驱动下至少 90）"
 "pla-join:--scan-interval" = "race 模式下两次扫描的间隔，秒（默认 0.02）"
 "pla-join:--scan-timeout" = "单次扫描等待主机广播的超时，秒（默认 0.4）"
-
-# 高级选项：火红/叶绿（FRLG）
 "frlg-gift:--attempt-log-dir" = "把完成的加入尝试记录追加到 DIR 下的按日 CSV 文件；默认关闭"
 "frlg-gift:--block-repeat" = "每个块分片重复发送 N 次（1–8，默认 2），以有限冗余应对控制台静默丢包"
 "frlg-gift:--buffer-script" = "改用 CLI_RUN_BUFFER_SCRIPT 在控制台运行原生 ARM 代码而不发送礼物，取值为脚本名（默认 trainer-id-probe）"
@@ -273,8 +259,6 @@
 "frlg-trade-host:--save-rounds" = "交换完成后再次交换队伍前的待机轮数；默认 6（Switch 火红），--version emerald 时为 5"
 "frlg-trade-host:--trades" = "连续交换的次数，1–6（默认 1；6 表示双方整队互换）"
 "frlg-trade-join:--verbose" = "输出详细的控制台报文日志，便于调试（默认关闭）"
-
-# 高级选项：Let's Go 皮卡丘/伊布
 "lgpe-host:--network-id" = "广播中使用的 32 位 network id（默认每次随机）"
 "lgpe-host:--session-param" = "广播中用于派生 Pia 会话密钥的 32 位 session param（默认每次随机）"
 "lgpe-join:--channels" = "扫描的 Wi-Fi 频道列表，逗号分隔（默认 1,6,11,36,40,44,48）"
@@ -285,16 +269,12 @@
 "lgpe-join:--name" = "我们在 LDN 会话中呈现的节点名称（默认 POKELDN）"
 "lgpe-join:--our-ip" = "我们在这条 UDP 链路上使用的本机地址（默认 127.0.0.3）"
 "lgpe-join:--scan-only" = "只扫描并报告广告，解码 Pia 应用数据头，不加入会话"
-
-# 高级选项：传说 Z-A
 "za-host:--seconds" = "本次托管的时长上限，秒（默认 600）"
 "za-join:--channels" = "扫描的 Wi-Fi 频道列表，逗号分隔（默认 1,6,11）"
 "za-join:--host-ip" = "--ip-join 时模拟主机的 LAN 地址（默认 172.16.86.1）"
 "za-join:--name" = "我们在会话中呈现的节点名称（默认 pokeldn）"
 "za-join:--scan-only" = "只扫描并报告网络，不占座也不参与会话"
 "za-join:--scan-timeout" = "IP 加入时每次扫描的超时秒数（默认 2）"
-
-# --- 0.69.1：receiver-owns 与礼物的拉满/道具
 "frlg-trade-host:--receiver-owns" = "让队列中第 N 个报价（从 1 数起）在交换时成为接收存档自己的：其原始训练家变为主机的（PKHeX 允许时）。可重复；无法更换训练家的报价按原样发出。"
 "frlg-trade-join:--receiver-owns" = "让队列中第 N 个报价（从 1 数起）在交换时成为接收存档自己的：其原始训练家变为主机的（PKHeX 允许时）。可重复；无法更换训练家的报价按原样发出。"
 "frlg-trade-online:--receiver-owns" = "让队列中第 N 个报价（从 1 数起）在交换时成为接收存档自己的：其原始训练家变为主机的（PKHeX 允许时）。可重复；无法更换训练家的报价按原样发出。"

@@ -99,13 +99,13 @@ class EventRaidPicker(EventGiftPicker):
 
     def _tile(self, event: dict) -> ft.Control:
         chosen = sum(event["key"] == value.get("event") for value in self.values)
-        disabled = self.busy or (self.limit > 1 and len(self.values) >= self.limit)
+        disabled = self.busy or (self.limit is not None and len(self.values) >= self.limit)
         shiny = event.get("shiny") == "always"
         head = [t.text(translate(event["title"]), 13, weight=ft.FontWeight.W_600, max_lines=1,
                        overflow=ft.TextOverflow.ELLIPSIS, expand=True)]
         if shiny:
             head.append(t.pixel_icon("sparkles", size=12, color=t.AMBER, tooltip=tr('event_gifts.shiny_039a0a', 'Shiny')))
-        if chosen and self.limit > 1:
+        if chosen and self.queued:
             head.append(t.text(tr('event_gifts.queued_3dddf6', '{value0} queued', value0=chosen), 11, t.BLUE))
         lines = [ft.Row(head, spacing=6),
                  t.text(facts(event), 12, t.SOFT, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
@@ -121,17 +121,26 @@ class EventRaidPicker(EventGiftPicker):
 
     def _show_result(self) -> None:
         if not self.values:
-            self.result.content = (t.text(tr('event_raids.choose',
-                                             'Choose up to {value0} raid Pokemon; they trade in this order.',
-                                             value0=self.limit), 12, t.MUTED) if self.limit > 1 else None)
+            if not self.queued:
+                self.result.content = None
+            elif self.limit is None:
+                self.result.content = t.text(tr('event_raids.choose_any',
+                                                 'Choose raid Pokemon; they trade in this order.'), 12, t.MUTED)
+            else:
+                self.result.content = t.text(tr('event_raids.choose',
+                                                 'Choose up to {value0} raid Pokemon; they trade in this order.',
+                                                 value0=self.limit), 12, t.MUTED)
             return
-        if self.limit == 1:
+        if not self.queued:
             self.result.content = self._result_card(self.values[0])
             return
-        full = len(self.values) >= self.limit
-        note = (tr('event_raids.queued', '{value0} of {value1} raid Pokemon queued, traded in this order',
-                   value0=len(self.values), value1=self.limit)
-                + (tr('event_raids.queue_full_short', ' · queue full') if full else ""))
+        if self.limit is None:
+            note = tr('event_raids.queued_any', '{value0} raid Pokemon queued, traded in this order', value0=len(self.values))
+        else:
+            full = len(self.values) >= self.limit
+            note = (tr('event_raids.queued', '{value0} of {value1} raid Pokemon queued, traded in this order',
+                       value0=len(self.values), value1=self.limit)
+                    + (tr('event_raids.queue_full_short', ' \u00b7 queue full') if full else ""))
         self.result.content = ft.Column([
             t.text(note, 12, t.MUTED),
             *[self._result_card(value, n) for n, value in enumerate(self.values, start=1)],
@@ -166,7 +175,7 @@ class EventRaidPicker(EventGiftPicker):
         """Makes a fresh caught copy and adds it to the queue, as the gift card does."""
         if self.busy:
             return
-        if self.limit > 1 and len(self.values) >= self.limit:
+        if self.limit is not None and len(self.values) >= self.limit:
             self.status.content = t.text(tr('event_raids.queue_full',
                                             'The queue is full: one session carries at most {value0} Pokemon.',
                                             value0=self.limit), 12, t.AMBER)
@@ -192,7 +201,7 @@ class EventRaidPicker(EventGiftPicker):
                     self.status.content = t.text(error, 12, t.RED, selectable=True)
                 else:
                     self.status.content = None
-                    if self.limit == 1:
+                    if not self.queued:
                         self.values = [value]
                         self.on_change(dict(value))
                     else:

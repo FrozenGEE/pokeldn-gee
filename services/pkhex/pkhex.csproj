@@ -29,4 +29,8 @@
     <PackageReference Include="PKHeX.Core" Version="26.12.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\1614_ZA_Yveltal.wa9" LogicalName="pokeldn-pkhex.extra-gifts.1614_ZA_Yveltal.wa9" />
+  </ItemGroup>
+
 </Project>

@@ -86,7 +86,7 @@ class PokemonPicker:
 
                  on_more=None, glow=None, trainer: dict | None = None, on_duplicate=None,
 
-                 raid: bool = False, level100: bool = False, seeded: bool = False, egg: bool = False):
+                 raid: bool = False, level100: bool = False, seeded: bool = False):
 
         """`on_team(sets)` places the sets after the first of a pasted team and says where they went;
 
@@ -105,10 +105,6 @@ class PokemonPicker:
         self.on_team, self.on_more, self.on_duplicate = on_team, on_more, on_duplicate
 
         self.value = dict(value or {})
-
-        if egg:
-
-            self.value["as_egg"] = True      # the eggs section opens ready to hand over an egg
 
         # A raid's Pokemon is built for battle: no Egg, and level 100 unless the player types another.
 
@@ -145,8 +141,6 @@ class PokemonPicker:
         # An egg-born build: the only believable way to have all-31 IVs. A game without eggs hides it.
 
         self.eggless = game in EGGLESS_GAMES or self.raid
-
-        self.egg_page = egg        # the Eggs entry: everything here is an egg, switch or not
 
         self.egg = t.switch(bool((self.value.get("options") or {}).get("egg")), self._egg)
 
@@ -284,8 +278,6 @@ class PokemonPicker:
 
         self.control = drop.target(self.body, self._dropped, glow=glow or self.body)
 
-        self._shape_for_egg()
-
         self._show_result()
 
         threading.Thread(target=self._load_species, daemon=True).start()
@@ -314,10 +306,6 @@ class PokemonPicker:
 
         self.name_slot.visible = not wide
 
-        if self.value.get("as_egg") or self.egg_page:   # the row keeps only level, shiny and the name
-
-            self.egg_row.visible = False
-
         self._arrange(wide)
 
         self.body.update()
@@ -326,25 +314,15 @@ class PokemonPicker:
 
     def _arrange(self, wide: bool) -> None:
 
-        """What sits beside Level: an egg page has Shiny and Build only (no Egg switch, no nickname)."""
+        """What sits beside Level: the name and its controls on a wide card, the name's own row on a narrow one."""
 
-        egg = bool(self.value.get("as_egg") or self.egg_page)
+        self.egg_row.visible = not self.eggless
 
-        self.egg_row.visible = (not egg) and not self.eggless
+        self.name_row.controls = [self.nickname, self.build_button]
 
-        if egg:
+        self.level_row.controls = [self.level_cell, self.shiny_cell, self.egg_row,
 
-            self.name_row.controls = []
-
-            self.level_row.controls = [self.shiny_cell, self.build_cell]
-
-        else:
-
-            self.name_row.controls = [self.nickname, self.build_button]
-
-            self.level_row.controls = [self.level_cell, self.shiny_cell, self.egg_row,
-
-                                       *([self.name_row] if wide else [])]
+                                   *([self.name_row] if wide else [])]
 
         for control in (self.level_row, self.name_slot):
 
@@ -666,6 +644,8 @@ class PokemonPicker:
 
             self.options.chosen.pop(key, None)
 
+        self.options._default_friendship()
+
         self.clear_button.visible = True
 
         self.clear_button.update()
@@ -780,58 +760,6 @@ class PokemonPicker:
 
 
 
-    def _shape_for_egg(self) -> None:
-
-        egg = bool(self.value.get("as_egg")) or self.egg_page
-
-        was = getattr(self, "_egg_shown", egg)
-
-        self._egg_shown = egg
-
-        if egg:
-
-            self.value["level"] = self.level.value = "1"
-
-        self.level.disabled = egg
-
-        self.level_cell.visible = not egg        # an egg is level 1 by definition: nothing to pick
-
-        self.egg_row.visible = (not self.eggless) and not egg   # egg-born is for a hatched record
-
-        self.max_pill.visible = not egg         # an egg is always level 1: no Max to press
-
-        cell = getattr(self, "friendship_cell", None)
-
-        if cell is not None:
-
-            cell.visible = not egg              # an egg has no friendship yet
-
-        self.nickname.visible = not egg         # its nickname is given when it hatches
-
-        if was != egg:                          # the species list holds only what can hatch as an egg
-
-            self._load_species()
-
-        for box in (self.level, self.egg_row, self.max_pill, self.nickname, getattr(self, "friendship_cell", None)):
-
-            if box is None:
-
-                continue
-
-            try:
-
-                box.update()
-
-            except Exception:       # not on the page yet: the first render draws it
-
-                pass
-
-        self.options.shape_for_egg(egg)
-
-        self._arrange(getattr(self, '_wide', False))   # start arranged: _fit only fires on a resize
-
-
-
     def _egg(self, e) -> None:
 
         """Egg-born goes with the build's options: PKHeX keeps only the Egg encounters, a hatched record."""
@@ -857,14 +785,6 @@ class PokemonPicker:
         try:
 
             species = SERVICE.species(self.game)
-
-            if self.value.get("as_egg"):
-
-                allowed = {entry["id"] for entry in SERVICE.hatchable(self.game)}
-
-                if allowed:     # an old helper answers nothing: show them all rather than an empty list
-
-                    species = [entry for entry in species if entry["id"] in allowed]
 
             error = ""
 
@@ -950,6 +870,8 @@ class PokemonPicker:
 
             return
 
+        self.options._default_friendship()
+
         self.build_button.disabled = True
 
         self._message(tr('pokemon.finding_a_legal_encounter_952e05', 'Finding a legal encounter...'), t.MUTED, busy=True)
@@ -994,13 +916,7 @@ class PokemonPicker:
 
 
 
-                as_egg = bool(self.value.get("as_egg"))
-
-                if as_egg:        # an egg carries nothing but its encounter: no item, ribbon or move to pick
-
-                    options = {k: v for k, v in options.items() if k == "encounter"}
-
-                gift_info = None if as_egg else self._from_gift(options)   # an encounter the player picked from a card
+                gift_info = self._from_gift(options)   # an encounter the player picked from a card
 
                 info = gift_info
 
@@ -1016,7 +932,7 @@ class PokemonPicker:
 
                                             VERSIONS.get(self.version, ""), options,
 
-                                            wear_ribbons=False, as_egg=as_egg)   # only the panel's picks go on
+                                            wear_ribbons=False)   # only the panel's picks go on
 
                     except Exception as exc:      # no legal build: a card of the species may still have one
 
@@ -1554,11 +1470,9 @@ class OfferQueue:
 
 
 
-    def __init__(self, app, game: str, value, limit: int | None, on_change, version: str = "", egg: bool = False):
+    def __init__(self, app, game: str, value, limit: int | None, on_change, version: str = ""):
 
         self.app, self.game, self.limit, self.on_change, self.version = app, game, limit, on_change, version
-
-        self.egg = egg
 
         self.slots: list[dict] = []
 
@@ -1599,8 +1513,6 @@ class OfferQueue:
         slot = {"value": dict(entry), "title": t.text("", 13, weight=ft.FontWeight.W_600, expand=True)}
 
         slot["picker"] = PokemonPicker(self.app, self.game, entry, lambda v, s=slot: self._changed(s, v),
-
-                                       egg=self.egg,
 
                                        version=self.version, on_team=lambda sets, s=slot: self._team(s, sets),
 
@@ -2079,12 +1991,6 @@ class RibbonPanel:
         if getattr(self.picker, "raid", False):    # a raid's Pokemon is built for the battle alone
 
             self.control.visible = False
-
-            return
-
-        if self.picker.value.get("as_egg") or getattr(self.picker, "egg_page", False):
-
-            self.control.visible = False        # an egg wears nothing: no chip is safe to offer
 
             return
 
@@ -2786,38 +2692,6 @@ class OfferOptions:
 
 
 
-    def shape_for_egg(self, egg: bool) -> None:
-
-        """An egg has no moves and no effort: those two sections stay out of its card."""
-
-        self.picker.ribbons.control.visible = not egg
-
-        if not egg:
-
-            self.picker.ribbons.refresh()
-
-        if egg:
-
-            self.chosen.pop("ribbons", None)          # no ribbon goes onto an egg, but the panel stays
-
-        for box in (self.moves_box, self.effort_box):
-
-            if box is None:
-
-                continue
-
-            box.visible = not egg
-
-            try:
-
-                box.update()
-
-            except RuntimeError:    # not on the page yet
-
-                pass
-
-
-
     def relabel(self) -> None:
 
         self._label()
@@ -3120,6 +2994,19 @@ class OfferOptions:
 
 
 
+    def _default_friendship(self) -> None:
+
+        """Every fresh offer starts at friendship 255, even before More options was opened."""
+
+        if self.picker.value.get("file") or self.picker.value.get("source"):
+
+            return
+
+        if not self.chosen.get("friendship"):
+
+            self.chosen["friendship"] = 255
+
+
     def _form(self, found: dict) -> list[ft.Control]:
 
         self.fields = {}
@@ -3246,19 +3133,7 @@ class OfferOptions:
 
             self.picker.show_sprite()
 
-        # Only the eggs section filters; the trade page keeps every encounter it always had.
-
-        egg_record = bool(getattr(self.picker, "egg_page", False))
-
         encounters = found.get("encounters") or []
-
-        if egg_record and encounters:
-
-            eggs = [n for n in encounters if "Egg" in n["key"]]
-
-            if eggs:
-
-                encounters = eggs          # an egg only ever comes from an egg encounter
 
         if self.chosen.get("encounter") and all(n["key"] != self.chosen["encounter"] for n in encounters):
 
@@ -3328,18 +3203,13 @@ class OfferOptions:
 
         # A species PKHeX fixes at 128 (see LOCKED_SIZE); Allow non-legal leaves every value free.
 
-        legendary = (not SERVICE.allow_illegal
-
-                     and size_is_locked(getattr(self.picker, "game", ""),
+        legendary = (size_is_locked(getattr(self.picker, "game", ""),
 
                                         int(self.picker.value.get("species") or 0), int(self.chosen.get("form") or 0)))
 
         if legendary and found.get("size"):
 
             self.chosen.pop("size", None)       # a locked legendary size is never written: PKHeX derives it from EC
-
-        if egg_record:
-            self.chosen.setdefault("size", 128)   # starts at the middle of the scale, still the player's to change
 
         size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'))
                      if found.get("size") and not legendary else None)
@@ -3370,7 +3240,7 @@ class OfferOptions:
 
             first_row = [cell for cell in (alpha_cell, size_cell) if cell is not None]
 
-            second_row = [cell for cell in (weight_cell, None if egg_record else friendship_cell) if cell is not None]
+            second_row = [cell for cell in (weight_cell, friendship_cell) if cell is not None]
 
             grids = [t.field_grid(first + second, 150, max_columns=3)]
 
@@ -3390,11 +3260,7 @@ class OfferOptions:
 
         self.effort_box = self._stats("effort", EFFORT[effort["kind"]], effort["max"], limit, effort.get("total"), effort_tip)
 
-        egg = egg_record
-
-        self.friendship_cell = None if egg else friendship_cell
-
-        self.moves_box.visible = self.effort_box.visible = not egg
+        self.friendship_cell = friendship_cell
 
         parts = [
 

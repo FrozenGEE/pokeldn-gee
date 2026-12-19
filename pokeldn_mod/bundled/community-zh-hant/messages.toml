@@ -1,6 +1,3 @@
-# POKELDN 介面繁體中文語言包：模組內寫死的英文文案（messages）
-
-"alpha" = "頭目"
 "1 piece of clothing" = "1 件服裝"
 "10 ANIV " = "10 ANIV"
 "10 ANIV Absol" = "10 ANIV 阿勃梭魯"
@@ -476,17 +473,11 @@
 "Zarude, level 60" = "薩戮德，等級 60"
 "Zarude, level 70" = "薩戮德，等級 70"
 "Zeraora, level 100" = "捷拉奧拉，等級 100"
-
-# ---------------------------------------------------------------------------
-# 2026-11 補齊：火紅/葉綠「遊戲增益」與禮物分組、綠寶石與劍/盾新增文案
-# ---------------------------------------------------------------------------
-
-# 火紅/葉綠：禮物分組與領取者
 "Event Pokemon" = "活動寶可夢"
 "10th Anniversary Pokemon" = "10 週年寶可夢"
 "Change a Pokemon" = "修改寶可夢"
 "Game changes" = "遊戲改動"
-"More gifts" = "更多 禮物"
+"More gifts" = "更多禮物"
 "Read the save" = "讀取存檔"
 "Game boosts" = "遊戲增益"
 "Wild battle" = "野生對戰"
@@ -502,8 +493,6 @@
 "the player's house" = "玩家的家"
 "south of Pallet Town" = "真新鎮南邊"
 "Mom restores your boosts" = "媽媽恢復你的增益"
-
-# 火紅/葉綠：遊戲增益
 "Speed up the game" = "遊戲加速"
 "x2, x3 or x4 in the overworld and in battle, and faster text." = "在大地圖和對戰中可切換 x2、x3 或 x4 倍速，並加快文字。"
 "Game speed" = "遊戲速度"
@@ -553,8 +542,6 @@
 "Stand facing it and press A yourself. At its cry, touch no button: the game presses A by itself on a shiny frame and the battle starts. If the countdown passes 0, wait for the next one. Do not walk or battle first: a wild battle stops the presses until you send it again" = "面對它站立並自己按下 A。聽到它的叫聲後不要再按任何按鍵：遊戲會在異色幀自動按下 A，對戰隨即開始。若倒數計時越過 0，請等待下一次。不要先走動或對戰：野生對戰會停止自動按鍵，直到你重新傳送。"
 "Stand in front of it. Once the map shows after the recap, tap Up once to face it, then hold B. The game presses A by itself on a shiny frame; if the countdown passes 0 with nothing, keep holding B for the next one" = "站在它面前。回顧結束後地圖出現時，向上點一次以面向它，然後按住 B。遊戲會在異色幀自動按下 A；若倒數計時越過 0 仍無結果，請繼續按住 B 等待下一次。"
 ". This can take a few minutes" = "。這可能需要幾分鐘"
-
-# 火紅/葉綠：禮物分組說明、程式碼禮物與表單
 "Receive it through Mystery Gift, then read the results in the Session log. Your save and Wonder Card are kept." = "透過神秘禮物接收，然後在會話日誌中查看結果。你的存檔和神秘卡片都會保留。"
 "Add at least one step to the gift." = "至少為禮物新增一個步驟。"
 "A MYSTERY GIFT arrived!" = "神秘禮物到了！"
@@ -566,16 +553,12 @@
 "Runs on the console while it receives, inside the Mystery Gift menu." = "在神秘禮物選單中接收時，在主機上執行。"
 "Your ARM code, checked offline before it is sent" = "你的 ARM 程式碼，傳送前會離線校驗"
 "any cartridge; call no ROM address" = "任意卡帶；不呼叫任何 ROM 位址"
-"The gift" = " 禮物"
-
-# 綠寶石：禮物分組與新提示
-"Official Emerald gifts" = "官方綠寶石 禮物"
+"The gift" = "禮物"
+"Official Emerald gifts" = "官方綠寶石禮物"
 "After the card is saved, talk to the delivery man on 2F of any Pokemon Center." = "在任意寶可夢中心的 2 樓與配送員交談。"
 "Choose an Emerald preset." = "請選擇一個綠寶石預設。"
-"Emerald gift" = "綠寶石 禮物"
+"Emerald gift" = "綠寶石禮物"
 "An Emerald Wonder Card." = "一張綠寶石神秘卡片。"
-
-# 劍/盾：服裝、預設與校驗提示
 "Pikachu uniform" = "皮卡丘套裝"
 "Eevee uniform" = "伊布套裝"
 "Tracksuit" = "運動服"
@@ -606,7 +589,7 @@
 "Leon's cap and tights, in the wardrobe." = "丹帝的帽子與緊身褲，放入衣櫃。"
 "A gold studded backpack, in the wardrobe." = "金色鉚釘背包，放入衣櫃。"
 "The four Poke Ball Guy and Pokemon Quest tees." = "精靈球大叔與寶可夢探險尋寶的 4 件T恤。"
-"Sword/Shield gift" = "劍/盾 禮物"
+"Sword/Shield gift" = "劍/盾禮物"
 "Pokemon egg" = "寶可夢蛋"
 "The card id is 1 to 65535." = "卡片 ID 為 1 到 65535。"
 "The level is 0 to 100; 0 lets the game roll one." = "等級為 0 到 100；0 表示由遊戲隨機決定。"
@@ -625,8 +608,6 @@
 "a level the game rolls, shiny" = "等級由遊戲隨機決定，異色"
 "a level the game rolls, can Gigantamax" = "等級由遊戲隨機決定，可超極巨化"
 "a level the game rolls, shiny, can Gigantamax" = "等級由遊戲隨機決定，異色，可超極巨化"
-
-# 高級選項：共享啟動器旗標（--online、--keys、--capture 等）
 "trade with a player far away: their console's offer is offered here, and each side confirms only once both consoles have (docs/online.md)" = "與遠方的玩家交換：對方主機的報價會在這裡提供，雙方都收到報價後才各自確認（docs/online.md）"
 "the room both players enter; default the link code, and no code meets anyone else trading online without one" = "雙方玩家進入的房間；預設使用連接碼，不設碼則會遇到其他同樣無碼線上交換的玩家"
 "the Switch's prod.keys; default keys_path from config/host.toml or host.local.toml" = "Switch 的 prod.keys；預設取 config/host.toml 或 host.local.toml 中的 keys_path"
@@ -643,8 +624,6 @@
 "after each trade, trade again and offer the Pokemon the console just sent, so one that evolves by trade evolves on the console; the player offers ours back (docs/architecture.md, Trade back)" = "每次交換後再交換一次，把主機剛發來的寶可夢提供給它，通信進化的寶可夢便會在主機上進化；對方玩家也會把我們的寶可夢還回來（docs/architecture.md，換回）"
 "the Mystery Gift card each --trade-offer was made from, in the same order: its key in PKHeX's event database (pokeldn.pokemon.Service.gift_events)" = "每個 --trade-offer 由哪張神秘禮物卡片生成，順序一致：填它在 PKHeX 活動資料庫中的鍵（pokeldn.pokemon.Service.gift_events）"
 "make each --gift-event card that gives the receiver's own trainer again for the console's save, during the trade: the console offers first, a Pokemon its save caught names the trainer, and ours goes up made for it; for any other, the trainer the console's session data names. Failing both, the offer goes as given, under the trainer from Settings (pokeldn.receiver_gift, docs/gift_simulated.md)" = "在交換過程中，把每張贈送接收方自己訓練家的 --gift-event 卡片，針對主機的存檔重新生成：主機先報價，其存檔捕捉的寶可夢給出訓練家，我們的報價按它客製；其餘卡片則用主機連線資料給出的訓練家。兩者都失敗時，報價按原樣發出，使用設定中的訓練家（pokeldn.receiver_gift，docs/gift_simulated.md）"
-
-# 高級選項：朱/紫 主持（sv-host / sv-raid-host）
 "advertise Violet's local communication id instead of Scarlet's" = "以紫的本地通訊 ID 進行廣播，而不是朱的"
 "advertise this local communication id" = "廣播這個本地通訊 ID"
 "the LDN scene: 4 for a Link Trade, 7 for a Tera Raid" = "LDN 場景：4 為連接交換，7 為太晶團體戰"
@@ -702,8 +681,6 @@
 "the unlock stage the partners come from, which sets their pool, their level being four fifths of --raid-pokemon's; by default --raid-progress's, six stars for a black crystal or a seven-star event raid" = "隊友來自的解鎖階段，決定可選池，其等級為 --raid-pokemon 的五分之四；預設取 --raid-progress，黑色結晶或七星活動團體戰為六星"
 "serve the raid battle from this station with a plugin's battle server (NAME, or the first one loaded): the console and our Pokemon fight one battle; one console only; a failure hands the network over as without it (docs/sv_raid.md, Serving the battle)" = "用外掛的對戰伺服器（NAME 或載入的第一個）從該站點主持團體戰對戰：主機與我們的寶可夢打一場；僅限一台主機；失敗時按未指定處理，交出網路（docs/sv_raid.md，主持對戰）"
 "PROTO:PORT:HEX, a reliable data message to send once the console has joined (host seq 1 on that port, INITIALIZED); repeatable" = "PROTO:PORT:HEX，主機加入後發送的可靠資料訊息（該連接埠上主機序號為 1，INITIALIZED）；可重複"
-
-# 高級選項：朱/紫 加入（sv-join / sv-raid-join / sv-circle-join）
 "join only a console searching with this Link Code; empty takes any" = "只加入以此連接碼搜尋的主機；留空則接受任意"
 "local communication id to join, hex; default is either cartridge's" = "要加入的本地通訊 ID，十六進位；預設為任一卡帶的 ID"
 "join an emulated console over the LAN through ldn_mitm instead of the radio: no root, no phy, no prod.keys" = "透過 ldn_mitm 經區域網路加入一台模擬主機，而不是走無線網卡：無需 root、phy 或 prod.keys"
@@ -779,9 +756,6 @@
 "send to the host's address instead of the LDN broadcast address. Both retail stations broadcast every Pia packet (sv11), and a broadcast needs no ARP resolution of the peer" = "發送到主機位址而不是 LDN 廣播位址。兩台零售站點都會廣播每個 Pia 封包（sv11），廣播無需對端的 ARP 解析"
 "print the RTT traffic too" = "也列印 RTT 流量"
 "with --union-circle: print each circle message we send and each step of the area search too; the --capture file keeps the steps either way" = "配合 --union-circle：也列印我們發送的每條圓環訊息和區域搜尋的每一步；無論是否列印，--capture 檔案都會記錄這些步驟"
-
-# 高级选项：其他游戏
-# 高级选项：剑/盾（Sword/Shield）
 "`ping` content N's 10000-base holder at the 0x84 snapshot ack, before either side offers. The console's box send is gated on a ready bool at content+0x4c that only `0x010ce040` sets, on a zero result code; until then every command the game tries to send is parked in content+0x48. A parked command that does not match the next one sets the error byte +0x4d, and `0x010c9bb0` turns that into trade state 9: abort, with nothing on the application layer" = "在 0x84 快照確認時向 content N 的 10000 基址 holder 傳送 `ping`，早於任何一方的報價。主機的盒子傳送受 content+0x4c 處一個 ready 布林值控制，只有 `0x010ce040` 會在結果碼為零時置位；在此之前，遊戲嘗試傳送的每條命令都停在 content+0x48。停駐的命令若與下一條不匹配，就會置位錯誤位元組 +0x4d，`0x010c9bb0` 會把它變成交換狀態 9：中止，應用層沒有任何動作"
 "0 is accepted" = "0 會被接受"
 "0 makes the game roll one" = "0 會讓遊戲隨機產生一個"
@@ -956,8 +930,6 @@
 "write the PK8 the console offers to this file; trade N > 1 writes FILE-N" = "把主機提供的 PK8 寫入此檔案；交換 N > 1 時寫入 FILE-N"
 "write the PK8 we will offer to this file, before the radio is touched" = "在觸碰無線之前，把我們將要提供的 PK8 寫入此檔案"
 "write the record and its fragments here and exit" = "在此寫入記錄及其分片，然後退出"
-
-# 高级选项：钻石/珍珠（BDSP）
 "1 against an expected 0 is a guaranteed 'version is too high'" = "1 與預期的 0 相比，必定得到「version is too high」"
 "3 is French" = "3 為法語"
 "a comma-separated list of ids to probe instead" = "改為探測的 id 列表，以逗號分隔"
@@ -1042,8 +1014,6 @@
 "where to write the Pokemon the console offers; trade N > 1 writes FILE-N" = "寫出主機所提供寶可夢的路徑；交換 N > 1 時寫出 FILE-N"
 "with --match-wait, ALSO send NetDataIsMatchWaitData{1} every S seconds for the whole hold (0 disables, leaving the answer-on-request). The console requests 0x23 once, at t=8.4-9.4, and the player reaches the trade option in the Y menu long after that" = "配合 --match-wait 時，在整個保持期間【也】每 S 秒發送 NetDataIsMatchWaitData{1}（0 表示停用，僅保留按請求應答）。主機只在 t=8.4-9.4 請求一次 0x23，而玩家要很久之後才會在 Y 選單中進入交換選項。"
 "write the Pokemon the console offers in trade N to PREFIX_N.pb8" = "把第 N 次交換中主機提供的寶可夢寫入 PREFIX_N.pb8"
-
-# 高级选项：传说阿尔宙斯（Legends Arceus）
 "0 male, 1 female: the gender in our data exchange record; its look follows" = "0 為雄性，1 為雌性：我方資料交換記錄中的性別；其外觀隨之變化"
 "0 male, 1 female: the gender in that record, whose look follows it" = "0 為雄性，1 為雌性：該記錄中的性別，其外觀隨之而定"
 "act as the player too: offer once the host shows, confirm once it offers, then selector 7; without it the console's player leads" = "也扮演玩家：房主出現後即提供，其提供後即確認，然後選擇器 7；若不用此選項，則由主機的玩家主導"
@@ -1107,8 +1077,6 @@
 "write every record the console shows or offers to this directory, one file per distinct record, named by species and nickname" = "把主機顯示或提供的每個記錄寫入此目錄，每個不同記錄一個檔案，按物種和暱稱命名"
 "write the record the console traded to this file" = "把主機交換出去的記錄寫入此檔案"
 "write the record the console traded to this file, -N before the extension for trade N above 1" = "把主機交換出去的記錄寫入此檔案，第 N 次交換（N 大於 1）時在副檔名前加 -N"
-
-# 高级选项：火红/叶绿（FRLG）
 "(live) override the RFU connection id (hex, e.g. 7036) sent in the emulator connect ('C') frame. Default: a random nonzero id - any nonzero value works. --parent-pid is a deprecated alias." = "（連線）覆寫模擬器連線（「C」）幀中送出的 RFU 連線 ID（十六進位，例如 7036）。預設：隨機的非零 ID——任何非零值皆可。--parent-pid 是已棄用的別名。"
 "0-based host party slot offered for one trade (default: 1)" = "單次交換所提供的隊伍欄位，從 0 開始計數（預設：1）"
 "a complete FRLG .pokegift file, or a .wc3 Wonder Card" = "完整的 FRLG .pokegift 檔案，或一個 .wc3 神秘卡片"
@@ -1173,8 +1141,6 @@
 "with --rom-transfer: write and check every block, then end the session without booting" = "配合 --rom-transfer：寫入並校驗每個資料塊，然後結束工作階段而不啟動"
 "with --save-backup: keep a backup the link cut short here; the next one goes on from it" = "配合 --save-backup：在此處連結中斷前保留一份備份；下一次將從它繼續"
 "zstd-compress out payloads" = "對送出的承載資料進行 zstd 壓縮"
-
-# 高级选项：Let's Go 皮卡丘/伊布
 "1, 6, 11; code (default): the channel the link code puts a searching console on, the only one it joins on; auto: scan for the console's own network under our scene id and host on its channel" = "1、6、11；code（預設）：連線碼將搜尋中的主機置於的頻道，也是它唯一會加入的頻道；auto：在我們的場景 ID 下掃描主機自身的網路，並在其頻道上主持"
 "232-byte box structure for the next trade in the same session; repeatable, one per trade after the first" = "同一工作階段中下一次交換的 232 位元組盒子結構；可重複，第一次之後的每次交換各一個"
 "address our own clone announce to the peer alone. A real joiner addresses the first announce of a clone to the whole mesh (dest 0x0003), which is the default here" = "只把我們自己的克隆公告送往對端。真實加入者會把克隆的首則公告送往整個網格（dest 0x0003），這也是此處的預設值"
@@ -1241,8 +1207,6 @@
 "the player name our identity carries, the one the trade screen shows" = "我們身分所攜帶的玩家名，即交換畫面顯示的那個"
 "the trainer id pair written over the identity's" = "覆寫身分中自帶那一對的訓練家 ID 對"
 "write the peer's offered PB7 here" = "在此寫入對端提供的 PB7"
-
-# 高级选项：传说 Z-A
 "a 354-byte offer message to send once the streams are open. Repeatable, one per trade in the seat; the last serves every later trade" = "串流開啟後要送出的 354 位元組提議訊息。可重複，席位中的每次交換各一個；最後一個用於其後所有交換"
 "a file to write the moment a seat forms and again when it ends, so a watcher on the other side can act on the seat without a relay" = "在席位形成時以及結束時寫入的檔案，使另一側的監視程序無需中繼即可對該席位作出反應"
 "a searching console put both of its measured sessions on channel 6" = "搜尋中的主機將其兩個實測工作階段都置於頻道 6"
@@ -1287,6 +1251,7 @@
 "where the reference payloads (identity10.bin, selection.bin, ...) live; by default the ones pokeldn.za.reference ships" = "參考承載資料（identity10.bin、selection.bin、……）所在的位置；預設使用 pokeldn.za.reference 隨附的那些"
 "write the host's offered PA9 here; trade N > 1 writes FILE-N" = "在此寫入主機提供的 PA9；第 N 次交換（N > 1）寫入 FILE-N"
 "write the Pokemon the console picks here; trade N > 1 writes FILE-N. A preview, the console's cursor on its box, is not written" = "在此寫入主機選中的寶可夢；第 N 次交換（N > 1）寫入 FILE-N。預覽（主機游標在其盒子上的位置）不會被寫入"
+"alpha" = "頭目"
 "FireRed" = "火紅"
 "LeafGreen" = "葉綠"
 "Emerald" = "綠寶石"
@@ -1325,3 +1290,4 @@
 "Pokémon HOME Gift" = "寶可夢HOME禮物"
 "Ralts and Gardevoirite Gift" = "拉魯拉絲與沙奈朵進化石 禮物"
 "GO Park" = "GO 公園"
+"Shiny Yveltal Gift" = "異色伊裴爾塔爾 禮物"

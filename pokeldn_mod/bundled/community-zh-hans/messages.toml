@@ -1,6 +1,3 @@
-# POKELDN 界面简体中文语言包：模块内写死的英文文案（messages）
-
-"alpha" = "头目"
 "1 piece of clothing" = "1 件服装"
 "10 ANIV " = "10 ANIV"
 "10 ANIV Absol" = "10 ANIV 阿勃梭鲁"
@@ -476,17 +473,11 @@
 "Zarude, level 60" = "萨戮德，等级 60"
 "Zarude, level 70" = "萨戮德，等级 70"
 "Zeraora, level 100" = "捷拉奥拉，等级 100"
-
-# ---------------------------------------------------------------------------
-# 2026-11 补齐：火红/叶绿「游戏加速」与礼物分组、绿宝石与剑/盾新增文案
-# ---------------------------------------------------------------------------
-
-# 火红/叶绿：礼物分组与领取者
 "Event Pokemon" = "活动宝可梦"
 "10th Anniversary Pokemon" = "10 周年宝可梦"
 "Change a Pokemon" = "修改宝可梦"
 "Game changes" = "游戏改动"
-"More gifts" = "更多 礼物"
+"More gifts" = "更多礼物"
 "Read the save" = "读取存档"
 "Game boosts" = "游戏增益"
 "Wild battle" = "野生对战"
@@ -502,8 +493,6 @@
 "the player's house" = "玩家的家"
 "south of Pallet Town" = "真新镇南边"
 "Mom restores your boosts" = "妈妈恢复你的增益"
-
-# 火红/叶绿：游戏加速（Boosts）
 "Speed up the game" = "游戏加速"
 "x2, x3 or x4 in the overworld and in battle, and faster text." = "在大地图和对战中可切换 x2、x3 或 x4 倍速，并加快文本。"
 "Game speed" = "游戏速度"
@@ -553,8 +542,6 @@
 "Stand facing it and press A yourself. At its cry, touch no button: the game presses A by itself on a shiny frame and the battle starts. If the countdown passes 0, wait for the next one. Do not walk or battle first: a wild battle stops the presses until you send it again" = "面对它站立并自己按下 A。听到它的叫声后不要再按任何按键：游戏会在异色帧自动按下 A，战斗随即开始。若倒计时越过 0，请等待下一次。不要先走动或对战：野生对战会停止自动按键，直到你重新发送。"
 "Stand in front of it. Once the map shows after the recap, tap Up once to face it, then hold B. The game presses A by itself on a shiny frame; if the countdown passes 0 with nothing, keep holding B for the next one" = "站在它面前。回顾结束后地图出现时，向上点一次以面向它，然后按住 B。游戏会在异色帧自动按下 A；若倒计时越过 0 仍无结果，请继续按住 B 等待下一次。"
 ". This can take a few minutes" = "。这可能需要几分钟"
-
-# 火红/叶绿：礼物分组说明、代码礼物与表单
 "Receive it through Mystery Gift, then read the results in the Session log. Your save and Wonder Card are kept." = "通过神秘礼物接收，然后在会话日志中查看结果。你的存档和神秘卡片都会保留。"
 "Add at least one step to the gift." = "至少为礼物添加一个步骤。"
 "A MYSTERY GIFT arrived!" = "神秘礼物到了！"
@@ -566,16 +553,12 @@
 "Runs on the console while it receives, inside the Mystery Gift menu." = "在神秘礼物菜单中接收时，在主机上运行。"
 "Your ARM code, checked offline before it is sent" = "你的 ARM 代码，发送前会离线校验"
 "any cartridge; call no ROM address" = "任意卡带；不调用任何 ROM 地址"
-"The gift" = " 礼物"
-
-# 绿宝石：礼物分组与新提示
-"Official Emerald gifts" = "官方绿宝石 礼物"
+"The gift" = "礼物"
+"Official Emerald gifts" = "官方绿宝石礼物"
 "After the card is saved, talk to the delivery man on 2F of any Pokemon Center." = "在任意宝可梦中心的 2 楼与配送员交谈。"
 "Choose an Emerald preset." = "请选择一个绿宝石预设。"
-"Emerald gift" = "绿宝石 礼物"
+"Emerald gift" = "绿宝石礼物"
 "An Emerald Wonder Card." = "一张绿宝石神秘卡片。"
-
-# 剑/盾：服装、预设与校验提示
 "Pikachu uniform" = "皮卡丘套装"
 "Eevee uniform" = "伊布套装"
 "Tracksuit" = "运动服"
@@ -606,7 +589,7 @@
 "Leon's cap and tights, in the wardrobe." = "丹帝的帽子与紧身裤，放入衣柜。"
 "A gold studded backpack, in the wardrobe." = "金色铆钉背包，放入衣柜。"
 "The four Poke Ball Guy and Pokemon Quest tees." = "精灵球大叔与宝可梦探险寻宝的 4 件T恤。"
-"Sword/Shield gift" = "剑/盾 礼物"
+"Sword/Shield gift" = "剑/盾礼物"
 "Pokemon egg" = "宝可梦蛋"
 "The card id is 1 to 65535." = "卡片 ID 为 1 到 65535。"
 "The level is 0 to 100; 0 lets the game roll one." = "等级为 0 到 100；0 表示由游戏随机决定。"
@@ -625,8 +608,6 @@
 "a level the game rolls, shiny" = "等级由游戏随机决定，异色"
 "a level the game rolls, can Gigantamax" = "等级由游戏随机决定，可超极巨化"
 "a level the game rolls, shiny, can Gigantamax" = "等级由游戏随机决定，异色，可超极巨化"
-
-# 高级选项：共享启动器旗标（--online、--keys、--capture 等）
 "trade with a player far away: their console's offer is offered here, and each side confirms only once both consoles have (docs/online.md)" = "与远方的玩家交换：对方主机的报价会在这里提供，双方都收到报价后才各自确认（docs/online.md）"
 "the room both players enter; default the link code, and no code meets anyone else trading online without one" = "双方玩家进入的房间；默认使用连接码，不设码则会遇到其他同样无码在线交换的玩家"
 "the Switch's prod.keys; default keys_path from config/host.toml or host.local.toml" = "Switch 的 prod.keys；默认取 config/host.toml 或 host.local.toml 中的 keys_path"
@@ -643,8 +624,6 @@
 "after each trade, trade again and offer the Pokemon the console just sent, so one that evolves by trade evolves on the console; the player offers ours back (docs/architecture.md, Trade back)" = "每次交换后再交换一次，把主机刚发来的宝可梦提供给它，通信进化的宝可梦便会在主机上进化；对方玩家也会把我们的宝可梦还回来（docs/architecture.md，换回）"
 "the Mystery Gift card each --trade-offer was made from, in the same order: its key in PKHeX's event database (pokeldn.pokemon.Service.gift_events)" = "每个 --trade-offer 由哪张神秘礼物卡片生成，顺序一致：填它在 PKHeX 活动数据库中的键（pokeldn.pokemon.Service.gift_events）"
 "make each --gift-event card that gives the receiver's own trainer again for the console's save, during the trade: the console offers first, a Pokemon its save caught names the trainer, and ours goes up made for it; for any other, the trainer the console's session data names. Failing both, the offer goes as given, under the trainer from Settings (pokeldn.receiver_gift, docs/gift_simulated.md)" = "在交换过程中，把每张赠送接收方自己训练家的 --gift-event 卡片，针对主机的存档重新生成：主机先报价，其存档捕捉的宝可梦给出训练家，我们的报价按它定制；其余卡片则用主机会话数据给出的训练家。两者都失败时，报价按原样发出，使用设置中的训练家（pokeldn.receiver_gift，docs/gift_simulated.md）"
-
-# 高级选项：朱/紫 主持（sv-host / sv-raid-host）
 "advertise Violet's local communication id instead of Scarlet's" = "以紫的本地通信 ID 进行广播，而不是朱的"
 "advertise this local communication id" = "广播这个本地通信 ID"
 "the LDN scene: 4 for a Link Trade, 7 for a Tera Raid" = "LDN 场景：4 为连接交换，7 为太晶团体战"
@@ -702,8 +681,6 @@
 "the unlock stage the partners come from, which sets their pool, their level being four fifths of --raid-pokemon's; by default --raid-progress's, six stars for a black crystal or a seven-star event raid" = "队友来自的解锁阶段，决定可选池，其等级为 --raid-pokemon 的五分之四；默认取 --raid-progress，黑色结晶或七星活动团体战为六星"
 "serve the raid battle from this station with a plugin's battle server (NAME, or the first one loaded): the console and our Pokemon fight one battle; one console only; a failure hands the network over as without it (docs/sv_raid.md, Serving the battle)" = "用插件的对战服务器（NAME 或加载的第一个）从该站点主持团体战对战：主机与我们的宝可梦打一场；仅限一台主机；失败时按未指定处理，交出网络（docs/sv_raid.md，主持对战）"
 "PROTO:PORT:HEX, a reliable data message to send once the console has joined (host seq 1 on that port, INITIALIZED); repeatable" = "PROTO:PORT:HEX，主机加入后发送的可靠数据消息（该端口上主机序号为 1，INITIALIZED）；可重复"
-
-# 高级选项：朱/紫 加入（sv-join / sv-raid-join / sv-circle-join）
 "join only a console searching with this Link Code; empty takes any" = "只加入以此连接码搜索的主机；留空则接受任意"
 "local communication id to join, hex; default is either cartridge's" = "要加入的本地通信 ID，十六进制；默认为任一卡带的 ID"
 "join an emulated console over the LAN through ldn_mitm instead of the radio: no root, no phy, no prod.keys" = "通过 ldn_mitm 经局域网加入一台模拟主机，而不是走无线网卡：无需 root、phy 或 prod.keys"
@@ -779,9 +756,6 @@
 "send to the host's address instead of the LDN broadcast address. Both retail stations broadcast every Pia packet (sv11), and a broadcast needs no ARP resolution of the peer" = "发送到主机地址而不是 LDN 广播地址。两台零售站点都会广播每个 Pia 数据包（sv11），广播无需对端的 ARP 解析"
 "print the RTT traffic too" = "也打印 RTT 流量"
 "with --union-circle: print each circle message we send and each step of the area search too; the --capture file keeps the steps either way" = "配合 --union-circle：也打印我们发送的每条圆环消息和区域搜索的每一步；无论是否打印，--capture 文件都会记录这些步骤"
-
-# 高级选项：其他游戏
-# 高级选项：剑/盾（Sword/Shield）
 "`ping` content N's 10000-base holder at the 0x84 snapshot ack, before either side offers. The console's box send is gated on a ready bool at content+0x4c that only `0x010ce040` sets, on a zero result code; until then every command the game tries to send is parked in content+0x48. A parked command that does not match the next one sets the error byte +0x4d, and `0x010c9bb0` turns that into trade state 9: abort, with nothing on the application layer" = "在 0x84 快照确认时向 content N 的 10000 基址 holder 发送 `ping`，早于任何一方的报价。主机的盒子发送受 content+0x4c 处一个 ready 布尔量控制，只有 `0x010ce040` 会在结果码为零时置位；在此之前，游戏尝试发送的每条命令都停在 content+0x48。停驻的命令若与下一条不匹配，就会置位错误字节 +0x4d，`0x010c9bb0` 会把它变成交换状态 9：中止，应用层没有任何动作"
 "0 is accepted" = "0 会被接受"
 "0 makes the game roll one" = "0 会让游戏随机生成一个"
@@ -956,8 +930,6 @@
 "write the PK8 the console offers to this file; trade N > 1 writes FILE-N" = "把主机提供的 PK8 写入此文件；交换 N > 1 时写入 FILE-N"
 "write the PK8 we will offer to this file, before the radio is touched" = "在触碰无线之前，把我们将要提供的 PK8 写入此文件"
 "write the record and its fragments here and exit" = "在此写入记录及其分片，然后退出"
-
-# 高级选项：钻石/珍珠（BDSP）
 "1 against an expected 0 is a guaranteed 'version is too high'" = "1 与预期的 0 相比，必定得到「version is too high」"
 "3 is French" = "3 为法语"
 "a comma-separated list of ids to probe instead" = "改为探测的 id 列表，以逗号分隔"
@@ -1042,8 +1014,6 @@
 "where to write the Pokemon the console offers; trade N > 1 writes FILE-N" = "写出主机所提供宝可梦的路径；交换 N > 1 时写出 FILE-N"
 "with --match-wait, ALSO send NetDataIsMatchWaitData{1} every S seconds for the whole hold (0 disables, leaving the answer-on-request). The console requests 0x23 once, at t=8.4-9.4, and the player reaches the trade option in the Y menu long after that" = "配合 --match-wait 时，在整个保持期间【也】每 S 秒发送 NetDataIsMatchWaitData{1}（0 表示禁用，仅保留按请求应答）。主机只在 t=8.4-9.4 请求一次 0x23，而玩家要很久之后才会在 Y 菜单中进入交换选项。"
 "write the Pokemon the console offers in trade N to PREFIX_N.pb8" = "把第 N 次交换中主机提供的宝可梦写入 PREFIX_N.pb8"
-
-# 高级选项：传说阿尔宙斯（Legends Arceus）
 "0 male, 1 female: the gender in our data exchange record; its look follows" = "0 为雄性，1 为雌性：我方数据交换记录中的性别；其外观随之变化"
 "0 male, 1 female: the gender in that record, whose look follows it" = "0 为雄性，1 为雌性：该记录中的性别，其外观随之而定"
 "act as the player too: offer once the host shows, confirm once it offers, then selector 7; without it the console's player leads" = "也扮演玩家：房主出现后即提供，其提供后即确认，然后选择器 7；若不用此选项，则由主机的玩家主导"
@@ -1107,8 +1077,6 @@
 "write every record the console shows or offers to this directory, one file per distinct record, named by species and nickname" = "把主机显示或提供的每个记录写入此目录，每个不同记录一个文件，按物种和昵称命名"
 "write the record the console traded to this file" = "把主机交换出去的记录写入此文件"
 "write the record the console traded to this file, -N before the extension for trade N above 1" = "把主机交换出去的记录写入此文件，第 N 次交换（N 大于 1）时在扩展名前加 -N"
-
-# 高级选项：火红/叶绿（FRLG）
 "(live) override the RFU connection id (hex, e.g. 7036) sent in the emulator connect ('C') frame. Default: a random nonzero id - any nonzero value works. --parent-pid is a deprecated alias." = "（联机）覆盖模拟器连接（「C」）帧中发送的 RFU 连接 ID（十六进制，例如 7036）。默认：随机的非零 ID——任何非零值均可。--parent-pid 是已弃用的别名。"
 "0-based host party slot offered for one trade (default: 1)" = "单次交换所提供的队伍栏位，从 0 开始计数（默认：1）"
 "a complete FRLG .pokegift file, or a .wc3 Wonder Card" = "完整的 FRLG .pokegift 文件，或一个 .wc3 神秘卡片"
@@ -1173,8 +1141,6 @@
 "with --rom-transfer: write and check every block, then end the session without booting" = "配合 --rom-transfer：写入并校验每个数据块，然后结束会话而不启动"
 "with --save-backup: keep a backup the link cut short here; the next one goes on from it" = "配合 --save-backup：在此处链路中断前保留一份备份；下一次将从它继续"
 "zstd-compress out payloads" = "对发出的负载进行 zstd 压缩"
-
-# 高级选项：Let's Go 皮卡丘/伊布
 "1, 6, 11; code (default): the channel the link code puts a searching console on, the only one it joins on; auto: scan for the console's own network under our scene id and host on its channel" = "1、6、11；code（默认）：连接码将搜索中的主机置于的频道，也是它唯一会加入的频道；auto：在我们的场景 ID 下扫描主机自身的网络，并在其频道上主持"
 "232-byte box structure for the next trade in the same session; repeatable, one per trade after the first" = "同一会话中下一次交换的 232 字节箱子结构；可重复，第一次之后的每次交换各一个"
 "address our own clone announce to the peer alone. A real joiner addresses the first announce of a clone to the whole mesh (dest 0x0003), which is the default here" = "只把我们自己的克隆公告发往对端。真实加入者会把克隆的首次公告发往整个网格（dest 0x0003），这也是此处的默认值"
@@ -1241,8 +1207,6 @@
 "the player name our identity carries, the one the trade screen shows" = "我们身份所携带的玩家名，即交换画面显示的那个"
 "the trainer id pair written over the identity's" = "覆盖身份中自带那一对的训练家 ID 对"
 "write the peer's offered PB7 here" = "在此写入对端提供的 PB7"
-
-# 高级选项：传说 Z-A
 "a 354-byte offer message to send once the streams are open. Repeatable, one per trade in the seat; the last serves every later trade" = "流打开后要发送的 354 字节提议消息。可重复，席位中的每次交换各一个；最后一个用于其后所有交换"
 "a file to write the moment a seat forms and again when it ends, so a watcher on the other side can act on the seat without a relay" = "在席位形成时以及结束时写入的文件，使另一侧的监视程序无需中继即可对该席位作出反应"
 "a searching console put both of its measured sessions on channel 6" = "搜索中的主机将其两个实测会话都置于频道 6"
@@ -1287,6 +1251,7 @@
 "where the reference payloads (identity10.bin, selection.bin, ...) live; by default the ones pokeldn.za.reference ships" = "参考负载（identity10.bin、selection.bin、……）所在的位置；默认使用 pokeldn.za.reference 随附的那些"
 "write the host's offered PA9 here; trade N > 1 writes FILE-N" = "在此写入主机提供的 PA9；第 N 次交换（N > 1）写入 FILE-N"
 "write the Pokemon the console picks here; trade N > 1 writes FILE-N. A preview, the console's cursor on its box, is not written" = "在此写入主机选中的宝可梦；第 N 次交换（N > 1）写入 FILE-N。预览（主机光标在其箱子上的位置）不会被写入"
+"alpha" = "头目"
 "Alex’s Dragapult Gift" = "Alex的多龙巴鲁托礼物"
 "Annihilape" = "弃世猴"
 "Armarouge" = "红莲铠骑"
@@ -1480,6 +1445,7 @@
 "Shiny Toxtricity Gift" = "异色颤弦蝾螈 礼物"
 "Shiny Wo-Chien Gift" = "异色古简蜗 礼物"
 "Shiny Xerneas Gift" = "异色哲尔尼亚斯 礼物"
+"Shiny Yveltal Gift" = "异色伊裴尔塔尔 礼物"
 "Shiny Zacian Gift" = "异色苍响 礼物"
 "Shiny Zamazenta Gift" = "异色藏玛然特 礼物"
 "Shiny Zapdos Gift" = "异色闪电鸟 礼物"
@@ -1563,7 +1529,6 @@
 "Violet" = "紫"
 "Legends Z-A" = "传说 Z-A"
 "GO Park" = "GO \u516c\u56ed"
-# 2026-12-06 补充：火红/叶绿礼物页的动态句子与 GBA 卡片说明
 "GameCube & Bonus Disc" = "GameCube 与特典光盘"
 "Delivered straight to your party when the card is saved. Make sure you have a free slot." = "保存卡片后直接送入你的队伍，请确保队伍有空位。"
 "Pokemon Box Swablu egg" = "宝可梦盒子 青绵鸟蛋"
@@ -1592,7 +1557,6 @@
 "The ferry to Faraway Island, where Mew waits." = "前往边境小岛的船票，梦幻在那里等待。"
 "Altering Cave rumor" = "变化洞窟的传闻"
 "Rare Pokemon appear in the Altering Cave on Route 103." = "103 号道路的变化洞窟会出现稀有宝可梦。"
-
 "DUKING Plusle" = "DUKING 正电拍拍"
 "XD Eevee" = "XD 伊布"
 "XD Chikorita" = "XD 菊草叶"
@@ -1603,9 +1567,6 @@
 "SAPHIRE Zigzagoon" = "SAPHIRE 蛇纹熊"
 "Aurora Ticket" = "极光船票"
 "Mystic Ticket" = "神秘船票"
-
-
-# 2026-12-06 补充：卡带标签（版本 + 语言）
 "FireRed (French)" = "火红（法语）"
 "LeafGreen (French)" = "叶绿（法语）"
 "FireRed (English)" = "火红（英语）"
@@ -1618,8 +1579,6 @@
 "LeafGreen (Italian)" = "叶绿（意大利语）"
 "FireRed (Japanese)" = "火红（日语）"
 "LeafGreen (Japanese)" = "叶绿（日语）"
-
-# 2026-12-06 补充：太晶团体战 NPC 伙伴的推荐理由（短句 + 长句）
 "Intimidate on each respawn cuts Attack" = "每次重新上场都用威吓降低攻击"
 "Intimidate cuts the boss's Attack on every respawn; Leer lowers its Defense" = "每次重新上场都用威吓降低首领攻击；瞪眼再降防御"
 "Safeguard blocks status; terrain heals" = "神秘守护挡异常状态；青草场地回血"
@@ -1640,7 +1599,6 @@
 "Life Dew heals the whole team; seven-star solo guides ask for it, often with Bellibolt" = "生命水滴给全队回血；七星单刷攻略常点名它，多与电肚蛙搭配"
 "Leer cuts Defense; Ice Punch can freeze" = "瞪眼降防御；冰冻拳能冰冻"
 "Leer lowers the boss's Defense before its shield goes up; Ice Punch can freeze" = "在首领开盾前用瞪眼降防御；冰冻拳可以冰冻"
-
 "Finale" = "终章"
 "Monthly Default" = "每月默认"
 "Crown Tundra Legends Event" = "王冠雪原传说活动"
