@@ -3144,3 +3144,28 @@ def test_a_new_trade_starts_at_full_friendship(monkeypatch):
     picker._pick(SimpleNamespace(control=SimpleNamespace(value="25")))
     assert picker.options.chosen["friendship"] == 255
     assert picker.value["options"]["friendship"] == 255
+
+
+def test_the_reward_boss_finder_lists_the_bosses_that_give_an_item(monkeypatch):
+    """Max Raid (Host), Sword/Shield: an item lists its bosses at the highest star rating first, the
+    others one click away; the name filter narrows them; a pick hands back the boss and the item."""
+    import flet as ft
+    from gui.views import reward_boss
+    from pokeldn.swsh import raid
+    monkeypatch.setattr(reward_boss, "NamePicker", lambda *a, **kw: SimpleNamespace(control=ft.Container()))
+    monkeypatch.setattr(reward_boss.threading, "Thread", lambda **kw: SimpleNamespace(start=lambda: None))
+    picked, popped = [], []
+    app = SimpleNamespace(ui=lambda fn: fn(), page=SimpleNamespace(pop_dialog=lambda: popped.append(1)))
+    finder = reward_boss.RewardBossFinder(app, lambda *m: picked.append(m))
+    finder.names = {6: "Charizard", 25: "Pikachu"}
+    finder._item("795")
+    top = max(b[3] for b in raid.reward_bosses(795))
+    assert finder.rank == top and finder.list.controls
+    assert finder.ranks.content is not None             # several star ratings: a switcher
+    assert finder.filter.visible                        # a long list: a name filter
+    finder._filter(SimpleNamespace(control=SimpleNamespace(value="chariz")))
+    assert len(finder.list.controls) == 2               # Charizard and Gigantamax Charizard
+    finder.list.controls[0].on_click(None)
+    assert popped and picked == [(6, 0, False, top, None, "", 795)]
+    finder._item("1606")                                # Ability Patch: no base den gives it
+    assert not finder.list.controls and "No boss" in finder.status.value

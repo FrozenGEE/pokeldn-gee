@@ -35,6 +35,7 @@ from gui.views.raid_seed import RaidSeedPicker
 from gui.views.lair_seed import LairSeedPicker
 from gui.views import rewards
 from gui.views.rewards import RewardPicker
+from gui.views.reward_boss import RewardBossFinder
 from gui.views.gifts import GiftBuilder
 from gui.views.board_screen import BoardScreen
 from gui.views.library import LibraryCard
@@ -50,7 +51,9 @@ RETRY_DELAY, RETRIES = 15, 3   # Settings, Retry failed trades: the wait before 
 # The Tera Raid host's event fields (pokeldn/app/catalog.py) and the context fields an event narrows.
 RAID_EVENT, RAID_DEN, RAID_CATCH = "--raid-event", "--raid-event-group", "--raid-catch-normal"
 SETTLE_S = 0.25   # a pause in typing that saves the settings and redraws the session panel
-REWARD_DEN_KEYS = ("--raid-boss", "--raid-gigantamax")   # a Max Raid's den follows its boss
+RAID_BOSS, GIGANTAMAX, EVENT_BOSS, REWARDS = "--raid-boss", "--raid-gigantamax", "--raid-version", "--raid-reward"
+REWARD_DEN_KEYS = (RAID_BOSS, GIGANTAMAX)   # a Max Raid's den follows its boss
+WANTED_REWARD = "#wanted-reward"            # the finder's last item, offered again when it reopens
 
 # A raid page opens on this Pokemon until the player picks another: level 100 (a five-star Max Raid),
 # no move but Splash, so the first raid a host tries cannot go wrong. It is the Max Raid Boss only:
@@ -284,6 +287,36 @@ class GamesView:
             self.values[FOLDED] = self.values.pop(RAID_EVENT)
         self.redraw()
 
+    # Max Raid (Host), Sword/Shield: a boss found by its reward
+
+    def reward_finder(self, field: Field) -> ft.Control | None:
+        """The boss card's "Find by reward", on a Sword/Shield Max Raid host's boss or event boss."""
+        if self.tool.key not in command.SWSH_RAID_HOSTS or field.key not in (RAID_BOSS, EVENT_BOSS):
+            return None
+        return t.pill_button(tr('games.find_by_reward', 'Find by reward'),
+                             lambda _e: RewardBossFinder(self.app, self.pick_reward_boss, self.raid_event(),
+                                                         self.values.get(WANTED_REWARD, "")).open(),
+                             tooltip=tr('games.find_by_reward_tip', 'Find the bosses whose den gives an item'))
+
+    def pick_reward_boss(self, species, form, gigantamax, rank, count, event_key, item) -> None:
+        """Hosts the boss the finder picked, with `item` among the rewards its den accepts."""
+        row = swsh_raid.hosted_row(species, form, gigantamax)
+        rows = command.value_of(next(f for f in self.tool.fields if f.key == REWARDS), self.values)
+        self.values[REWARDS] = raid_rewards.with_wanted(
+            rows if isinstance(rows, list) else [], swsh_raid.reward_choices(row, rank),
+            swsh_raid.den_rewards(row, rank), item, count)
+        self.values[WANTED_REWARD] = str(item)
+        if event_key:
+            self.values[EVENT_BOSS] = event_key
+            self.redraw()
+            return
+        self.values[RAID_BOSS] = {"species": species, "level": str(swsh_raid.rank_level(rank)),
+                                  "options": {"form": form} if form else {}}
+        self.values[GIGANTAMAX] = bool(gigantamax)
+        self.redraw()
+        if getattr(self, "boss_picker", None) is not None:
+            self.boss_picker.build()
+
     # NPC partners
 
     def show_raid_partners(self, unfolded: bool) -> None:
@@ -450,7 +483,7 @@ class GamesView:
         self.select(self.game, self.tool)
 
     def render_body(self) -> None:
-        self.raid_partners = self.reward_picker = None
+        self.raid_partners = self.reward_picker = self.boss_picker = None
         self.sprite_pool.sweep()
         self.show_run_cards(update=False)
         if self.tool.unavailable:
@@ -542,7 +575,7 @@ class GamesView:
                 out.append(t.card(item.label, control, self.description(item), trailing=self.reward_picker.clear))
             elif kind == "field":
                 out.append(t.card(item.label, self.input(item), self.description(item),
-                                  trailing=self.species_sprite([item])))
+                                  trailing=self.species_sprite([item]) or self.reward_finder(item)))
             else:
                 fields = groups[item]
                 sprite = self.species_sprite(fields)

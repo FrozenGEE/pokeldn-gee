@@ -1564,6 +1564,8 @@ static partial class Program
                     {
 
                         var rolled = convertible.ConvertToPKM(trainer, criteria);
+                        if (convertible is MysteryGift gift)
+                            ApplyGiftFixes(gift, rolled);
 
 
                         if (rolled is PK3 unown && convertible is EncounterSlot3 { Species: (ushort)PKHeX.Core.Species.Unown } tanoby)
@@ -2438,7 +2440,11 @@ static partial class Program
 
                         && convertible.ConvertToPKM(trainer) is var pk && pk.GetType() == blank.GetType())
 
-                        return pk;
+                        {
+                            if (convertible is MysteryGift gift)
+                                ApplyGiftFixes(gift, pk);
+                            return pk;
+                        }
 
                 return null;
 
@@ -4490,9 +4496,7 @@ static partial class Program
 
             {
 
-                var key = $"{gift.CardID:0000}-{gift.Species}-{gift.Form}"
-
-                          + (gift is ITeraTypeReadOnly tera ? $"-{(int)tera.TeraType}" : "");
+                var key = GiftKey(gift);
 
                 if (seen.Add(key))
 
@@ -4504,7 +4508,10 @@ static partial class Program
 
 
 
-        // The day a card's distribution opened, where PKHeX holds it.
+        static string GiftKey(MysteryGift gift) => $"{gift.CardID:0000}-{gift.Species}-{gift.Form}"
+                                                   + (gift is ITeraTypeReadOnly tera ? $"-{(int)tera.TeraType}" : "");
+
+        // The day a card's distribution opened, where PKHeX holds it or GiftDates does.
 
         static DateOnly? GiftDate(MysteryGift gift)
 
@@ -4532,7 +4539,9 @@ static partial class Program
 
             };
 
-            return known && window.Start.Year > 1 ? window.Start : null;
+            if (known && window.Start.Year > 1)
+                return window.Start;
+            return GiftDates.Opened(gift, GiftKey(gift));
 
         }
 
@@ -5562,7 +5571,7 @@ static partial class Program
 
                     pk = gift.ConvertToPKM(receiver, EncounterCriteria.Unrestricted);
 
-                    SetHomeIVs(gift, pk);
+                    ApplyGiftFixes(gift, pk);
 
                     la = MendGift(pk, receiver);
 
@@ -5579,6 +5588,18 @@ static partial class Program
         }
 
 
+
+        static void ApplyGiftFixes(MysteryGift gift, PKM pk)
+        {
+            // PKHeX dates a card it holds no window for today.
+            if (GiftDates.Opened(gift, GiftKey(gift)) is { } opened)
+            {
+                pk.MetDate = opened;
+                if (pk is PB7 pb7)
+                    pb7.ReceivedDate = opened;
+            }
+            SetHomeIVs(gift, pk);
+        }
 
         // HOME's Legends Z-A starters (cards 9031-9033) have three perfect IVs and 20 in the rest, as PKHeX's check expects
 

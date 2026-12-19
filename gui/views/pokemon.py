@@ -842,6 +842,10 @@ class PokemonPicker:
 
 
 
+    def build(self) -> None:
+        """Builds what the form holds, as the Build button does."""
+        self._build(None)
+
     def _build(self, e) -> None:
 
         if not self.value.get("species"):
