@@ -122,9 +122,8 @@ def _args(field: Field, value, tool: Tool, receiver_owns: bool = False) -> list[
             item = 0
         out = ["--dex-item", str(item)] if item else []
         try:
-            ball = int(state.get("ball") or 0)
-            if ball > 0:
-                out += ["--dex-ball", str(ball)]
+            ball = int(state.get("ball") or -1)
+            out += ["--dex-ball", str(ball if ball > 0 else -1)]
         except (TypeError, ValueError):
             pass
         alpha = str(state.get("alpha") or "random")

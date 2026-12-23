@@ -12,6 +12,7 @@ from pokeldn.app.dex_items import (
     DEFAULT_DEX_HELD_ITEM,
     DEX_HELD_ITEM_IDS,
     DEX_HELD_ITEM_ORDER,
+    DEX_ZA_BALL_IDS,
     RANDOM_DEX_HELD_ITEM,
 )
 from pokeldn.app.dex_progress import target_units
@@ -101,7 +102,7 @@ class ItemQueue:
                 "marks": _marks_state(value.get("marks")),
                 "gender": str(value.get("gender") or "male"),
                 "shiny": bool(value.get("shiny")),
-                "ball": int(value.get("ball") or 0),
+                "ball": int(value.get("ball") or 0) if int(value.get("ball") or 0) > 0 else -1,
                 "gender_diff": bool(value.get("gender_diff")),
                 "multi_form": bool(value.get("multi_form")),
             }
@@ -110,7 +111,7 @@ class ItemQueue:
                 "item": int((value[0] or {}).get("item") or 0) if value else 0, "next": 1,
                 "alpha": "no", "size": "", "six": False, "level": "random",
                 "size_mode": "random",
-                "marks": "random", "gender": "male", "shiny": False, "ball": 0,
+                "marks": "random", "gender": "male", "shiny": False, "ball": -1,
                 "gender_diff": False, "multi_form": False,
             }
         else:
@@ -118,7 +119,7 @@ class ItemQueue:
                 "item": 0, "next": 1, "alpha": "no", "size": "", "six": False,
                 "size_mode": "random",
                 "level": "random", "marks": "random", "gender": "male", "shiny": False,
-                "ball": 0, "gender_diff": False, "multi_form": False,
+                "ball": -1, "gender_diff": False, "multi_form": False,
             }
         if state["alpha"] not in ("yes", "no"):
             state["alpha"] = "no"
@@ -151,7 +152,10 @@ class ItemQueue:
         except Exception:
             self.names = []
         try:
-            self.ball_names = SERVICE.names(game, "balls") or []
+            self.ball_names = [
+                n for n in (SERVICE.names(game, "balls") or [])
+                if int(n.get("id") or 0) in DEX_ZA_BALL_IDS
+            ]
         except Exception:
             self.ball_names = []
         by_id = {int(n.get("id") or 0): n for n in self.names
@@ -251,11 +255,11 @@ class ItemQueue:
             "yes" if state["shiny"] else "no", self._shiny_changed)
         self.gender_diff_field = _Toggle(state["gender_diff"], self._gender_diff_changed)
         self.multi_form_field = _Toggle(state["multi_form"], self._multi_form_changed)
-        ball_options = [("", tr("pokemon.default", "Default"))] + [
+        ball_options = [("random", tr("pokemon.dex_random", "Random"))] + [
             (str(n["id"]), n["name"]) for n in self.ball_names
         ]
         self.ball_field = t.dropdown(
-            ball_options, str(state["ball"]) if state["ball"] else "",
+            ball_options, str(state["ball"]) if state["ball"] > 0 else "random",
             on_select=self._ball_changed, menu_height=320)
         self._ball_icons = icon_choices(getattr(self, "app", None), self.ball_field,
                                         self.ball_names)
@@ -430,11 +434,12 @@ class ItemQueue:
 
     def _ball_changed(self, ev) -> None:
         try:
-            self.state["ball"] = int(ev.control.value or 0)
+            picked = int(ev.control.value or 0)
+            self.state["ball"] = picked if picked > 0 else -1
         except (TypeError, ValueError):
-            self.state["ball"] = 0
+            self.state["ball"] = -1
         if self._ball_icons:
-            self._ball_icons(str(self.state["ball"]))
+            self._ball_icons(str(self.state["ball"]) if self.state["ball"] > 0 else "")
         self.on_change(self.state)
 
     def _units_for(self, data, gender_diff, multi_form, gender_choice):

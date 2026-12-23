@@ -27,6 +27,7 @@ from pokeldn import for_receiver, trade_back
 from pokeldn.app.dex_items import (
     DEFAULT_DEX_HELD_ITEM,
     DEX_HELD_ITEM_IDS,
+    DEX_ZA_BALL_IDS,
     EVERSTONE_ITEM_ID,
     GENDER_DIFF_SPECIES,
     RANDOM_DEX_HELD_ITEM,
@@ -72,8 +73,8 @@ def build_parser():
     ap.add_argument("--dex-item", type=int, default=DEFAULT_DEX_HELD_ITEM,
                     help="held item id for every Z-A Pokedex carrier (-1: random from the "
                          "Pokedex exchange pool; 0 none; default Hyper Babiri Berry)")
-    ap.add_argument("--dex-ball", type=int, default=0,
-                    help="ball id for every Z-A Pokedex carrier (0: default for the encounter)")
+    ap.add_argument("--dex-ball", type=int, default=-1,
+                    help="ball id for every Z-A Pokedex carrier (-1/0: random legal ball; default random)")
     ap.add_argument("--dex-alpha", choices=("random", "yes", "no"), default="random",
                     help="Alpha preference for every carrier (random by default)")
     ap.add_argument("--dex-size", type=int, default=None,
@@ -176,8 +177,8 @@ def main(argv=None):
     if (args.dex_item not in (0, RANDOM_DEX_HELD_ITEM)
             and args.dex_item not in DEX_HELD_ITEM_IDS):
         ap.error("--dex-item is not in the Pokedex exchange held-item pool")
-    if args.dex_ball < 0:
-        ap.error("--dex-ball is a positive item id")
+    if args.dex_ball not in (-1, 0) and args.dex_ball not in DEX_ZA_BALL_IDS:
+        ap.error("--dex-ball is not a ball available in Z-A")
     if args.trade_dex:
         if args.online or args.trade_back:
             ap.error("--trade-dex cannot be used with --online or --trade-back")
@@ -241,7 +242,9 @@ def main(argv=None):
 
         def carrier_options(form, item, alpha=None, gender_value=_keep_gender):
             opts = {"form": form, "held_item": item}
-            if args.dex_ball:
+            if args.dex_ball in (-1, 0):
+                opts["random_ball"] = True
+            else:
                 opts["ball"] = int(args.dex_ball)
             if alpha is not None:
                 opts["alpha"] = alpha

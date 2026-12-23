@@ -29,6 +29,9 @@ RANDOM_DEX_HELD_ITEM = -1
 # Bottle Caps and Big Nugget last.
 DEX_BALL_ITEM_IDS = (492, 493, 494, 495, 496, 497, 498, 1)
 DEX_SPECIAL_ITEM_IDS = (795, 796, 581)
+# Balls that exist in Z-A: the 25 ordinary balls, excluding Cherish Ball (16)
+# and the Legends: Arceus / older-generation balls (27+).
+DEX_ZA_BALL_IDS = tuple(range(1, 16)) + tuple(range(17, 27))
 # Sweet/Sour maxima from the Serebii Ansha's Donuts table, highest first
 # (ties broken by Sweet + Sour).  The remaining berries, whose useful flavors
 # are Spicy/Bitter/Fresh, stay at the end.

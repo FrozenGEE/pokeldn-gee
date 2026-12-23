@@ -1799,15 +1799,33 @@ static partial class Program
 
                             : wish;
 
-                        applied.Apply(pk);
+                        var effective = applied;
 
-                        var la = Mend(pk, evolved, encounter, trainer, wish);
+                        if (applied.RandomBall is true)
+
+                        {
+
+                            Span<Ball> legal = stackalloc Ball[BallApplicator.MaxBallSpanAlloc];
+
+                            var count = BallApplicator.GetLegalBalls(legal, pk, encounter);
+
+                            effective = count > 0
+
+                                ? applied with { Ball = (byte)legal[Random.Shared.Next(count)], RandomBall = null }
+
+                                : applied with { RandomBall = null };
+
+                        }
+
+                        effective.Apply(pk);
+
+                        var la = Mend(pk, evolved, encounter, trainer, effective);
 
                         if (evolved || pk.CurrentLevel > built.CurrentLevel)
 
                             (pk, la) = Learned(pk, la, encounter, wish, game.Versions[0]);
 
-                        var unmet = applied.Unmet(pk, strings);
+                        var unmet = effective.Unmet(pk, strings);
 
                         if (Accepted(pk, la) && unmet is null)
 
@@ -6482,7 +6500,9 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
 
             bool? Gigantamax, byte? DynamaxLevel, byte? Tera, byte? Size = null, bool? Egg = null,
 
-            int[]? Markings = null, byte? Weight = null, byte? HandlingFriendship = null)
+            int[]? Markings = null, byte? Weight = null, byte? HandlingFriendship = null,
+
+            bool? RandomBall = null)
 
 {
 
@@ -6578,7 +6598,7 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
 
             (byte?)Number("size"), (bool?)o?["egg"], ReadMarkings(o), (byte?)Number("weight"),
 
-            (byte?)Number("handling_friendship"));
+            (byte?)Number("handling_friendship"), (bool?)o?["random_ball"]);
 
     }
 
