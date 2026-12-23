@@ -1674,6 +1674,8 @@ Packaging traps:
 
 
 
+- A macOS build targets macOS 12: `scripts/check_app.py` refuses a binary that needs a newer one. Homebrew's
+  Python does; build with python.org's or uv's.
 - Trimming disables reflection JSON; `JsonSerializerIsReflectionEnabledByDefault` restores it. A
 
   `DynamicDependency` keeps PKHeX.Core's Gen 3 event table.

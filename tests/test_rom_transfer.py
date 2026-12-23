@@ -292,6 +292,27 @@ def test_the_encoder_runs_as_a_child_of_the_app_and_gives_what_the_inline_one_gi
     assert result == rom_transfer._worker_encode(*job)
 
 
+def test_the_matches_read_from_liblzma_rebuild_the_data_and_make_a_smaller_stream():
+    from pokeldn.frlg.gift import rom_lzma
+    rng = random.Random(9)
+    words = [rng.randbytes(rng.randrange(2, 14)) for _ in range(300)]
+    data = b"".join(rng.choice(words) for _ in range(12000))
+    data = data[:len(data) // 4096 * 4096]
+    covered = 0
+    for at, n, dist in rom_lzma._parse(data):
+        for i in range(at, at + n):
+            assert data[i] == data[i - dist - 1]
+        covered += n
+    assert covered > len(data) * 0.9
+    blocks = rom_transfer.blocks_of(data)
+    job = (bytes(rom_transfer.BLOCKS * 4096), [False] * rom_transfer.BLOCKS, dict(enumerate(blocks)), range(len(blocks) - 1, -1, -1), {})
+    size = sum(len(c[2]) for c in rom_lzma.Stream(*job).chunks())
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rom_lzma, "lzma", None)
+        greedy = sum(len(c[2]) for c in rom_lzma.Stream(*job).chunks())
+    assert size < greedy * 0.97
+
+
 def test_with_no_cartridge_the_stream_is_lzma_all_the_same():
     """An empty base: LZMA that names no block of the console's copy."""
     sent = []
@@ -314,6 +335,39 @@ def test_more_live_blocks_than_english_firered_has_still_decode_and_boot():
     client = run(server, old)
     assert server.outcome == "booted" and client.rebooted
     assert rom_of(client) == new_copy.ljust(len(rom_of(client)), b"\xff")
+
+
+def test_a_cut_stream_leaves_the_way_back_to_mystery_gift_and_the_next_one_finishes():
+    """The blocks the title and menus read stay the cartridge's own until the boot, wherever the cut falls."""
+    back = {"BPRF": {7, 8, 41}}
+    seen = []
+    first = rom_transfer.RomTransferServer(NEW, live={"BPRF": LIVE}, back=back, base=OLD, encoder_process=False,
+                                           progress=lambda d, n: seen.append(d))
+    client = run(first, OLD, stop=lambda: bool(seen) and seen[-1] >= 20)
+    rom = rom_of(client)
+    old = OLD.ljust(len(rom), b"\xff")
+    assert first.outcome is None and first.comes_back
+    for n in LIVE | back["BPRF"]:
+        assert rom[n * 4096:(n + 1) * 4096] == old[n * 4096:(n + 1) * 4096], n
+    second = rom_transfer.RomTransferServer(NEW, live={"BPRF": LIVE}, back=back, base=OLD, encoder_process=False)
+    client = run(second, rom)
+    assert second.outcome == "booted" and client.rebooted
+    assert rom_of(client) == NEW_COPY.ljust(len(rom), b"\xff")
+
+
+@pytest.mark.parametrize("code", sorted(rom_transfer.live_blocks()))
+def test_every_cartridge_stages_its_way_back_beside_emerald(code):
+    blocks = 3645                                            # the Emerald Switch build
+    moved = set(rom_transfer.live_blocks()[code]) | set(rom_transfer.return_blocks()[code])
+    staged = [n for n in moved if n < blocks]
+    assert len(staged) <= rom_transfer.MAX_STAGED
+    rom_transfer.staging_start(len(staged), blocks, moved | rom_transfer.RESERVED)
+
+
+def test_an_image_with_no_room_for_the_way_back_keeps_the_live_blocks_alone():
+    server = rom_transfer.RomTransferServer(NEW, live=LIVE, back={"BPRF": range(rom_transfer.BLOCKS)})
+    server._keep_the_way_back("BPRF")
+    assert server.live == LIVE and not server.comes_back
 
 
 def test_a_block_of_zeros_over_a_block_of_ff_is_written():

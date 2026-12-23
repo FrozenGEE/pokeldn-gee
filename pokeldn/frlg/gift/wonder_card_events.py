@@ -33,6 +33,7 @@ from pokeldn.frlg.gift.gift_composer import (
     build_draw_count_script,
     build_seed_rate_script,
     build_seed_read_script,
+    build_ask_script, build_switch_script,
     build_bound_script,
     build_talk_script,
 )
@@ -1095,6 +1096,165 @@ RESIDENT_SAVE_GIFT = WonderGift(
 )
 RESIDENT_SAVE_GIFT = _per_build(RESIDENT_SAVE_GIFT,
                                 lambda build: build_resident_save_script(build=build))
+
+
+GIFT_BAD_APPLE = "bad-apple"
+
+# 24-byte THUMB guard stub: checks *(u32 *)0x08F40000 == 0x41444142 ("BADA") and tail-branches
+# to 0x08F40005 (asm/bad-apple.s), or returns cleanly if the ROM tail is not loaded.
+#   ldr r0, =0x08F40000; ldr r1, [r0]; ldr r2, =0x41444142; cmp r1, r2; bne 1f;
+#   adds r0, #5; bx r0; 1: bx lr; .word 0x08F40000, 0x41444142
+BAD_APPLE_GUARD_STUB = bytes.fromhex("03480168034a914201d10530004770470000f40842414441")
+
+
+def build_bad_apple_script(**kwargs):
+    """MOM runs the Bad Apple!! player loaded at 0x08F40000 (tools/frlg/bad_apple.py)."""
+    field_script = (native_script.stage(BAD_APPLE_GUARD_STUB)
+                    + native_script.callnative_at(native_script.SCRATCH)
+                    + bytes([native_script.SCR_END]))
+    return build_mevent_npc_script(field_script=field_script, **_at_mom(kwargs))
+
+
+BAD_APPLE_GIFT = WonderGift(
+    slug=GIFT_BAD_APPLE,
+    card=WonderCardSpec(
+        icon_species=SPECIES_CLEFAIRY_MEVENT,
+        title="BAD APPLE!!",
+        subtitle="Shadow art at home",
+        body=(
+            "Talk to your MOM in PALLET",
+            "TOWN to play Bad Apple!!",
+            "Press B or START to exit.",
+        ),
+        footer1="pokeldn",
+        default_flag_id=SAVE_LOADER_FLAG_ID,
+    ),
+    intro_message=(
+        "Thank you for using the MYSTERY\n"
+        "GIFT System."),
+    event=GiftSpec(repeatable=True),
+    delivery=DeliveryPlan(delivery=(
+        DeliveryStage(
+            Message(
+                "Talk to your MOM in PALLET TOWN\n"
+                "to watch Bad Apple!!"),
+        ),
+    )),
+    completed_message="Talk to your MOM at home.",
+    mevent=build_bad_apple_script(),
+)
+
+
+GIFT_KANTO3D = "kanto3d"
+
+# 24-byte THUMB guard stub: checks *(u32 *)0x08F40000 == 0x44334B50 ("PK3D") and tail-branches
+# to 0x08F40041 (asm/rom/kanto3d.c), or returns cleanly if the ROM tail is not loaded.
+KANTO3D_GUARD_STUB = bytes.fromhex("03480168034a914201d14130004770470000f408504b3344")
+
+
+def build_kanto3d_script(**kwargs):
+    """MOM launches the Kanto 3D first-person raycaster loaded at 0x08F40000."""
+    field_script = (native_script.stage(KANTO3D_GUARD_STUB)
+                    + native_script.callnative_at(native_script.SCRATCH)
+                    + bytes([native_script.SCR_END]))
+    return build_mevent_npc_script(field_script=field_script, **_at_mom(kwargs))
+
+
+KANTO3D_GIFT = WonderGift(
+    slug=GIFT_KANTO3D,
+    card=WonderCardSpec(
+        icon_species=SPECIES_CLEFAIRY_MEVENT,
+        title="KANTO 3D",
+        subtitle="Three ways to see KANTO",
+        body=(
+            "R + B: lean the camera back",
+            "R + SELECT: first person",
+            "R + START: fly over the map",
+        ),
+        footer1="pokeldn",
+        default_flag_id=SAVE_LOADER_FLAG_ID,
+    ),
+    intro_message=(
+        "Thank you for using the MYSTERY\n"
+        "GIFT System."),
+    event=GiftSpec(repeatable=True),
+    delivery=DeliveryPlan(delivery=(
+        DeliveryStage(
+            Message(
+                "Hold R and press B, SELECT or\n"
+                "START to see KANTO in 3D!"),
+        ),
+    )),
+    completed_message="Hold R, press B, SELECT or START.",
+    mevent=build_kanto3d_script(),
+)
+
+
+GIFT_ROAMERS = "roamers"
+ROAMERS_QUESTION = "Should wild POKéMON walk about\nwhere you can see them?"
+ROAMERS_ON = "There they go! Touch one to\nbattle it."
+ROAMERS_OFF = "They went back into hiding."
+ROAMERS_GONE = "They are gone: the game was closed.\nSend them again to see them."
+
+
+def build_roamers_script(**kwargs):
+    """MOM asks; her YES or NO in VAR_RESULT is what roamers_mom reads [asm/rom/roamers.c]."""
+    from pokeldn.frlg.gift import roamers_transfer
+    field_script = build_switch_script(
+        ROAMERS_QUESTION, native_script.callnative_at(roamers_transfer.CODE_ADDR), ROAMERS_ON, ROAMERS_OFF,
+        ROAMERS_GONE, guard=(roamers_transfer.BASE, roamers_transfer.MAGIC[0]), slug="roamers")
+    return build_mevent_npc_script(field_script=field_script, **_at_mom(kwargs))
+
+
+GIFT_MINECRAFT = "minecraft"
+MINECRAFT_QUESTION = "Do you want to mine and build\nall over KANTO?"
+MINECRAFT_ON = "Press R on the map. And please,\nleave the house standing!"
+MINECRAFT_OFF = "Everything is back as it was."
+MINECRAFT_GONE = "The blocks are gone: the game was\nclosed. Send them again to build."
+
+
+def build_minecraft_script(**kwargs):
+    """MOM asks; her YES or NO in VAR_RESULT is what mc_mom reads [asm/rom/minecraft.c]."""
+    from pokeldn.frlg.gift import minecraft_transfer
+    field_script = build_switch_script(
+        MINECRAFT_QUESTION, native_script.callnative_at(minecraft_transfer.CODE_ADDR), MINECRAFT_ON, MINECRAFT_OFF,
+        MINECRAFT_GONE, guard=(minecraft_transfer.BASE, minecraft_transfer.MAGIC[0]), slug="minecraft")
+    return build_mevent_npc_script(field_script=field_script, **_at_mom(kwargs))
+
+
+# 24-byte THUMB guard stub: branches to asm/doom-launch.s (ARM, 0x089DA400) if the word after its first
+# is "DOOM", or returns: the ROM copy is the cartridge's again once the game has been closed.
+DOOM_GUARD_STUB = bytes.fromhex("03480168034a914201d104380047704704a49d08444f4f4d")
+DOOM_QUESTION = "Play DOOM? The game restarts, and\nunsaved progress is lost."
+DOOM_GONE = "DOOM is gone: the game was closed.\nSend it again to play."
+
+
+def doom_field_script(otherwise=None):
+    """The question and what YES runs; `otherwise` as in build_ask_script."""
+    launch = native_script.stage(DOOM_GUARD_STUB) + native_script.callnative_at(native_script.SCRATCH)
+    return build_ask_script(DOOM_QUESTION, launch, DOOM_GONE, otherwise=otherwise, slug="doom")
+
+
+def build_doom_script(**kwargs):
+    """MOM asks, then restarts the console into DOOM [doom_transfer.py]."""
+    return build_mevent_npc_script(field_script=doom_field_script(), **_at_mom(kwargs))
+
+
+# The same stub for the program at 0x08800000 itself [asm/rom/linux/core.s], whose tag is "LINX"; the address is the tag's.
+LINUX_GUARD_STUB = DOOM_GUARD_STUB[:16] + (0x08800004).to_bytes(4, "little") + b"LINX"
+LINUX_QUESTION = "Start Linux? The game stops, and\nunsaved progress is lost."
+LINUX_GONE = "Linux is gone: the game was closed.\nSend it again to use it."
+
+
+def linux_field_script(otherwise=None):
+    """The question and what YES runs; `otherwise` as in build_ask_script."""
+    launch = native_script.stage(LINUX_GUARD_STUB) + native_script.callnative_at(native_script.SCRATCH)
+    return build_ask_script(LINUX_QUESTION, launch, LINUX_GONE, otherwise=otherwise, slug="linux")
+
+
+def build_linux_script(**kwargs):
+    """MOM asks, then the console runs Linux in place of the game [linux_transfer.py]."""
+    return build_mevent_npc_script(field_script=linux_field_script(), **_at_mom(kwargs))
 
 
 GIFT_RNG_SHINY_HUNT = "rng-shiny-hunt"

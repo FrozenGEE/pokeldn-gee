@@ -46,6 +46,7 @@ LZ_QUIET_MARGIN = 6
 # asm/rom-lzma.c decodes a symbol only with LOOKAHEAD (20) bytes past its read position, which runs
 # 5 bytes ahead of the encoder's output count.
 LOOKAHEAD = 25
+MAX_STAGED = 336                       # asm/rom-lzma.c live[336]
 FILL_PER_MESSAGE = 8                   # a write and a read-back are about 6000 instructions
 SOUND_INFO_AT = 0x008                  # asm/rom-transfer.s: &gSoundInfo, the engine stopped at install
 MAX_BOOT_BLOCKS = (MG_LINK_BUFFER_SIZE - BOOT_HEADER) // 2
@@ -68,6 +69,13 @@ def live_blocks(path=None):
             text = handle.read()
     return {code: sorted(int(n) for n in blocks) for code, blocks in json.loads(text).items()
             if not code.startswith("_")}
+
+
+def return_blocks():
+    """-> {game code: [block]}: what a cartridge reads from the link error screen back to Mystery Gift
+    [docs/rse_switch_build.md, The way back after a cut stream]."""
+    from importlib import resources
+    return live_blocks(resources.files("pokeldn.frlg").joinpath("data/rom_return_blocks.json"))
 
 
 def code(build=None):
@@ -216,9 +224,11 @@ class _Inline:
         pass
 
 
-def _worker_encode(code, sources, top, slots):
-    """sources[m]: ("target", n), ("base", m), ("ff",) or None: what block m of the copy holds."""
-    blocks = with_wrapper_patches(blocks_of(_WORKER["image"]), code)
+def _worker_encode(code, sources, top, slots, patch_librfu=True, first=0):
+    """sources[m]: ("target", n), ("base", m), ("ff",) or None: what block m of the copy holds. The
+    image's block n goes to block first + n of the copy; the stream covers blocks `first` to `top`."""
+    raw_blocks = blocks_of(_WORKER["image"])
+    blocks = with_wrapper_patches(raw_blocks, code) if patch_librfu else raw_blocks
     base = with_wrapper_patches(blocks_of(_WORKER["base"]), code) if _WORKER["base"] else []
     copy, known = bytearray(BLOCKS * BLOCK), [False] * BLOCKS
     for m, source in enumerate(sources):
@@ -226,10 +236,12 @@ def _worker_encode(code, sources, top, slots):
             raw = _EMPTY if source[0] == "ff" else (blocks if source[0] == "target" else base)[source[1]]
             copy[m * BLOCK:(m + 1) * BLOCK] = raw
             known[m] = True
-    targets = {b: blocks[b] for b in range(top + 1)}
-    refs = rom_lzma.Stream(copy, known, targets, range(top, -1, -1), slots, free=True).references()
-    order = rom_lzma.order(refs, targets, slots)
-    return order, rom_lzma.Stream(copy, known, targets, order, slots).chunks()
+    targets = {b: blocks[b - first] for b in range(first, top + 1)}
+    order = range(top, first - 1, -1)
+    if not rom_lzma.planned(known, order, slots):
+        refs = rom_lzma.Stream(copy, known, targets, order, slots, free=True).references()
+        order = rom_lzma.order(refs, targets, slots)
+    return list(order), rom_lzma.Stream(copy, known, targets, order, slots).chunks()
 
 
 class _Child:
@@ -322,12 +334,16 @@ class RomTransferServer(save_transfer._Server):
     """Write `image` into the ROM copy, then boot it. `live` are the blocks the console's own session
     runs from, or {game code: blocks}, picked once the console names its cartridge; `boot=False`
     stops before the boot op, with everything written and checked. `base` is the console's cartridge,
-    or empty for LZMA with no help from it (1.7 times the bytes); None sends uncompressed tokens."""
+    or empty for LZMA with no help from it (1.7 times the bytes); None sends uncompressed tokens.
+    `back`, {game code: blocks}, join the live ones when they fit: a cut session then leaves a
+    cartridge that comes back to Mystery Gift by itself, and the next one resumes."""
 
-    def __init__(self, image, *, live=(), boot=True, base=None, encoder_process=True, **kwargs):
+    def __init__(self, image, *, live=(), back=None, boot=True, base=None, patch_librfu=True,
+                 encoder_process=True, **kwargs):
         # Every hash is taken here, before the link: the session's loop cannot stop for seconds.
         self.blocks = self._raw = blocks_of(image)
         self.hashes = self._raw_hashes = [block_hash(raw) for raw in self.blocks]
+        self.patch_librfu = patch_librfu
         self.base, self._pool = None, None
         if base is not None:
             self.base = blocks_of(base)
@@ -336,11 +352,25 @@ class RomTransferServer(save_transfer._Server):
             self._pool = encoder(bytes(image), bytes(base), encoder_process)
         self.live_by_code = live if isinstance(live, dict) else None
         self.live = frozenset(() if self.live_by_code is not None else live)
+        self.back = back or {}
+        self.comes_back = False
         self.boot = boot
         self.failed = None
         self.written = 0
         self._tags = itertools.count(1)
         super().__init__(**kwargs)
+
+    def _keep_the_way_back(self, code):
+        """Stage the way back too, when the free tail and the decoder's table hold it."""
+        wider = self.live | frozenset(self.back.get(code, ()))
+        moved = sum(n < len(self.blocks) for n in wider)
+        if wider == self.live or moved > MAX_STAGED:
+            return
+        try:
+            staging_start(moved, len(self.blocks), wider | RESERVED)
+        except ValueError:
+            return
+        self.live, self.comes_back = wider, True
 
     def plan(self, hashes):
         """-> (direct writes, staged writes, staging start) given the console's block hashes."""
@@ -352,14 +382,14 @@ class RomTransferServer(save_transfer._Server):
                   if hashes[start + i] != self.hashes[n]]
         return direct, staged, start, moved
 
-    def _survey(self):
-        """-> the hash of every block of the console's ROM copy."""
+    def _survey(self, first=0, total=BLOCKS):
+        """-> the hash of `total` blocks of the console's ROM copy, every one by default."""
         tag, hashes = next(self._tags), []
-        runs = -(-BLOCKS // SURVEY_PER_RUN)
+        runs = -(-total // SURVEY_PER_RUN)
         while runs:
             count = min(runs, save_transfer.MAX_PASSES)
             yield self.send(MG_LINKID_CLIENT_SCRIPT, save_transfer.passes_script(count))
-            yield self.send(MG_LINKID_RAM_SCRIPT, survey_message(0, BLOCKS, tag))
+            yield self.send(MG_LINKID_RAM_SCRIPT, survey_message(first, total, tag))
             for _ in range(count):
                 answer = yield ("recv", MG_LINKID_RESPONSE)
                 hashes += [int.from_bytes(answer[at:at + 4], "little") for at in range(0, len(answer), 4)]
@@ -413,19 +443,24 @@ class RomTransferServer(save_transfer._Server):
         return out
 
     def _lz_items(self, hashes, direct, staged, start, moved, build):
-        """The decoder into block 0xFFF, then every block from 0 to the highest still to write as
-        LZMA, in the order rom_lzma.order picks, written to blocks 0xFFD and 0xFFE before the stream;
-        encoded in another process while survey runs keep the link busy."""
-        decoder = THUMB_CODE["rom-lzma"][0].ljust(BLOCK, b"\xff")
-        if hashes[DECODER_BLOCK] != block_hash(decoder):
-            items = [(message, 0) for message, _ in write_messages([(DECODER_BLOCK, decoder)])]
-            if not (yield from self._write(items, 0)):
-                return None
+        """Every block from 0 to the highest still to write, as LZMA [_lz_stream]."""
         slot_of = {n: start + i for i, n in enumerate(moved)}
         top = max([n for n, _ in direct] + [n for n in moved if slot_of[n] in dict(staged)])
         slots = {n: s for n, s in slot_of.items() if n <= top}
-        self.info(f"Encoding blocks 0 to 0x{top:03X} as LZMA against the console's copy.")
-        job = self._pool.submit(_worker_encode, build.game_code, self._sources(hashes, start, moved), top, slots)
+        return (yield from self._lz_stream(hashes[DECODER_BLOCK], self._sources(hashes, start, moved),
+                                           0, top, slots, start, build))
+
+    def _lz_stream(self, decoder_hash, sources, first, top, slots, start, build):
+        """The decoder into block 0xFFF, then blocks `first` to `top` as LZMA, in the order
+        rom_lzma.order picks, written to blocks 0xFFD and 0xFFE before the stream; encoded in another
+        process while survey runs keep the link busy."""
+        decoder = THUMB_CODE["rom-lzma"][0].ljust(BLOCK, b"\xff")
+        if decoder_hash != block_hash(decoder):
+            items = [(message, 0) for message, _ in write_messages([(DECODER_BLOCK, decoder)])]
+            if not (yield from self._write(items, 0)):
+                return None
+        self.info(f"Encoding blocks 0x{first:03X} to 0x{top:03X} as LZMA against the console's copy.")
+        job = self._pool.submit(_worker_encode, build.game_code, sources, top, slots, self.patch_librfu, first)
         tag = next(self._tags)
         while not job.done():
             yield self.send(MG_LINKID_CLIENT_SCRIPT, save_transfer.passes_script(1))
@@ -455,8 +490,12 @@ class RomTransferServer(save_transfer._Server):
                 yield from self._end(NOT_WRITTEN, False, SVR_MSG_NOTHING_SENT)
                 yield from self._finished()
             self.live = frozenset(self.live_by_code[build.game_code])
+            self._keep_the_way_back(build.game_code)
         try:
-            self.blocks, self.hashes = self._patched(self._raw, self._raw_hashes, build.game_code)
+            if self.patch_librfu:
+                self.blocks, self.hashes = self._patched(self._raw, self._raw_hashes, build.game_code)
+            else:
+                self.blocks, self.hashes = list(self._raw), list(self._raw_hashes)
             if self.base is not None:
                 if self.base and build.game_code != self.base_code:
                     raise ValueError(f"the base ROM is {self.base_code} and the console runs {build.game_code}")

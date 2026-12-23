@@ -21,15 +21,17 @@ from pokeldn.frlg.gift.mystery_gift import (
 from pokeldn.frlg.gift.stamp_rally import MysteryGiftDistribution
 from pokeldn.frlg.gift.wonder_card import build_wonder_card, flag_for_flag_id
 from pokeldn.frlg.rom.scrcmd import (
-    COMPARE_EQ as _COMPARE_EQ, OP_ADDVAR as _OP_ADDVAR,
+    COMPARE_EQ as _COMPARE_EQ, COMPARE_NE as _COMPARE_NE, OP_ADDVAR as _OP_ADDVAR,
     OP_BUFFERNUMBERSTRING as _OP_BUFFERNUMBERSTRING, OP_CALLSTD as _OP_CALLSTD,
     OP_CHECKFLAG as _OP_CHECKFLAG, OP_CHECKITEMSPACE as _OP_CHECKITEMSPACE,
     OP_CLEARFLAG as _OP_CLEARFLAG, OP_CLOSEMESSAGE as _OP_CLOSEMESSAGE,
+    OP_COMPARE_PTR_TO_VALUE as _OP_COMPARE_PTR_TO_VALUE,
     OP_COMPARE_VAR_TO_VALUE as _OP_COMPARE_VAR_TO_VALUE, OP_COPYBYTE as _OP_COPYBYTE,
     OP_CREATEVOBJECT as _OP_CREATEVOBJECT, OP_DELAY as _OP_DELAY,
     OP_DOWILDBATTLE as _OP_DOWILDBATTLE, OP_END as _OP_END, OP_FACEPLAYER as _OP_FACEPLAYER,
     OP_GETPARTYSIZE as _OP_GETPARTYSIZE, OP_GETPLAYERXY as _OP_GETPLAYERXY,
-    OP_GIVEEGG as _OP_GIVEEGG, OP_GIVEMON as _OP_GIVEMON, OP_LOCK as _OP_LOCK,
+    OP_GIVEEGG as _OP_GIVEEGG, OP_GIVEMON as _OP_GIVEMON, OP_GOTO as _OP_GOTO, OP_LOCK as _OP_LOCK, OP_LOCKALL as _OP_LOCKALL,
+    OP_RELEASEALL as _OP_RELEASEALL,
     OP_PLAYFANFARE as _OP_PLAYFANFARE, OP_RANDOM as _OP_RANDOM, OP_RELEASE as _OP_RELEASE, OP_SETFLAG as _OP_SETFLAG,
     OP_SETMONMETLOCATION as _OP_SETMONMETLOCATION,
     OP_SETMONMODERNFATEFULENCOUNTER as _OP_SETMONMODERNFATEFULENCOUNTER,
@@ -38,6 +40,7 @@ from pokeldn.frlg.rom.scrcmd import (
     OP_SPECIAL as _OP_SPECIAL, OP_SPECIALVAR as _OP_SPECIALVAR, OP_VGOTO as _OP_VGOTO,
     OP_VGOTO_IF as _OP_VGOTO_IF, OP_VMESSAGE as _OP_VMESSAGE,
     OP_WAITBUTTONPRESS as _OP_WAITBUTTONPRESS, OP_WAITMESSAGE as _OP_WAITMESSAGE,
+    OP_YESNOBOX as _OP_YESNOBOX,
     RAM_SCRIPT_VIRTUAL_BASE as _RAM_SCRIPT_VIRTUAL_BASE, STD_OBTAIN_ITEM as _STD_OBTAIN_ITEM,
     VAR_0x8000 as _VAR_0x8000, VAR_0x8001 as _VAR_0x8001, VAR_0x8002 as _VAR_0x8002,
     VAR_0x8003 as _VAR_0x8003, VAR_PLAYER_X as _VAR_PLAYER_X, VAR_PLAYER_Y as _VAR_PLAYER_Y,
@@ -836,12 +839,13 @@ class _FieldScriptBuilder:
         self.branch_fixups.append((len(self.code), label))
         self.code += b"\x00" * 4
 
-    def message(self, text):
+    def message(self, text, hold=False):
+        """`hold` leaves the box open and waits for no button: a yes/no box goes over it."""
         encoded = _encode_message(text)
         self.code.append(_OP_VMESSAGE)
         self.message_fixups.append((len(self.code), len(self.messages)))
         self.code += b"\x00" * 4
-        self.code += bytes([_OP_WAITMESSAGE, _OP_WAITBUTTONPRESS, _OP_CLOSEMESSAGE])
+        self.code += bytes([_OP_WAITMESSAGE] if hold else [_OP_WAITMESSAGE, _OP_WAITBUTTONPRESS, _OP_CLOSEMESSAGE])
         self.messages.append(encoded)
         return len(encoded)
 
@@ -1362,6 +1366,61 @@ def build_bound_script(actions, *, slug="bound"):
             sprite_counter += 1
     builder.vgoto("exit")
     _append_failures(builder, failures, "exit")
+    builder.label("exit")
+    builder.emit(bytes([_OP_RELEASE, _OP_END]))
+    script = builder.finish(slug)
+    _check_script_size(script, builder, slug)
+    return script
+
+
+def build_ask_script(question, confirmed, after, *, otherwise=None, slug="ask"):
+    """A field script that asks `question`; YES runs the script bytes `confirmed`, then says `after` if
+    they come back. The box sits where the game's own MSGBOX_YESNO puts it [data/scripts/std_msgbox.inc].
+    `otherwise` is for a thing instead of a person: the address of its own script, which NO runs."""
+    opening, closing = ([_OP_LOCK, _OP_FACEPLAYER], [_OP_RELEASE]) if otherwise is None else ([_OP_LOCKALL], [_OP_RELEASEALL])
+    builder = _FieldScriptBuilder()
+    builder.emit(bytes([_OP_SETVADDRESS]) + _RAM_SCRIPT_VIRTUAL_BASE.to_bytes(4, "little"))
+    builder.emit(bytes(opening))
+    for index, message in enumerate((question, after)):
+        _validate_message(message, f"{slug}.messages[{index}]")
+    builder.message(question, hold=True)
+    builder.emit(bytes([_OP_YESNOBOX, 20, 8, _OP_CLOSEMESSAGE]))
+    builder.emit(_compare(_VAR_RESULT, 0))                  # NO, or B
+    builder.vgoto_if(_COMPARE_EQ, "exit" if otherwise is None else "otherwise")
+    builder.emit(confirmed)
+    builder.message(after)
+    builder.label("exit")
+    builder.emit(bytes(closing + [_OP_END]))
+    if otherwise is not None:
+        builder.label("otherwise")
+        builder.emit(bytes([_OP_GOTO]) + otherwise.to_bytes(4, "little"))
+    script = builder.finish(slug)
+    _check_script_size(script, builder, slug)
+    return script
+
+
+def build_switch_script(question, switch, on, off, gone, *, guard, slug="switch"):
+    """A field script that asks `question`, runs the script bytes `switch` with the answer in VAR_RESULT, and says
+    `on` or `off`; only `gone` where the byte at `guard`'s address is not `guard`'s value."""
+    builder = _FieldScriptBuilder()
+    builder.emit(bytes([_OP_SETVADDRESS]) + _RAM_SCRIPT_VIRTUAL_BASE.to_bytes(4, "little"))
+    builder.emit(bytes([_OP_LOCK, _OP_FACEPLAYER]))
+    for index, message in enumerate((question, on, off, gone)):
+        _validate_message(message, f"{slug}.messages[{index}]")
+    builder.emit(bytes([_OP_COMPARE_PTR_TO_VALUE]) + guard[0].to_bytes(4, "little") + bytes([guard[1]]))
+    builder.vgoto_if(_COMPARE_NE, "gone")
+    builder.message(question, hold=True)
+    builder.emit(bytes([_OP_YESNOBOX, 20, 8, _OP_CLOSEMESSAGE]))
+    builder.emit(switch)
+    builder.emit(_compare(_VAR_RESULT, 0))                  # NO, or B
+    builder.vgoto_if(_COMPARE_EQ, "off")
+    builder.message(on)
+    builder.vgoto("exit")
+    builder.label("off")
+    builder.message(off)
+    builder.vgoto("exit")
+    builder.label("gone")
+    builder.message(gone)
     builder.label("exit")
     builder.emit(bytes([_OP_RELEASE, _OP_END]))
     script = builder.finish(slug)
