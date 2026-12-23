@@ -12,11 +12,13 @@ import time
 import flet as ft
 
 from gui import theme as t
+from gui.views.raid_event import event_title
 from gui.views.pokemon import NamePicker
 from gui.views.reward_filter import RewardFilter
 from gui.views.sprites import MINI, SIZE, Sprite
 from gui.views.widgets import Check, PixelActivity, skeleton_chips, skeleton_list
 from gui.localization import SERVICE, error_message, translate
+from pokeldn.app import events_gallery as gallery
 from pokeldn.sv import raid_encounter, raid_event, raid_search
 from pokeldn.sv.raid_encounter import NATURES as NATURES_EN, TERA_TYPES as TERA_TYPES_EN
 NATURES = tuple(translate(name) for name in NATURES_EN)
@@ -29,6 +31,24 @@ SIZE_MARKS = {0: "Mini", 0xFF: "Jumbo"}      # a boss's scale -> the size mark i
 PROGRESS = (("beginning", tr('raid_seed.beginning_9e6b41', 'Beginning')), ("tera", tr('raid_seed.tera_raids_unlocked_07d442', 'Tera Raids unlocked')), ("3star", tr('raid_seed.3_star_raids_e72615', '3-star raids')),
             ("4star", tr('raid_seed.4_star_raids_d82c77', '4-star raids')), ("5star", tr('raid_seed.5_star_raids_d693f5', '5-star raids')), ("6star", tr('raid_seed.6_star_raids_e7e30a', '6-star raids')))
 ALL_SEEDS = 1 << 32
+
+
+def mightiest_events() -> list[tuple[str, str]]:
+    """-> the gallery's events that have a 7-star (Mightiest) den, newest first."""
+    found = []
+    try:
+        entries = gallery.index()
+    except Exception:
+        return found
+    for entry in reversed(entries):
+        try:
+            event = gallery.load(entry.key)
+            stars = {star for den in raid_event.dens(event) for star in den.stars}
+        except (OSError, ValueError):
+            continue
+        if 7 in stars:
+            found.append((entry.key, event_title(entry.title)))
+    return found
 
 
 def seed_of(text: str) -> int | None:
@@ -209,9 +229,10 @@ def boss_card(app, seed, stars, boss, context, *, compact=False, rewards=None, a
 class RaidSeedPicker:
     """The seed, what it gives in the tool's raid context, and Find a raid."""
 
-    def __init__(self, app, value: str, on_change, context, on_context_change):
+    def __init__(self, app, value: str, on_change, context, on_context_change, on_event_change=None):
         self.app, self.on_change = app, on_change
         self.context, self.on_context_change = context, on_context_change
+        self.on_event_change = on_event_change
         self.seed = t.field(value=str(value or ""), mono=True, expand=True, on_change=self._typed)
         self.roll = t.button(tr('raid_seed.random_9a3f01', 'Random'), self._roll, "shuffle",
                              tooltip=tr('raid_seed.a_random_seed_with_a_boss_7f0c2d', 'A random seed whose raid has a Pokemon'))
@@ -321,6 +342,21 @@ class RaidSeedPicker:
             story = choose([("any", tr('raid_seed.any_progress_92dec4', 'Any progress')), *PROGRESS], current["progress"])
             crystal = choose([("any", tr('raid_seed.any_crystal_9030c8', 'Any crystal')), ("standard", tr('raid_seed.standard_ef6691', 'Standard')), ("black", tr('raid_seed.black_c6cfe6', 'Black'))], "any")
             star_levels = range(1, 7)
+            event_picker = None
+            if self.on_event_change is not None:
+                choices = mightiest_events()
+                if choices:
+                    def choose_event(e) -> None:
+                        chosen = e.control.value
+                        key = "" if chosen in (None, "none") else chosen
+                        self.app.page.pop_dialog()
+                        self.on_event_change(key)
+                        self._open(None)
+                    event_picker = t.dropdown(
+                        [("none", tr('raid_event.no_event_a_standard_raid_562e51', 'No event, a standard raid')), *choices],
+                        "none", on_select=choose_event, editable=True, enable_filter=True,
+                        menu_height=360)
+                    t.fill(event_picker)
         else:
             # Only what the event spawns: its games, Paldea, its dens and the progresses they draw at.
             games = raid_event.versions(event)
@@ -336,6 +372,7 @@ class RaidSeedPicker:
             crystal = choose(([("any", tr('raid_seed.any_den_110e59', 'Any den'))] if len(dens) > 1 else [])
                              + [(str(d.group), translate(d.label)) for d in dens], str(current["group"]))
             star_levels = sorted({s for d in dens for s in d.stars})
+            event_picker = None
         found_species = NamePicker(self.app, "sv", "species", "", lambda _v: changed(),
                                    names=[{"id": s, "name": translate(n)} for s, n in raid_search.species(event)],
                                    typeahead=event is None)   # every species is a list only a search should open
@@ -481,6 +518,8 @@ class RaidSeedPicker:
         stop.on_click = lambda _e: cancel.set()
         pair = lambda *controls: ft.Row(list(controls), spacing=8)
         filters = ft.Column([
+            *([t.labeled_control(tr('catalog.raid_event_d4b4e5', 'Raid event'), event_picker, expand=True)]
+              if event_picker is not None else []),
             heading("map-pin", tr('raid_seed.where_the_raid_is_a53f82', 'Where the raid is')),
             pair(t.labeled_control(tr('raid_seed.game_5c412a', 'Game'), version, expand=True), t.labeled_control(tr('raid_seed.region_d3a008', 'Region'), region, expand=True)),
             pair(t.labeled_control(tr('raid_seed.story_progress_d527c5', 'Story progress'), story, expand=True),

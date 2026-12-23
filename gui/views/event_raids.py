@@ -9,11 +9,16 @@ import threading
 import flet as ft
 
 from gui import theme as t
+from gui.views.pokemon import icon_choices
 from gui.views.event_gifts import BOX, FIT, PAGE, EventGiftPicker
 from gui.views.sprites import MINI, Sprite
 from gui.views.widgets import PixelActivity
 from gui.localization import SERVICE, error_message, summary_text, translate
 from pokeldn import pokemon as builder
+
+
+# Balls a Scarlet/Violet raid catch accepts (the other balls in the shared list are other games').
+RAID_BALL_IDS = frozenset((*range(1, 16), *range(17, 27)))
 
 
 def facts(event: dict) -> str:
@@ -43,7 +48,7 @@ def haystack(event: dict) -> str:
 class EventRaidPicker(EventGiftPicker):
     """The gift card's queue and tiles, over PKHeX's event raid tables instead of its Mystery Gifts."""
 
-    # The raid copy is finished for battle already; the switch asks for level 100 on top of that.
+    # The raid copy is the event's own; the switch finishes it for battle.
     OFFERS_MAX = True
     OFFERS_ITEM = False   # a caught raid boss keeps the item the game gives it
 
@@ -51,6 +56,26 @@ class EventRaidPicker(EventGiftPicker):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.ribbon_row.visible = False    # a raid catch's ribbons are its own; the card switch is gifts' 
+        self.ball: int | None = None
+        ball_names = [ball for ball in sorted(SERVICE.names(self.game, "balls"), key=lambda ball: ball["id"])
+                      if ball["id"] in RAID_BALL_IDS]
+        balls = [("any", tr('event_raids.any_ball', 'Any'))] + [
+            (str(ball["id"]), translate(ball["name"]))
+            for ball in ball_names]
+        self.ball_box = t.dropdown(balls, "any", lambda e: self._ball_picked(e.control.value))
+        self._show_ball_icon = icon_choices(getattr(self, "app", None), self.ball_box, ball_names)
+        self.ball_row = t.titled_field(
+            tr('event_raids.ball_label', 'Ball'),
+            self.ball_box,
+            tr('event_raids.ball_help',
+               "The caught raid Pokemon will be in this ball; Any keeps the event's own ball."))
+        self.control.controls.insert(5, self.ball_row)
+
+
+    def _ball_picked(self, value: str) -> None:
+        self.ball = None if value == "any" else int(value)
+        if self._show_ball_icon is not None:
+            self._show_ball_icon(value)
 
     def _load(self) -> None:
         try:
@@ -147,8 +172,8 @@ class EventRaidPicker(EventGiftPicker):
         ], spacing=6)
 
     def _request(self, key: str, trainer: dict) -> dict:
-        """The service's fresh caught copy of `key`: raised to level 100 while the Max out switch is on."""
-        return SERVICE.raid_event(self.game, key, trainer, maxed=self.maxed)
+        """The service's fresh caught copy of `key`: finished for battle while the Max out switch is on."""
+        return SERVICE.raid_event(self.game, key, trainer, maxed=self.maxed, ball=self.ball)
 
     def _made(self, info: dict, key: str) -> dict:
         """The queue's entry for a service reply, in the shape the gift card's queue uses."""
@@ -162,10 +187,16 @@ class EventRaidPicker(EventGiftPicker):
                 "your_ot": info.get("your_ot", True), "maxed": self.maxed}
 
     def _max_help(self) -> str:
-        """A raid catch is finished already; the switch only takes it to level 100."""
+        """A raid catch is the event's own until Max out finishes it for battle."""
+        if getattr(self, "game", "") in ("za", "lgpe"):
+            return tr('event_raids.max_help_no_ribbons',
+                      'When on, finishes the caught Pokemon for battle: level 100, full PP, every Technical '
+                      'Record, friendship 255 and the move reminder\'s moves. When off, exchanges the '
+                      'original distribution as it is.')
         return tr('event_raids.max_help',
-                  'Raises the catch to level 100. PP, Technical Records, friendship and ribbons are '
-                  'already maxed on a raid boss.')
+                  'When on, finishes the caught Pokemon for battle: level 100, full PP, every Technical '
+                  'Record, friendship 255, the move reminder\'s moves and the game\'s ribbons. When off, '
+                  'exchanges the original distribution as it is.')
 
     def _remaking_note(self) -> str:
         """The gift card says gifts; this card catches raid bosses again."""

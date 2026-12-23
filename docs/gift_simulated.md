@@ -74,8 +74,9 @@ and keeps it only while PKHeX still accepts the result, so what a card pins stay
 
 The switch is remembered in settings and remakes what is already queued when flipped. A gift the
 trade remakes for the console's own save keeps the setting (`--gift-max`), so the Pokemon the
-console receives is the finished one. The Event Raids card always finishes its copies and offers no
-switch.
+console receives is the finished one. The Event Raids card also has the switch: with it off its
+catches are exchanged exactly as the event's tables give them; with it on, Finish readies them for
+battle like a gift.
 
 ### The met date
 

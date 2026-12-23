@@ -79,6 +79,13 @@ def from_home(raw):
     return card_id(raw) >= HOME_CARDS
 
 
+def is_pikachu(raw):
+    """Whether this card gives a Pikachu (species 25)."""
+    if raw[wc8.GIFT_KIND_AT] != wc8.GIFT_KIND_POKEMON:
+        return False
+    return wc8.read(raw)["species"] == 25
+
+
 def item_pairs(raw):
     return [p for p in (struct.unpack_from("<HH", raw, 0x20 + 4 * i) for i in range(6)) if p[0] and p[1]]
 

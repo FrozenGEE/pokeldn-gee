@@ -105,6 +105,17 @@ class SettingsView:
         setattr(self.app.settings, name, value)
         self.app.settings.save()
 
+    def _remember_raid_reward(self, on: bool) -> None:
+        s = self.app.settings
+        s.remember_raid_reward = on
+        if not on:
+            for stored in s.tool_values.values():
+                if isinstance(stored, dict):
+                    values = stored.get("values")
+                    if isinstance(values, dict):
+                        values.pop("--raid-reward", None)
+        s.save()
+
     def render(self) -> None:
         from pokeldn_mod.settings_ext import controls as _fork_controls
         s = self.app.settings
@@ -159,6 +170,14 @@ class SettingsView:
                                           t.text(tr('settings.settings_74a883', 'Settings'), 22, weight=ft.FontWeight.W_600)],
                                          spacing=10),
                                   padding=ft.Padding(4, 12, 0, 0))
+        phone = os.environ.get("POKELDN_PLATFORM") in ("android", "ios")
+        ai = [] if phone else [
+            section(tr('settings.ai_section', 'AI assistants')),
+            entry(tr('settings.ai_access', 'Let AI assistants use pokeldn'), self._assistant_body(),
+                  tr('settings.ai_access_detail', 'Claude, ChatGPT, Gemini and other assistants on this computer can start trades, '
+                     'gifts and raids, and change these settings. Only apps on this computer can connect.'),
+                    trailing=t.switch(s.mcp, lambda e: self._assistant(e.control.value))),
+        ]
         self.main = [
             section(tr('settings.your_setup_d0e2ca', 'Your setup')),
             entry(tr('settings.app_language_b8352b', 'App language'), t.dropdown(
@@ -178,6 +197,9 @@ class SettingsView:
                    ))),
             switch("retry_trades", tr('settings.retry_trades', 'Retry failed trades'),
                    tr('settings.retry_trades_detail', 'Retry up to 3 times after 15 s if a trade fails.')),
+            entry(tr('settings.remember_raid_reward', 'Remember Tera Raid rewards'), None,
+                  tr('settings.remember_raid_reward_detail', 'Keep the reward list next time you open the Tera Raid tool. Turning it off clears the saved list and stops saving it.'),
+                  trailing=t.switch(s.remember_raid_reward, lambda e: self._remember_raid_reward(e.control.value))),
             switch("larger_text", tr('settings.larger_text', 'Larger text'),
                    tr('settings.larger_text_detail', 'Requires restart.')),
             switch("board_screen", tr('settings.board_screen', "Show the board's screen"),
@@ -187,11 +209,7 @@ class SettingsView:
                                                              lambda e: open_folder(os.path.expanduser(s.received)),
                                                              tr('settings.open_it_acfe1b', 'Open it'))]),
                    ""),
-            section(tr('settings.ai_section', 'AI assistants')),
-            entry(tr('settings.ai_access', 'Let AI assistants use pokeldn'), self._assistant_body(),
-                  tr('settings.ai_access_detail', 'Claude, ChatGPT, Gemini and other assistants on this computer can start trades, '
-                     'gifts and raids, and change these settings. Only apps on this computer can connect.'),
-                  trailing=t.switch(s.mcp, lambda e: self._assistant(e.control.value))),
+            *ai,
             section(tr('settings.storage_a69c4d', 'Storage')),
             entry(tr('settings.local_files_3eb956', 'Local files'), ft.Column([
                 self.storage_state,
@@ -250,10 +268,29 @@ class SettingsView:
         self.assistant_state = t.text(self._assistant_line(), 12, t.MUTED)
         if self._assistant_seen not in assistant.listeners:
             assistant.listeners.append(self._assistant_seen)
+        client_buttons = []
+        for key, name in (
+            ("kimi", "Kimi Code"),
+            ("qwen", "Qwen Code"),
+            ("workbuddy", "WorkBuddy"),
+            ("minimax", "MiniMax Code"),
+            ("deepseek", "DeepSeek Harness"),
+        ):
+            clients_added = self._client_added(key)
+            client_buttons.append(t.button(
+                tr('settings.ai_added_client', 'Added to {value0}', value0=name) if clients_added else
+                tr('settings.ai_add_client', 'Add to {value0}', value0=name),
+                lambda e, k=key, n=name: self._add_client(e, k, n),
+                "check" if clients_added else "plug", filled=not clients_added))
+            if clients_added:
+                client_buttons.append(t.secondary_button(
+                    tr('settings.ai_remove_client', 'Remove from {value0}', value0=name),
+                    lambda e, k=key, n=name: self._remove_client(e, k, n), "close"))
         buttons = [
             t.button(tr('settings.ai_claude_added', 'Added to Claude Desktop') if added else
                      tr('settings.ai_add_claude', 'Add to Claude Desktop'), self._add_claude,
                      "check" if added else "plug", filled=not added),
+            *client_buttons,
             t.secondary_button(tr('settings.ai_other_apps', 'Other apps...'), self._assistant_setup, "copy"),
             t.secondary_button(tr('settings.ai_rotate_token', 'New token'), self._rotate_token, "refresh"),
         ]
@@ -265,6 +302,7 @@ class SettingsView:
                                               self._reset_allow_all, "shield"))
         return ft.Column([
             ft.Row(buttons, spacing=10, wrap=True),
+            t.text(tr('settings.ai_clients_note', 'Kimi Code, Qwen Code, WorkBuddy, MiniMax Code and DeepSeek Harness can be added above. Qwen Chat and Doubao Work accept a custom HTTP connector from Other apps...; the official DeepSeek chat app, Tencent Yuanbao and Kimi Work do not accept custom MCP servers.'), 12, t.FAINT),
             self.assistant_state,
             ft.Row([t.switch(s.mcp_ask, lambda e: self.save("mcp_ask", e.control.value)),
                     t.text(tr('settings.ai_ask', 'Ask before an assistant changes anything or starts a session'), 13, t.TEXT,
@@ -328,6 +366,60 @@ class SettingsView:
         self.column.update()
         self.app.page.show_dialog(ft.SnackBar(ft.Text(tr('settings.ai_claude_removed',
             'Removed from Claude Desktop. Quit and reopen Claude Desktop to apply.')), duration=6000))
+
+    CLIENT_CONFIGS = {
+        "kimi": mcp.kimi_code_config,
+        "qwen": mcp.qwen_code_config,
+        "workbuddy": mcp.workbuddy_config,
+        "minimax": mcp.minimax_code_config,
+    }
+
+    def _client_added(self, key: str) -> bool:
+        try:
+            if key == "deepseek":
+                return mcp.in_deepseek_harness_config()
+            return mcp.in_json_config(self.CLIENT_CONFIGS[key]())
+        except OSError:
+            return False
+
+    def _add_client(self, e, key: str, name: str) -> None:
+        try:
+            if key == "deepseek":
+                mcp.add_to_deepseek_harness()
+            elif key == "workbuddy":
+                mcp.add_to_json_config(mcp.workbuddy_config(),
+                                       entry={**mcp.stdio_entry(), "disabled": False})
+            elif key == "minimax":
+                mcp.add_to_json_config(mcp.minimax_code_config(), entry={
+                    "type": "stdio", **mcp.stdio_entry(), "enabled": True,
+                    "description": "pokeldn local wireless trades and gifts"})
+            else:
+                mcp.add_to_json_config(self.CLIENT_CONFIGS[key]())
+        except (OSError, ValueError) as error:
+            self.app.page.show_dialog(ft.SnackBar(ft.Text(str(error)), duration=6000))
+            return
+        self.render()
+        self.column.update()
+        self.app.page.show_dialog(ft.SnackBar(ft.Text(tr(
+            'settings.ai_client_restart',
+            'Added to {value0}. Quit and reopen it, then ask it to use pokeldn.', value0=name)),
+            duration=6000))
+
+    def _remove_client(self, e, key: str, name: str) -> None:
+        try:
+            if key == "deepseek":
+                mcp.remove_from_deepseek_harness()
+            else:
+                mcp.remove_from_json_config(self.CLIENT_CONFIGS[key]())
+        except (OSError, ValueError) as error:
+            self.app.page.show_dialog(ft.SnackBar(ft.Text(str(error)), duration=6000))
+            return
+        self.render()
+        self.column.update()
+        self.app.page.show_dialog(ft.SnackBar(ft.Text(tr(
+            'settings.ai_client_removed',
+            'Removed from {value0}. Quit and reopen it to apply.', value0=name)),
+            duration=6000))
 
     def _rotate_token(self, e) -> None:
         try:

@@ -200,7 +200,7 @@ class NpcTradePicker:
         """What Max out changes; a game without ribbons is told so without them."""
         if self.game in ("za", "lgpe"):
             return tr('npc_trades.max_help_no_ribbons',
-                      'Level 100, full PP with PP Ups, every Technical Record, max friendship and the '
+                      'Level 100, every Technical Record, max friendship and the '
                       "move reminder's moves.")
         return tr('npc_trades.max_help',
                   'Level 100, full PP with PP Ups, every Technical Record, max friendship, the '
@@ -220,6 +220,8 @@ class NpcTradePicker:
         if settings is not None and hasattr(settings, "gift_maxed"):
             settings.gift_maxed = self.maxed
             settings.save()
+        if self.values and not self.busy:
+            self._remake()
 
     def _load_items(self) -> None:
         """The game's held items for the box, named as PKHeX names them."""
@@ -286,10 +288,11 @@ class NpcTradePicker:
 
     def render(self) -> None:
         shown = [row for row in self.rows if self._matches(row)]
-        self.tiles.set([self._card(row) for row in shown[:self.shown]])
+        limit = len(shown) if len(shown) < 30 else self.shown
+        self.tiles.set([self._card(row) for row in shown[:limit]])
         self.count.value = tr('npc_trades.count', '{value0} of {value1}', value0=len(shown),
                               value1=len(self.rows))
-        self.more.visible = len(shown) > self.shown
+        self.more.visible = len(shown) > limit
         self.render_queue()
 
     def _line(self, row: dict) -> str:
@@ -365,7 +368,7 @@ class NpcTradePicker:
 
     def _summary(self, reply: dict) -> str:
         """The queue line in the pack's words: species, level, nature, ability, ball and item."""
-        parts = [self._species_name(int(reply.get("species_id") or 0), int(reply.get("form") or 0))]
+        parts = [self._species_name(int(reply.get("species_id") or 0), int(reply.get("form_id") or 0))]
         if reply.get("shiny"):
             parts.append(tr('presentation.shiny', 'shiny'))
         parts.append(tr('npc_trades.summary_level', 'level {value0}', value0=reply.get("level", "")))
@@ -378,10 +381,81 @@ class NpcTradePicker:
             parts.append(f"{tr('npc_trades.holding', 'holding')} {translate(reply['held_item'])}")
         return " · ".join(parts)
 
+    def _recipe(self, row: dict) -> dict:
+        """What is needed to make the same trade again with another Max out setting."""
+        return {"key": row.get("key", ""), "species": int(row.get("species") or 0),
+                "level": int(row.get("level") or 0), "language": int(self.language),
+                "item": int(self.item)}
+
+    def _build(self, recipe: dict, maxed: bool) -> dict:
+        trainer = dict(self.app.settings.trainer(self.game), language=int(recipe.get("language") or 2))
+        reply = SERVICE.make(self.game, int(recipe.get("species") or 0), trainer,
+                             level=int(recipe.get("level") or 0),
+                             options={"encounter": recipe.get("key", "")}, wear_ribbons=False)
+        if reply.get("refused"):
+            raise ValueError(translate(reply["refused"]))
+        edit = {}
+        if maxed:
+            edit["finish"] = True          # the card's Max out: level 100, PP, records, ribbons
+        if recipe.get("item"):
+            edit["held_item"] = int(recipe["item"])
+        if edit:
+            edited = SERVICE.check(self.game, reply["file"], edit)
+            if edited["legal"]:
+                edited["file"] = SERVICE.keep(self.game, edited)
+                reply = edited
+        return {"file": reply["file"], "summary": self._summary(reply),
+                "species": reply["species_id"], "form": reply.get("form_id", 0), "shiny": reply["shiny"],
+                "legal": reply["legal"], "options": {}, "recipe": dict(recipe)}
+
+    def _remake(self) -> None:
+        """Makes the queued trades again under the switch's new setting."""
+        if not self.values or self.busy:
+            return
+        self.busy = True
+        maxed = self.maxed
+        self.status.content = t.text(tr('npc_trades.remaking_queued', 'Making the queued trades again...'),
+                                     12, t.MUTED)
+        self.render()
+        try:
+            self.control.update()
+        except RuntimeError:
+            pass
+        values = self.values
+
+        def work():
+            made, errors = [], []
+            for value in values:
+                recipe = value.get("recipe")
+                if not recipe:
+                    made.append(dict(value))
+                    continue
+                try:
+                    made.append(self._build(recipe, maxed))
+                except Exception as exc:      # noqa: BLE001  - keep the old copy and say why
+                    made.append(dict(value))
+                    errors.append(error_message(exc) or type(exc).__name__)
+
+            def show():
+                self.busy = False
+                self.values = made
+                self.status.content = (t.text("; ".join(errors), 12, t.RED, selectable=True)
+                                       if errors else None)
+                self.on_change([dict(v) for v in self.values])
+                self.render()
+                try:
+                    self.control.update()
+                except RuntimeError:
+                    pass
+            self.app.ui(show)
+        threading.Thread(target=work, daemon=True).start()
+
     def _pick(self, row: dict) -> None:
         if self.busy or (self.limit is not None and len(self.values) >= self.limit):
             return
         species = int(row.get("species") or 0)
+        recipe = self._recipe(row)
+        maxed = self.maxed
         self.busy = True
         self.status.content = t.text(tr('npc_trades.making', 'Making {value0}...', value0=self._species_name(species)),
                                      12, t.MUTED)
@@ -393,24 +467,7 @@ class NpcTradePicker:
         def work():
             error = ""
             try:
-                trainer = dict(self.app.settings.trainer(self.game), language=int(self.language))
-                reply = SERVICE.make(self.game, species, trainer, level=int(row.get("level") or 0),
-                                     options={"encounter": row.get("key", "")}, wear_ribbons=False)
-                if reply.get("refused"):
-                    raise ValueError(translate(reply["refused"]))
-                edit = {}
-                if self.maxed:
-                    edit["finish"] = True          # the card's Max out: level 100, PP, records, ribbons
-                if self.item:
-                    edit["held_item"] = int(self.item)
-                if edit:
-                    edited = SERVICE.check(self.game, reply["file"], edit)
-                    if edited["legal"]:
-                        edited["file"] = SERVICE.keep(self.game, edited)
-                        reply = edited
-                entry = {"file": reply["file"], "summary": self._summary(reply),
-                         "species": reply["species_id"], "form": reply.get("form", 0), "shiny": reply["shiny"],
-                         "legal": reply["legal"], "options": {}}
+                entry = self._build(recipe, maxed)
             except Exception as exc:      # noqa: BLE001  - the card says why
                 entry, error = None, error_message(exc) or str(exc)
 

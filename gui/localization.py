@@ -83,6 +83,34 @@ _LANGUAGES = {
 # PKHeX refused a card because its language is fixed: "card 1501 gave it in Simplified Chinese
 # alone, never to a save in English."
 _CARD_LANGUAGE = re.compile(r"^card (\d+) gave it in (.+?) alone, never to a save in (.+?)\.?$")
+_INVALID_PREFIX = re.compile(r"(?m)^(?:Invalid:|非法[:：])\s*")
+_REASON_PATTERNS = (
+    (re.compile(r"^Event OT Friendship does not match base friendship\.$"),
+     "pokemon.reason_ot_friendship", "Event OT Friendship does not match base friendship."),
+    (re.compile(r"^Can't have ball for encounter type\.$"),
+     "pokemon.reason_ball_encounter", "Can't have ball for encounter type."),
+    (re.compile(r"^Unable to match to a Mystery Gift in the database\.$"),
+     "pokemon.reason_unmatched_gift", "Unable to match to a Mystery Gift in the database."),
+    (re.compile(r"^Fateful Encounter should not be checked\.?$"),
+     "pokemon.reason_fateful", "Fateful Encounter should not be checked."),
+    (re.compile(r"^Held item is unreleased\.$"),
+     "pokemon.reason_unreleased_item", "Held item is unreleased."),
+    (re.compile(r"^Invalid Ribbons: (.+)$"),
+     "pokemon.reason_invalid_ribbon", "Invalid Ribbons: {value0}"),
+)
+_UNMET_PATTERNS = (
+    (re.compile(r"^a (.+) nature$"), "pokemon.unmet_nature", "a {value0} nature"),
+    (re.compile(r"^the ability (.+)$"), "pokemon.unmet_ability", "the ability {value0}"),
+    (re.compile(r"^a female$"), "pokemon.unmet_female", "a female"),
+    (re.compile(r"^a male$"), "pokemon.unmet_male", "a male"),
+    (re.compile(r"^(HP|Attack|Defense|Special Attack|Special Defense|Speed) IV (\d+)$"),
+     "pokemon.unmet_iv", "{value0} IV {value1}"),
+    (re.compile(r"^a (.+)$"), "pokemon.unmet_ball", "a {value0}"),
+    (re.compile(r"^this form$"), "pokemon.unmet_form", "this form"),
+    (re.compile(r"^handling friendship (\d+)$"), "pokemon.unmet_handling_friendship",
+     "handling friendship {value0}"),
+    (re.compile(r"^friendship (\d+)$"), "pokemon.unmet_friendship", "friendship {value0}"),
+)
 
 
 def _language(name: str) -> str:
@@ -100,6 +128,31 @@ def refusal_text(value: str) -> str:
         return tr('event_gifts.card_gave_in_one_language', 'card {value0} came out in {value1} only, never for '
                   'a save in {value2}', value0=card, value1=_language(gave), value2=_language(save))
     return translate(value)
+
+
+def _report_text(value: str) -> str:
+    """PKHeX report lines, with the refusal marker and known English reasons translated."""
+    lines = []
+    for line in _INVALID_PREFIX.sub("", value.strip()).splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        for pattern, key, default in _REASON_PATTERNS:
+            match = pattern.match(line)
+            if match:
+                line = tr(key, default, **{f"value{i}": part for i, part in enumerate(match.groups())})
+                break
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _unmet_text(value: str) -> str:
+    reason = value.strip().rstrip(".")
+    for pattern, key, default in _UNMET_PATTERNS:
+        match = pattern.match(reason)
+        if match:
+            return tr(key, default, **{f"value{i}": part for i, part in enumerate(match.groups())})
+    return reason
 
 
 
@@ -124,6 +177,35 @@ def error_message(error: Exception | str) -> str:
     if isinstance(error, OSError):
         return str(error)
     text = str(error)
+    if i18n.locale() != "en":
+        stripped = text.strip()
+        if match := re.fullmatch(r"No legal (.+?) with these choices\.\s*(.*)", stripped, re.S):
+            name, problem = match.groups()
+            return tr("pokemon.no_legal_choices", "No legal {value0} with these choices. {value1}",
+                      value0=name, value1=_report_text(problem))
+        if match := re.fullmatch(r"No legal (.+?) in this game has (.+?)\.?", stripped, re.S):
+            name, reason = match.groups()
+            return tr("pokemon.no_legal_has", "No legal {value0} in this game has {value1}.",
+                      value0=name, value1=_unmet_text(reason))
+        for pattern, key, default in (
+            (r"(?P<name>.+?) cannot be lower than level (?P<level>\d+) in this game\.?",
+             "pokemon.cannot_be_lower", "{value0} cannot be lower than level {value1} in this game."),
+            (r"(?P<name>.+?) cannot be shiny in this game\.?",
+             "pokemon.cannot_be_shiny", "{value0} cannot be shiny in this game."),
+            (r"This encounter cannot give (?P<name>.+?) with these moves\.?",
+             "pokemon.encounter_no_moves", "This encounter cannot give {value0} with these moves."),
+            (r"(?P<name>.+?) cannot be an Alpha in this game\.?",
+             "pokemon.cannot_be_alpha", "{value0} cannot be an Alpha in this game."),
+            (r"(?P<name>.+?) is always an Alpha in this game\.?",
+             "pokemon.always_alpha", "{value0} is always an Alpha in this game."),
+            (r"No legal (?P<name>.+?) in this game can know these moves together\.?",
+             "pokemon.no_legal_moves", "No legal {value0} in this game can know these moves together."),
+            (r"PKHeX has no legal (?P<name>.+?) for this game\.?",
+             "pokemon.pkhex_no_legal", "PKHeX has no legal {value0} for this game."),
+        ):
+            if match := re.fullmatch(pattern, stripped, re.S):
+                values = {f"value{i}": part for i, part in enumerate(match.groups())}
+                return tr(key, default, **values)
     return i18n.message(text)
 
 
@@ -132,6 +214,7 @@ def error_message(error: Exception | str) -> str:
 _ENCOUNTER_KINDS = {
     "Wild Encounter": lambda: tr('pokemon.encounter_wild', 'Wild encounter'),
     "Static Encounter": lambda: tr('pokemon.encounter_static', 'Static encounter'),
+    "Starter Encounter": lambda: tr('pokemon.encounter_starter', 'Starter encounter'),
     "Fixed Behavior Static Encounter": lambda: tr('pokemon.encounter_fixed_static', 'Fixed behaviour static encounter'),
     "Max Lair Encounter": lambda: tr('pokemon.encounter_max_lair', 'Max Lair'),
     "Distribution Tera Raid Encounter": lambda: tr('pokemon.encounter_dist_tera', 'Distribution Tera Raid encounter'),

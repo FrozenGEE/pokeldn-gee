@@ -54,5 +54,64 @@ def test_a_form_names_the_pokemon_with_the_form():
     assert npc_trades.NpcTradePicker._species_name(picker, 670) == "Floette"
 
 
+def test_a_forms_display_name_does_not_replace_its_number():
+    """A reply names the form in words for display; the summary must read the numeric form_id."""
+    picker = npc_trades.NpcTradePicker.__new__(npc_trades.NpcTradePicker)
+    picker.names = {670: "Floette"}
+    picker.forms = {(670 << 8) | 5: "Eternal"}
+    reply = {"species_id": 670, "form": "Eternal", "form_id": 5, "level": 72, "shiny": False}
+    assert picker._summary(reply) == "Floette (Eternal) · level 72"
+
+
 def test_the_five_games_keep_their_trade_counts():
     assert [len(npc_trades.trades(game)) for game in ("frlg", "swsh", "bdsp", "sv", "za")] == [19, 22, 4, 33, 10]
+
+
+def test_max_out_rebuilds_queued_trades_when_switched(monkeypatch):
+    """Closing Max out turns the trades already queued back into their own copies; opening it finishes them."""
+    import flet as ft
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(ft.BaseControl, "update", lambda self: None)
+    work = []
+    fake_threading = SimpleNamespace(
+        Thread=lambda target, daemon=None, args=None, **_: SimpleNamespace(start=lambda: work.append(target)))
+    monkeypatch.setattr(npc_trades, "threading", fake_threading)
+    calls = []
+
+    def make(game, species, trainer, level=0, options=None, wear_ribbons=True):
+        calls.append((species, level, (options or {}).get("encounter"), wear_ribbons))
+        return {"file": f"{len(calls)}.pk", "species_id": species, "form": 0, "form_id": 0,
+                "shiny": False, "level": level, "legal": True, "ot": "OT",
+                "nature": "Hardy", "ability": "Ability", "ball": "Poke"}
+
+    def check(game, file, edit):
+        finished = bool(edit.get("finish"))
+        return {"file": file + (".max" if finished else ""), "species_id": 1, "form": 0, "form_id": 0,
+                "shiny": False, "level": 100 if finished else 5, "legal": True, "ot": "OT",
+                "nature": "Hardy", "ability": "Ability", "ball": "Poke"}
+
+    service = SimpleNamespace(make=make, check=check, keep=lambda game, reply: reply["file"],
+                              names=lambda game, kind: [])
+    monkeypatch.setattr(npc_trades, "SERVICE", service)
+    saved = []
+    trainer = {"ot": "GEE", "tid": 1, "sid": 2, "language": 2}
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False, gift_maxed=False, save=lambda: None,
+                                                   trainer=lambda game: trainer),
+                          page=None, ui=lambda fn: fn())
+    picker = npc_trades.NpcTradePicker(app, "za", None, saved.append, limit=None)
+    row = picker.rows[0]
+    picker._pick(row)
+    work.pop()()
+    assert picker.values[0]["file"] == "1.pk"
+    assert picker.values[0]["recipe"]["species"] == row["species"]
+
+    switch = SimpleNamespace(value=True)
+    picker._maxed(SimpleNamespace(control=switch))
+    work.pop()()
+    assert picker.values[0]["file"] == "2.pk.max"
+
+    switch.value = False
+    picker._maxed(SimpleNamespace(control=switch))
+    work.pop()()
+    assert picker.values[0]["file"] == "3.pk"

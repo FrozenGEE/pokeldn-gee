@@ -129,6 +129,7 @@ ACTIVITIES = {    # key -> (name, icon)
     "tera-raid": (tr('catalog.activity_tera_raid', 'Tera Raid'), "diamond-gem"),
     "circle": (tr('catalog.activity_circle', 'Union Circle'), "users"),
     "npc": (tr('catalog.npc_trades', 'NPC Pokemon'), "user"),
+    "item-trade": (tr('catalog.activity_item_trade', 'Pokedex Trade'), "gift"),
 }
 
 
@@ -587,7 +588,7 @@ PLA = Game("pla", tr('catalog.legends_arceus_260415', 'Legends Arceus'), tr('cat
          (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'), *PLA_STEPS, tr('catalog.offer_a_pokemon_and_confirm_ae970b', 'Offer a Pokemon and confirm.'),
           tr('catalog.leave_the_host_running_until_the_trade_ends_an_interrup_adc091', 'Leave the host running until the trade ends: an interrupted trade locks trading for a while.')),
          (queued("--trade-box-record"),
-          Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="00000000", help=CODE_HELP),
+           Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="", help=CODE_HELP),
           FRESH_PID, TRADE_BACK, SAVE_SHOWN,
           host_seconds("900")),
          fixed=("--channel", "6", "--session-update", "--sustain", "--clock", "--data-exchange",
@@ -599,7 +600,7 @@ PLA = Game("pla", tr('catalog.legends_arceus_260415', 'Legends Arceus'), tr('cat
          tr('catalog.find_your_console_s_trade_search_and_connect_automatica_388352', "Find your console's trade search and connect automatically."),
          (*PLA_STEPS, tr('catalog.start_the_joiner_84b994', 'Start the joiner.'), tr('catalog.offer_and_confirm_once_the_partner_shows_b0b40e', 'Offer and confirm once the partner shows.')),
          (queued("--offer"),
-          Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="00000000", help=CODE_HELP),
+           Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="", help=CODE_HELP),
           FRESH_PID, TRADE_BACK, SAVE_SHOWN),
          fixed=("--player-name", "{ot}", "--gender", "{gender}",
                 "--offer-out", "{received}/pla-{stamp}.pa8"),
@@ -750,7 +751,7 @@ ZA = Game("za", tr('catalog.legends_z_a_594c26', 'Legends Z-A'), tr('catalog.plz
           tr('catalog.pick_on_the_trade_box_offer_then_trade_queued_pokemon_f_5554fc', 'Pick on the trade box, offer, then trade. Queued Pokemon follow, one per trade.'),
           tr('catalog.back_out_with_b_after_the_last_trade_97a1dc', 'Back out with B after the last trade.')),
          (queued("--trade-offer"),
-          Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="00000000", help=CODE_HELP),
+           Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="", help=CODE_HELP),
           FRESH_PID, TRADE_BACK, SAVE_SHOWN,
           host_seconds("900")),
          fixed=("--trainer-name", "{ot}", "--offer-out", "{received}/za-{stamp}.pa9"), doc="za.md",
@@ -760,14 +761,29 @@ ZA = Game("za", tr('catalog.legends_z_a_594c26', 'Legends Z-A'), tr('catalog.plz
          (tr('catalog.link_trade_local_communication_search_with_the_link_cod_4e7c15', 'Link Trade, local communication, search with the link code.'),
           tr('catalog.start_the_joiner_refusals_while_seating_are_normal_let__2e1cb1', 'Start the joiner. Refusals while seating are normal; let it run.'),
           tr('catalog.pick_on_the_trade_box_and_confirm_once_pokeldn_appears__693ece', 'Pick on the trade box and confirm once POKELDN appears. Queued Pokemon follow, one per trade.')),
-         (queued("--trade-offer"),
-          Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="00000000", help=CODE_HELP),
+          (queued("--trade-offer"),
+           Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="", help=CODE_HELP),
           FRESH_PID, TRADE_BACK, SAVE_SHOWN),
          fixed=("--channels", "1,6,11", "--dwell", "0.35", "--seconds", "1200", "--hold", "900",
                 "--quiet-seat", "25", "--connect-timeout", "6", "--mac", "02:11:32:54:76:98", "--game",
                 "--offer-delay", "4", "--trainer-name", "{ot}", "--offer-out", "{received}/za-{stamp}.pa9"),
          doc="za.md",
          activity="trade", variant=(("role", "join"), ("link", "board"))),
+    Tool("za-item-host", tr('catalog.item_trade_host', 'Pokedex Trade (Host)'), "bin/za_host.py",
+         tr('catalog.host_an_item_trade', 'Trade one legal Z-A Pokedex Pokemon per trade, each holding the chosen item, in Dex order. Progress is remembered.'),
+         (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'),
+          tr('catalog.x_link_play_link_trade_nearby_players_the_same_code_the_b0f613', 'X, Link Play, Link Trade, Nearby Players, the same code, then search.'),
+          tr('catalog.item_trade_repeat', 'Take the item from each Pokemon; the host continues through the Pokedex and stops after the last Dex number.')),
+          (Field("--trade-offer", tr('catalog.items_to_offer', 'Held item'), "itemqueue", required=False,
+                help=tr('catalog.item_trade_help', 'Choose the held item for every Z-A Pokedex Pokemon (optional).')),
+           Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="", help=CODE_HELP),
+          host_seconds("900")),
+         fixed=("--trade-dex", "--trainer-name", "{ot}",
+                "--dex-ot", "{ot}", "--dex-tid", "{tid}", "--dex-sid", "{sid}",
+                "--dex-language", "{language}", "--dex-gender", "{gender}",
+                "--dex-progress", "{data}/za-dex-progress.json",
+                "--offer-out", "{received}/za-dex-{stamp}.pa9"),
+         doc="za.md", activity="item-trade", variant=()),
 ))
 
 def simulated_gift(game: Game, host: Tool, steps: tuple[str, ...]) -> Tool:
@@ -801,9 +817,9 @@ def simulated_raid(game: Game, host: Tool, steps: tuple[str, str, str]) -> Tool:
                         events=False, raids=True, random=False, queue=QUEUE,
                         help=tr('catalog.every_pokemon_an_event_raid_lets_you_catch',
                                 "The Pokemon of {value0}'s event Tera Raids: the 7-star mightiest series and "
-                                "the distribution raids. Add up to {value1}; one session trades them in order, "
+                                "the distribution raids. Add any number; one session trades them in order, "
                                 "each a fresh legal copy caught by your trainer.",
-                                value0=game.name, value1=QUEUE)),
+                                value0=game.name)),
                 FOR_RECEIVER)
     return Tool(host.key.replace("-host", "-event-raid-host"), tr('catalog.raid_event', 'Event Raid Pokemon'), host.script,
                 tr('catalog.trade_a_pokemon_caught_in_an_event_raid',

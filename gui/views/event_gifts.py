@@ -608,7 +608,7 @@ class EventGiftPicker:
 
             return tr('event_gifts.max_help_no_ribbons',
 
-                      'Level 100, full PP with PP Ups, every Technical Record, max friendship and the '
+                      'Level 100, every Technical Record, max friendship and the '
 
                       'move reminder\'s moves. A step PKHeX refuses is skipped.')
 
@@ -773,8 +773,9 @@ class EventGiftPicker:
 
         self.group_row.render(self.group, self._live_groups())
 
+        shown = len(found) if len(found) < 30 else self.shown
 
-        self.tiles.set([self._tile(e) for e in found[:self.shown]])
+        self.tiles.set([self._tile(e) for e in found[:shown]])
 
         if not found:
 
@@ -783,7 +784,7 @@ class EventGiftPicker:
 
         self.count.value = tr('event_gifts.of_event_pokemon_newest_first_fbcbea', '{value0} of {value1} event Pokemon, newest first', value0=len(found), value1=len(self.events))
 
-        self.more.visible = len(found) > self.shown
+        self.more.visible = len(found) > shown
 
         few = len(found) <= FIT
 
@@ -1228,4 +1229,3 @@ class EventGiftPicker:
             *[self._result_card(value, n) for n, value in enumerate(self.values, start=1)],
 
         ], spacing=6)
-

@@ -173,6 +173,13 @@ class Service:
             self.species_cache[key] = sorted(names, key=lambda n: n["name"])
         return self.species_cache[key]
 
+    def dex(self, game: str) -> list[dict]:
+        """Z-A Pokedex order, one entry per Dex number: {dex, species, form, name}."""
+        key = f"{game}:dex"
+        if key not in self.species_cache:
+            self.species_cache[key] = self._ask({"cmd": "dex", "game": game})["dex"]
+        return self.species_cache[key]
+
     def remembered(self, game: str, kind: str) -> list[dict] | None:
         """The names a page already read, without asking the helper: a rebuilt row shows its menu at once."""
         return self.species_cache.get(f"{game}:{kind}")
@@ -419,12 +426,17 @@ class Service:
                                                  "trainer": trainer})["events"]
         return self.species_cache[key]
 
-    def raid_event(self, game: str, key: str, trainer: dict, keep: bool = True, maxed: bool = False) -> dict:
+    def raid_event(self, game: str, key: str, trainer: dict, keep: bool = True, maxed: bool = False,
+                   ball: int | None = None) -> dict:
         """A fresh caught copy of one of `raid_events`, carrying `trainer` as its OT, kept like a built
-        Pokemon: check's reply with its key, its title, stars and the file. `maxed` also raises the
-        copy to level 100 (the catch otherwise keeps the level the raid gave)."""
-        reply = self._ask({"cmd": "sv_raid_event", "game": game, "key": key, "trainer": trainer,
-                           "maxed": maxed})
+        Pokemon: check's reply with its key, its title, stars and the file. `maxed` finishes the copy
+        for battle (level 100, PP, Technical Records, friendship, the move reminder and ribbons);
+        otherwise it is the event's original distribution."""
+        request = {"cmd": "sv_raid_event", "game": game, "key": key, "trainer": trainer,
+                   "maxed": maxed}
+        if ball is not None:
+            request["ball"] = int(ball)
+        reply = self._ask(request)
         if keep and reply.get("legal"):
             reply["file"] = self.keep(game, reply)
         return reply

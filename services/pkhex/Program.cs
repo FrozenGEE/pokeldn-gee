@@ -140,6 +140,8 @@ static partial class Program
 
                     "species" => Species(game),
 
+                    "dex" => Dex(game),
+
                     "names" => Names(game, (string)request["list"]!),
 
                     "options" => Options(game, request),
@@ -241,6 +243,52 @@ static partial class Program
                     list.Add((JsonNode?)new JsonObject { ["id"] = s, ["name"] = strings.specieslist[s] });
 
             return new JsonObject { ["species"] = list };
+
+        }
+
+        JsonObject Dex(Game game)
+
+        {
+
+            var seen = new HashSet<ushort>();
+
+            var entries = new List<(ushort Dex, ushort Species, byte Form)>();
+
+            for (ushort s = 1; s <= game.Table.MaxSpeciesID; s++)
+
+            {
+
+                if (FirstForm(game, s) is not byte form)
+
+                    continue;
+
+                if (game.Table[s, form] is not PersonalInfo9ZA info || info.DexIndex == 0 || !seen.Add(info.DexIndex))
+
+                    continue;
+
+                entries.Add((info.DexIndex, s, form));
+
+            }
+
+            var list = new JsonArray();
+
+            foreach (var e in entries.OrderBy(e => e.Dex))
+
+                list.Add((JsonNode?)new JsonObject
+
+                {
+
+                    ["dex"] = e.Dex,
+
+                    ["species"] = e.Species,
+
+                    ["form"] = e.Form,
+
+                    ["name"] = strings.specieslist[e.Species],
+
+                });
+
+            return new JsonObject { ["dex"] = list };
 
         }
 
@@ -1265,6 +1313,14 @@ static partial class Program
 
                     continue;
 
+                // Koraidon/Miraidon's mount form (StarterBoxLegend) is bound to the save:
+
+                // the game refuses to trade or box it, so it cannot be an offer.
+
+                if (encounter is EncounterStatic9 { StarterBoxLegend: true })
+
+                    continue;
+
                 var key = EncounterKey(encounter);
 
                 var shiny = encounter.Shiny != Shiny.Never;
@@ -1299,7 +1355,9 @@ static partial class Program
 
                     ["key"] = key,
 
-                    ["kind"] = encounter is IPogoSlot go ? $"GO Encounter ({go.Type})" : encounter.LongName,
+                    ["kind"] = encounter is IPogoSlot go ? $"GO Encounter ({go.Type})"
+                        : encounter is EncounterStatic9 { GiftWithLanguage: true, StarterBoxLegend: false } ? "Starter Encounter"
+                        : encounter.LongName,
 
                     ["place"] = EncounterPlace(encounter),
 
@@ -1310,6 +1368,13 @@ static partial class Program
                     ["egg"] = encounter.IsEgg,
 
                     ["gift"] = encounter is MysteryGift,
+
+                    ["fixed_ot"] = encounter is MysteryGift
+                        || encounter is IFixedTrainer { IsFixedTrainer: true },
+
+                    ["fixed_ball"] = EncounterConstraint(encounter, "FixedBall"),
+                    ["gender"] = EncounterConstraint(encounter, "Gender"),
+                    ["size"] = EncounterConstraint(encounter, "Size"),
 
                     ["level_min"] = low,
 
@@ -1323,6 +1388,22 @@ static partial class Program
 
             return new JsonObject { ["encounters"] = list };
 
+        }
+
+        static int? EncounterConstraint(IEncounterable encounter, string name)
+        {
+            var value = encounter.GetType().GetProperty(name)?.GetValue(encounter);
+            if (value is null)
+                return null;
+            var number = value is Enum ? Convert.ToInt32(value) : value switch
+            {
+                byte b => b,
+                int i => i,
+                _ => (int?)null,
+            };
+            if (name == "FixedBall" && number == (int)Ball.None)
+                return null;
+            return number;
         }
 
 
@@ -1495,7 +1576,9 @@ static partial class Program
 
             var encounters = Encounters(blank, trainer, wish.Moves, versions,
 
-                e => (wish.Alpha is not { } alpha || IsAlpha(e) == alpha)
+                e => (e is not EncounterStatic9 { StarterBoxLegend: true })
+
+                     && (wish.Alpha is not { } alpha || IsAlpha(e) == alpha)
 
                      && (wish.Encounter is null || EncounterKey(e) == wish.Encounter)
 
@@ -1706,7 +1789,17 @@ static partial class Program
 
                             pk.SetNickname(nickname);
 
-                        wish.Apply(pk);
+                        // A fixed original trainer's gift or trade keeps its own friendship; the
+
+                        // requested value (the GUI's Friendship box) belongs to its handler instead.
+
+                        var applied = encounter is IFixedTrainer { IsFixedTrainer: true }
+
+                            ? wish with { HandlingFriendship = wish.HandlingFriendship ?? wish.Friendship, Friendship = null }
+
+                            : wish;
+
+                        applied.Apply(pk);
 
                         var la = Mend(pk, evolved, encounter, trainer, wish);
 
@@ -1714,7 +1807,7 @@ static partial class Program
 
                             (pk, la) = Learned(pk, la, encounter, wish, game.Versions[0]);
 
-                        var unmet = wish.Unmet(pk, strings);
+                        var unmet = applied.Unmet(pk, strings);
 
                         if (Accepted(pk, la) && unmet is null)
 
@@ -3003,6 +3096,12 @@ static partial class Program
                             break;
 
                         case "held_item": pk.HeldItem = (int)value!; break;
+
+                        case "markings":
+
+                            Wish.ApplyMarkings(pk, ((JsonArray)value!).Select(v => (int)v!).ToArray());
+
+                            break;
 
                         // The bank editor's effort boxes: EVs, Let's Go's AVs or Legends Arceus's effort
 
@@ -5091,13 +5190,39 @@ static partial class Program
 
             var raid = table[index];
 
-            // Finished like a built Pokemon (docs/architecture.md, the finished record): at the level the raid gave,
-
-            // unless the card's Max out switch asked for level 100 too (gui/views/event_raids.py).
+            // Without Max out the copy is the event's own distribution. With it, Finish readies the copy for
+            // battle (level 100, PP, records, friendship, the move reminder and the game's ribbons)
+            // (gui/views/event_raids.py).
 
             var maxed = (bool?)request["maxed"] ?? false;
 
-            (PKM pk, var la) = Finish(game, raid.ConvertToPKM(trainer), game.Versions[0], level: maxed);
+            PKM pk = raid.ConvertToPKM(trainer);
+
+            if (request["ball"] is { } ballToken)
+
+            {
+
+                var ball = (int)ballToken;
+
+                if (ball <= 0 || ball > byte.MaxValue)
+
+                    throw new ArgumentException($"Unknown ball {ball}.");
+
+                pk.Ball = (byte)ball;
+
+                pk.RefreshChecksum();
+
+            }
+
+            LegalityAnalysis la;
+
+            if (maxed)
+
+                (pk, la) = Finish(game, pk, game.Versions[0], level: true);
+
+            else
+
+                la = new LegalityAnalysis(pk);
 
             if (!Accepted(pk, la))
 
@@ -6169,7 +6294,8 @@ static partial class Program
 
                 ["tracker"] = (pk is IHomeTrack home ? home.Tracker : 0).ToString(),
 
-                ["encounter"] = la.EncounterOriginal.LongName,
+                ["encounter"] = la.EncounterOriginal is EncounterStatic9 { GiftWithLanguage: true, StarterBoxLegend: false }
+                    ? "Starter Encounter" : la.EncounterOriginal.LongName,
 
                 ["encounter_place"] = la.EncounterOriginal is IEncounterable met ? EncounterPlace(met) : "",
 
@@ -6213,7 +6339,8 @@ static partial class Program
 
                     ["moves"] = new JsonArray(pk.Moves.Where(m => m != 0).Select(m => (JsonNode?)english.movelist[m]).ToArray()),
 
-                    ["encounter"] = la.EncounterOriginal.LongName,
+                    ["encounter"] = la.EncounterOriginal is EncounterStatic9 { GiftWithLanguage: true, StarterBoxLegend: false }
+                        ? "Starter Encounter" : la.EncounterOriginal.LongName,
 
                 };
 
@@ -6355,7 +6482,7 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
 
             bool? Gigantamax, byte? DynamaxLevel, byte? Tera, byte? Size = null, bool? Egg = null,
 
-            int[]? Markings = null, byte? Weight = null)
+            int[]? Markings = null, byte? Weight = null, byte? HandlingFriendship = null)
 
 {
 
@@ -6405,6 +6532,10 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
 
             throw new ArgumentException("Friendship is at most 255.");
 
+        if (Number("handling_friendship") is < 0 or > 255)
+
+            throw new ArgumentException("Handling friendship is at most 255.");
+
         if (Number("sweet") is < 0 or > Sweets - 1)
 
             throw new ArgumentException("Unknown sweet.");
@@ -6429,6 +6560,10 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
 
             throw new ArgumentException("A Pokemon knows at most four moves.");
 
+        // A fixed original trainer's friendship belongs to the encounter or card. A handler
+
+        // (the player's trainer, the same way Finish maxes it) can still ask for its own value.
+
         return new Wish(Number("nature") is { } n ? (Nature)n : null, Number("ability"),
 
             Number("gender") is { } g ? (Gender)g : null, ivs, effort,
@@ -6441,7 +6576,9 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
 
             (bool?)o?["gigantamax"], (byte?)Number("dynamax_level"), (byte?)Number("tera"),
 
-            (byte?)Number("size"), (bool?)o?["egg"], ReadMarkings(o), (byte?)Number("weight"));
+            (byte?)Number("size"), (bool?)o?["egg"], ReadMarkings(o), (byte?)Number("weight"),
+
+            (byte?)Number("handling_friendship"));
 
     }
 
@@ -6757,6 +6894,10 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
 
             pk.OriginalTrainerFriendship = friendship;
 
+        if (HandlingFriendship is { } handlingFriendship)
+
+            pk.HandlingTrainerFriendship = handlingFriendship;
+
         if (Sweet is { } sweet && pk is IFormArgument argument && pk.Species == (ushort)PKHeX.Core.Species.Alcremie)
 
             argument.FormArgument = sweet;
@@ -6998,6 +7139,12 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
         if (Friendship is { } friendship && pk.OriginalTrainerFriendship != friendship)
 
             return $"friendship {friendship}";
+
+        if (HandlingFriendship is { } handlingFriendship
+
+            && (pk.CurrentHandler != 1 || pk.HandlingTrainerFriendship != handlingFriendship))
+
+            return $"handling friendship {handlingFriendship}";
 
         if (Sweet is { } sweet && pk is IFormArgument argument && argument.FormArgument != sweet)
 

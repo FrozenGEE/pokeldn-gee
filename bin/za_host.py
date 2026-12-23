@@ -9,8 +9,10 @@
 `--ip-host --our-ip 127.0.0.2` hosts an emulated console over ldn_mitm. docs/za.md.
 """
 import argparse
+import base64
 import json
 import os
+import random
 import sys
 import time
 
@@ -22,6 +24,15 @@ from pokeldn import config, za
 from pokeldn.za import host as za_host
 from pokeldn.online import session as online
 from pokeldn import for_receiver, trade_back
+from pokeldn.app.dex_items import (
+    DEFAULT_DEX_HELD_ITEM,
+    DEX_HELD_ITEM_IDS,
+    EVERSTONE_ITEM_ID,
+    GENDER_DIFF_SPECIES,
+    RANDOM_DEX_HELD_ITEM,
+    TRADE_EVOLUTION_SPECIES,
+)
+from pokeldn.app.dex_progress import target_units
 from pokeldn.ldn.ldn_mitm_host import IpHostTransport
 from pokeldn.ldn.transport import HostTransport, find_ap_phy
 from pokeldn.host_support import resolve_keys, needs_root
@@ -40,7 +51,7 @@ def build_parser():
     launcher.add_radio_arguments(ap)
     ap.add_argument("--channel", type=int, default=6,
                     help="a searching console put both of its measured sessions on channel 6")
-    ap.add_argument("--code", default="00000000", help="the link code the player types")
+    ap.add_argument("--code", default="", help="the link code the player types")
     ap.add_argument("--player-name", default=" ",
                     help="the LDN node name; a searching console advertises one space")
     ap.add_argument("--trainer-name", default="POKELDN",
@@ -54,6 +65,42 @@ def build_parser():
     ap.add_argument("--fresh-pid", action="store_true",
                     help="send the offer under a new PID and encryption constant, shiny state kept, "
                          "so a save that took this record before takes it again")
+    ap.add_argument("--trade-cycle", action="store_true",
+                    help="after the queued offers run out, go back to the first one; with --fresh-pid each repeat takes a new PID")
+    ap.add_argument("--trade-dex", action="store_true",
+                    help="trade the Z-A Pokedex in Dex order from --dex-progress, one legal carrier per Dex number")
+    ap.add_argument("--dex-item", type=int, default=DEFAULT_DEX_HELD_ITEM,
+                    help="held item id for every Z-A Pokedex carrier (-1: random from the "
+                         "Pokedex exchange pool; 0 none; default Hyper Babiri Berry)")
+    ap.add_argument("--dex-ball", type=int, default=0,
+                    help="ball id for every Z-A Pokedex carrier (0: default for the encounter)")
+    ap.add_argument("--dex-alpha", choices=("random", "yes", "no"), default="random",
+                    help="Alpha preference for every carrier (random by default)")
+    ap.add_argument("--dex-size", type=int, default=None,
+                    help="size/scale 0-255 for every carrier (random when omitted)")
+    ap.add_argument("--dex-six", action="store_true",
+                    help="give every carrier all six IVs at 31")
+    ap.add_argument("--dex-level", type=int, default=0,
+                    help="level 1-100 for every carrier (0/omitted: random legal level)")
+    ap.add_argument("--dex-marks", default="random",
+                    help="markings preset (random/none/blue/red) or six values 0/1/2, e.g. 0,1,2,0,0,0")
+    ap.add_argument("--dex-pokemon-gender", choices=("male", "female", "random"), default="male",
+                    help="gender for carriers that can be either sex (default male)")
+    ap.add_argument("--dex-shiny", action="store_true",
+                    help="request shiny carriers where legal (off by default)")
+    ap.add_argument("--dex-start", type=int, default=1,
+                    help="first Dex number when no --dex-progress file is recorded yet")
+    ap.add_argument("--dex-progress", default=None,
+                    help="JSON file recording the next Dex number after every completed trade")
+    ap.add_argument("--dex-gender-diffs", action="store_true",
+                    help="trade only Pokemon whose male and female look different")
+    ap.add_argument("--dex-multi-form", action="store_true",
+                    help="trade all obtainable forms of multi-form Pokemon")
+    ap.add_argument("--dex-ot", default="")
+    ap.add_argument("--dex-tid", type=int, default=0)
+    ap.add_argument("--dex-sid", type=int, default=0)
+    ap.add_argument("--dex-language", type=int, default=2)
+    ap.add_argument("--dex-gender", type=int, default=0)
     ap.add_argument("--offer-at", type=float, default=None,
                     help="make our pick this many seconds after the preview, without waiting for "
                          "the console's; the default answers the console's pick")
@@ -122,6 +169,20 @@ def describe_offer(body):
 def main(argv=None):
     ap = build_parser()
     args = ap.parse_args(argv)
+    if args.dex_size is not None and not 0 <= args.dex_size <= 255:
+        ap.error("--dex-size goes from 0 to 255")
+    if not 0 <= args.dex_level <= 100:
+        ap.error("--dex-level goes from 0 to 100")
+    if (args.dex_item not in (0, RANDOM_DEX_HELD_ITEM)
+            and args.dex_item not in DEX_HELD_ITEM_IDS):
+        ap.error("--dex-item is not in the Pokedex exchange held-item pool")
+    if args.dex_ball < 0:
+        ap.error("--dex-ball is a positive item id")
+    if args.trade_dex:
+        if args.online or args.trade_back:
+            ap.error("--trade-dex cannot be used with --online or --trade-back")
+        args.trade_offer = []
+        args.fresh_pid = False
     trade_back.check(ap, args, "--trade-offer", "--online", "--for-receiver")
     if args.online and args.trade_offer:
         print("[za-host] --online offers the partner's Pokemon; --trade-offer is ignored")
@@ -137,6 +198,319 @@ def main(argv=None):
     if not args.ip_host and needs_root():
         ap.error("hosting over the radio needs root or POKELDN_RADIO; or pass --ip-host")
     identity, tail, selection, offers = load_payloads(args)
+    dex_progress = None
+    if args.trade_dex:
+        dex_progress = args.dex_progress
+        # This page always trades legal Pokemon, even when the settings allow
+        # illegal trades on the normal host page.
+        pokemon_service.SERVICE.allow_illegal = False
+        entries = pokemon_service.SERVICE.dex("za")
+        total = len(entries)
+        requested_start = max(1, int(args.dex_start or 1))
+        saved = {}
+        if dex_progress and os.path.exists(dex_progress):
+            try:
+                saved = json.loads(open(dex_progress, encoding="utf-8").read())
+                if isinstance(saved, dict) and not saved.get("done"):
+                    nxt = int(saved.get("next") or 0)
+                    if nxt > 0:
+                        requested_start = nxt
+            except (OSError, ValueError, TypeError):
+                pass
+        if not isinstance(saved, dict):
+            saved = {}
+        traded_list = [str(value) for value in (saved.get("traded") or [])]
+        traded = set(traded_list)
+        trainer = {"ot": args.dex_ot or args.trainer_name, "tid": args.dex_tid,
+                   "sid": args.dex_sid, "language": args.dex_language, "gender": args.dex_gender}
+        six_ivs = {"hp": 31, "atk": 31, "def": 31, "spa": 31, "spd": 31, "spe": 31}
+        marks = {"none": [0] * 6, "blue": [1] * 6, "red": [2] * 6}.get(args.dex_marks)
+        if marks is None and isinstance(args.dex_marks, str):
+            try:
+                values = [int(value.strip()) for value in args.dex_marks.split(",")]
+            except ValueError:
+                values = []
+            if len(values) == 6 and all(value in (0, 1, 2) for value in values):
+                marks = values
+        gender = {"male": 0, "female": 1}.get(args.dex_pokemon_gender)
+        filtered = bool(args.dex_gender_diffs or args.dex_multi_form)
+
+        alpha_pref = {"yes": True, "no": False}.get(args.dex_alpha)
+        user_size = int(args.dex_size) if args.dex_size is not None else None
+        _keep_gender = object()
+
+        def carrier_options(form, item, alpha=None, gender_value=_keep_gender):
+            opts = {"form": form, "held_item": item}
+            if args.dex_ball:
+                opts["ball"] = int(args.dex_ball)
+            if alpha is not None:
+                opts["alpha"] = alpha
+            wanted_gender = gender if gender_value is _keep_gender else gender_value
+            if wanted_gender is not None:
+                opts["gender"] = wanted_gender
+            if alpha is True:
+                # An Alpha is always the largest possible height.
+                opts["size"] = 255
+            elif user_size is not None:
+                opts["size"] = user_size
+            if args.dex_six:
+                opts["ivs"] = dict(six_ivs)
+            if marks is not None:
+                opts["markings"] = list(marks)
+            return opts
+
+        form_cache = {}
+
+        def form_ids(species):
+            if species in form_cache:
+                return form_cache[species]
+            try:
+                options = pokemon_service.SERVICE.options("za", species, trainer) or {}
+            except Exception:
+                options = {}
+            ids = []
+            for item in options.get("forms") or []:
+                label = f"{item.get('name', '')} {item.get('name_en', '')}".lower()
+                if "mega" in label or "primal" in label:
+                    continue
+                try:
+                    value = int(item.get("id") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if value not in ids:
+                    ids.append(value)
+            if not ids:
+                ids = [0]
+            form_cache[species] = ids
+            return ids
+
+        def gender_ratio(species, form):
+            try:
+                return int(pokemon_service.SERVICE.gender_ratio("za", species, form))
+            except Exception:
+                return 255
+
+        def key_for(species, form, gender_value):
+            if gender_value is None or gender_value == 2:
+                return f"{species}:{int(form or 0)}:2"
+            return f"{species}:{int(form or 0)}:{int(gender_value)}"
+
+        def build_dex_carrier(species, form, gender_value=_keep_gender):
+            item = (random.choice(tuple(DEX_HELD_ITEM_IDS))
+                    if args.dex_item == RANDOM_DEX_HELD_ITEM else int(args.dex_item or 0))
+            levels = [int(args.dex_level or 0)]
+            if levels[0]:
+                levels.append(0)
+            shiny_choices = (True, False) if args.dex_shiny else (False,)
+
+            def make_offer(info):
+                legal = bool(info.get("legal"))
+                if not legal and not pokemon_service.SERVICE.allow_illegal:
+                    raise pokemon_service.BuilderError(str(info.get("error") or "not legal"))
+                fields = {}
+                if species in TRADE_EVOLUTION_SPECIES:
+                    fields["held_item"] = EVERSTONE_ITEM_ID
+                if not legal:
+                    # Keep an allowed non-legal build, and make it obvious in the
+                    # markings: all six markings red.
+                    fields["markings"] = [2] * 6
+                if fields:
+                    raw = open(info["file"], "rb").read()
+                    forced = pokemon_service.SERVICE.check_bytes(
+                        "za", raw, fields=fields, repair=False)
+                    return pokemon_service.offer_bytes("za", base64.b64decode(forced["data"]))
+                path = pokemon_service.prepare_file("za", info["file"], fresh=True)
+                with open(path, "rb") as offer_file:
+                    return offer_file.read()
+
+            # A shiny-locked species falls back to non-shiny with the same choices
+            # first. Only then drop a preference that cannot be met.
+            stages = []
+            if alpha_pref is True:
+                stages.append(carrier_options(form, item, alpha=True, gender_value=gender_value))
+                # Species that can never be Alpha (legendaries, Mythicals, ...)
+                # keep their normal form and the user's size instead.
+                stages.append(carrier_options(form, item, alpha=False, gender_value=gender_value))
+            elif alpha_pref is False:
+                stages.append(carrier_options(form, item, alpha=False, gender_value=gender_value))
+            else:
+                stages.append(carrier_options(form, item, gender_value=gender_value))
+            opts_steps = []
+            for base_opts in stages:
+                current = dict(base_opts)
+                opts_steps.append(dict(current))
+                for key in ("ball", "gender", "ivs", "markings", "size"):
+                    if key not in current or (current.get("alpha") is True and key == "size"):
+                        continue
+                    current = dict(current)
+                    current.pop(key, None)
+                    opts_steps.append(dict(current))
+            for opts in opts_steps:
+                for lv in levels:
+                    for sh in shiny_choices:
+                        try:
+                            info = pokemon_service.SERVICE.make("za", species, trainer, lv, sh, "",
+                                                                "", opts, wear_ribbons=False)
+                            raw = make_offer(info)
+                            actual_form = int(info.get("form_id", form) or 0)
+                            actual_gender = info.get("gender")
+                            actual_gender = 2 if actual_gender is None else int(actual_gender)
+                            return raw, actual_form, actual_gender
+                        except Exception:
+                            continue
+            # A few species have no direct Z-A encounter in PKHeX: send a legal copy
+            # transferred from another game instead (e.g. Scatterbug, Zygarde, Milotic).
+            for source, fallback_level in (("sv", 50), ("swsh", 70)):
+                for sh in shiny_choices:
+                    try:
+                        built = pokemon_service.SERVICE.make(source, species, trainer, fallback_level,
+                                                              sh, "", "",
+                                                              {"held_item": item},
+                                                              wear_ribbons=False)
+                        if not built.get("legal"):
+                            continue
+                        moved = pokemon_service.SERVICE.move(source, "za",
+                                                             base64.b64decode(built["data"]), 0, trainer)
+                        moved_data = base64.b64decode(moved["data"])
+                        if species in TRADE_EVOLUTION_SPECIES:
+                            forced = pokemon_service.SERVICE.check_bytes(
+                                "za", moved_data, fields={"held_item": EVERSTONE_ITEM_ID}, repair=False)
+                            raw = pokemon_service.offer_bytes("za", base64.b64decode(forced["data"]))
+                        else:
+                            raw = pokemon_service.prepare_offer("za", moved_data, fresh=True)
+                        actual_form = int(moved.get("form_id", form) or 0)
+                        actual_gender = moved.get("gender", built.get("gender"))
+                        actual_gender = 2 if actual_gender is None else int(actual_gender)
+                        return raw, actual_form, actual_gender
+                    except Exception:
+                        continue
+            return None
+
+        dex_offers = []
+        dex_entries = []
+
+        def add_task(entry, form, gender_value=_keep_gender, supplement=None, ordinal=None):
+            species = int(entry["species"])
+            if gender_value is not _keep_gender and gender_value is not None:
+                if key_for(species, form, gender_value) in traded:
+                    return
+            result = build_dex_carrier(species, form, gender_value)
+            if result is None:
+                return
+            raw, actual_form, actual_gender = result
+            key = key_for(species, actual_form, actual_gender)
+            if key in traded:
+                return
+            dex_offers.append(raw)
+            dex_entries.append({
+                "dex": int(entry["dex"]), "species": species,
+                "form": actual_form, "gender": actual_gender, "key": key,
+                "supplement": supplement, "ordinal": int(ordinal or 0),
+            })
+            return actual_gender
+
+        def form_traded(species, form):
+            prefix = f"{species}:{int(form or 0)}:"
+            return any(key.startswith(prefix) for key in traded)
+
+        units = target_units(
+            entries, pokemon_service.SERVICE, trainer, traded_list,
+            gender_diff=args.dex_gender_diffs, multi_form=args.dex_multi_form,
+            gender_choice=args.dex_pokemon_gender)
+        unit_total = len(units)
+        start = max(1, min(unit_total, requested_start))
+        # The 364 Dex entries are always the base list.  The two former filter
+        # switches are now supplements appended after those entries.
+        indexed_units = list(enumerate(units, 1))
+        base_units = [(index, unit) for index, unit in indexed_units
+                      if not unit.get("supplement")]
+        supplement_units = [(index, unit) for index, unit in indexed_units
+                            if unit.get("supplement")]
+        selected_base = [(index, unit) for index, unit in base_units
+                         if not unit.get("complete") and index >= start]
+        # Starting past the base list intentionally jumps into supplements and
+        # must not wrap back to the unfinished base entries.
+        if not selected_base and start <= len(base_units):
+            selected_base = [(index, unit) for index, unit in base_units
+                             if not unit.get("complete")]
+        selected_supplements = [(index, unit) for index, unit in supplement_units
+                                if not unit.get("complete") and index >= start]
+        base_actual = {}
+        for index, unit in selected_base:
+            entry = {"dex": unit["dex"], "species": unit["species"],
+                     "form": unit.get("form", 0)}
+            actual_gender = add_task(entry, int(unit.get("form") or 0), ordinal=index)
+            if actual_gender is not None:
+                base_actual[(int(unit["species"]), int(unit.get("form") or 0))] = actual_gender
+        for index, unit in selected_supplements:
+            entry = {"dex": unit["dex"], "species": unit["species"],
+                     "form": unit.get("form", 0)}
+            species = int(unit["species"])
+            form = int(unit.get("form") or 0)
+            supplement = unit.get("supplement")
+            if supplement == "gender":
+                ratio = gender_ratio(species, form)
+                if ratio == 255:
+                    possible = [None]
+                elif ratio == 0:
+                    possible = [0]
+                elif ratio == 254:
+                    possible = [1]
+                else:
+                    possible = [0, 1]
+                traded_genders = [g for g in possible
+                                  if key_for(species, form, g) in traded]
+                missing = [g for g in possible if g not in traded_genders]
+                actual_base = base_actual.get((species, form))
+                target_gender = None
+                if actual_base is not None:
+                    others = [g for g in missing if g != actual_base]
+                    if others:
+                        target_gender = others[0]
+                if target_gender is None and missing:
+                    target_gender = missing[0]
+                if target_gender is None and len(possible) == 1:
+                    target_gender = possible[0]
+                add_task(entry, form, target_gender, supplement="gender", ordinal=index)
+            else:
+                add_task(entry, form, unit.get("gender"), supplement=supplement, ordinal=index)
+        offers = dex_offers
+        if not offers:
+            print("[za-host] trade-dex: no matching Pokemon left", flush=True)
+            if dex_progress and not filtered:
+                data = {"next": 1, "done": True, "item": int(args.dex_item or 0),
+                        "total": total, "traded": traded_list}
+                tmp = dex_progress + ".tmp"
+                os.makedirs(os.path.dirname(os.path.abspath(dex_progress)), exist_ok=True)
+                with open(tmp, "w", encoding="utf-8") as fh:
+                    json.dump(data, fh, ensure_ascii=False)
+                os.replace(tmp, dex_progress)
+            return 0
+        print(f"[za-host] trade-dex: {len(offers)} Pokemon from unit {start} to {unit_total}", flush=True)
+
+        def write_dex_progress(done_trades):
+            if not dex_progress or done_trades <= 0:
+                return
+            completed = min(int(done_trades), len(dex_entries))
+            newly = [entry["key"] for entry in dex_entries[:completed]]
+            all_traded = list(dict.fromkeys(traded_list + newly))
+            all_completed = completed >= len(dex_entries)
+            done = all_completed
+            nxt = (int(dex_entries[completed].get("ordinal") or dex_entries[completed]["dex"])
+                   if not done else 1)
+            data = {"next": nxt, "done": done, "item": int(args.dex_item or 0),
+                    "total": total, "traded": all_traded}
+            tmp = dex_progress + ".tmp"
+            os.makedirs(os.path.dirname(os.path.abspath(dex_progress)), exist_ok=True)
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, ensure_ascii=False)
+            os.replace(tmp, dex_progress)
+            last_dex = int(dex_entries[completed - 1]["dex"]) if completed else start - 1
+            print(f"[za-host] dex progress {last_dex}/{total}"
+                  + (" complete" if done else ""), flush=True)
+    else:
+        def write_dex_progress(done_trades):
+            return None
     # A gift made for the receiving player stands in for an online partner, one per console
     # (pokeldn.for_receiver).
     receiving = None if args.online else for_receiver.setup("za", args, offers, gift_offer, fresh=renew_offer)
@@ -196,6 +570,8 @@ def main(argv=None):
                 log=print, record=record,
                 renew_offer=(lambda raw: pokemon_service.offer_bytes("za",
                     pokemon_service.prepare("za", raw, fresh=True))) if renew_offer else None,
+                cycle_offer=args.trade_cycle,
+                on_trade=write_dex_progress if args.trade_dex else None,
                 partner=(trade_back.TradeBack("za", offers) if args.trade_back
                          else partner if receiving is None else for_receiver.ReceiverGift(
                              "za", *receiving, notify=for_receiver.pop_up(f"gift-{ip}"))))

@@ -75,14 +75,6 @@ TEMPLATES = {
 
 
 
-def default_rows(game: str) -> list[dict]:
-    """A fresh Tera Raid host's rewards: Recommended (1 of 2) at 100 each — the balls no shop sells,
-    the Herba Mystica, PP Max, both caps, both ability items and the Weighted Nugget. Empty where the
-    game has no such bundle (a Sword/Shield den keeps its own rewards)."""
-    items = dict((key, items) for key, _, items in TEMPLATES.get(game, ())).get("recommend1")
-    return [{"item_id": str(item), "quantity": "100"} for item in items or ()]
-
-
 def quantity_error(value: str) -> str | None:
     return None if value.isascii() and value.isdigit() and 1 <= int(value) <= 999 else tr('rewards.1_to_999_08214e', '1 to 999')
 

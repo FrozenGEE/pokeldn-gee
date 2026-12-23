@@ -427,6 +427,23 @@ def test_a_shiny_level_or_evolved_request_is_built_legal(service, game, species,
         assert built["level"] == edit["level"]
 
 
+def test_a_fixed_ot_gift_keeps_its_own_friendship(service):
+    encounters = service.encounters("za", 801, TRAINER)
+    assert encounters and encounters[0]["fixed_ot"]
+    assert service.make("za", 801, TRAINER)["legal"]
+    requested = service.make("za", 801, TRAINER, options={"friendship": 255})
+    assert requested["legal"]
+    raw = base64.b64decode(requested["data"])
+    assert raw[0xc8] == 255        # the Friendship field goes to the handler
+    assert raw[0x112] == 0         # the card's original trainer friendship is untouched
+    handled = service.make("za", 801, TRAINER, options={"handling_friendship": 222})
+    assert handled["legal"]
+    raw = base64.b64decode(handled["data"])
+    assert raw[0xc4] == 1          # current handler
+    assert raw[0xc8] == 222        # handler friendship
+    assert raw[0x112] == 0         # original trainer friendship stays as the card's
+
+
 @pytest.mark.parametrize("game, species, moves", [
     # Venusaur's last four in the game's learnset; a Bulbasaur caught at level 1 and raised is legal with Tackle and Growl.
     ("lgpe", 3, {"Razor Leaf", "Growth", "Double-Edge", "Solar Beam"}),
@@ -1426,3 +1443,28 @@ def test_gen3_deoxys_options_base_stats_follow_version_and_showdown_paste_builds
         assert "form" not in pasted[0]["options"]
         built = service.make("frlg", 386, TRAINER, level=pasted[0]["level"], version=version, options=pasted[0]["options"])
         assert built["legal"], built["report"]
+
+
+def test_an_event_raid_keeps_its_original_distribution_unless_maxed(service):
+    events = service.raid_events("sv", TRAINER)
+    event = next(e for e in events if e["level"] < 100)
+    plain = service.raid_event("sv", event["key"], TRAINER, keep=True, maxed=False)
+    maxed = service.raid_event("sv", event["key"], TRAINER, keep=True, maxed=True)
+    assert (plain["level"], maxed["level"]) == (event["level"], 100)
+    def worn(info):
+        return {r["id"] for r in service.ribbons("sv", info["file"]) if r["value"]}
+    assert worn(maxed) > worn(plain)
+
+def test_a_gift_card_in_the_exchange_is_built_at_the_form_level(service):
+    info = service.make("sv", 909, TRAINER, level=100,
+                        options={"encounter": "gift|9|1537|909|0"})
+    assert info["legal"] and info["level"] == 100
+    assert info["encounter"] == "Event Gift (WC9)"
+
+
+def test_the_mount_koraidon_is_not_an_exchange_encounter(service):
+    keys = [e["key"] for e in service.encounters("sv", 1007, TRAINER)]
+    assert all("|1007|0|70|" not in key for key in keys)
+    assert any("|1007|0|124|" in key for key in keys)
+    info = service.make("sv", 1007, TRAINER, wear_ribbons=False)
+    assert info["legal"] and "Area Zero" in info["encounter_place"]

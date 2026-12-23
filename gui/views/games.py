@@ -30,10 +30,10 @@ from gui.views.raid_event import species_name as event_species
 from gui.views.pokemon import NAME_LISTS, VERSIONS, LinkCodePicker, NamePicker, OfferQueue, PokemonPicker
 from gui.views.raid_event import FOLDED, RaidEventPicker
 from gui.views.encounter import EncounterPicker
+from gui.views.item_queue import ItemQueue
 from gui.views.raid_partners import RaidPartnersPicker
 from gui.views.raid_seed import RaidSeedPicker
 from gui.views.lair_seed import LairSeedPicker
-from gui.views import rewards
 from gui.views.rewards import RewardPicker
 from gui.views.reward_boss import RewardBossFinder
 from gui.views.gifts import GiftBuilder
@@ -273,6 +273,17 @@ class GamesView:
             self.values[RAID_DEN] = str(context["group"])
         else:
             self.values["--raid-content"] = context["content"]
+        self.redraw()
+
+    def set_raid_event(self, key: str) -> None:
+        """The raid finder's event choice: host that event's raids, or go back to a standard raid."""
+        if key:
+            self.values[RAID_EVENT] = key
+            self.values.pop(FOLDED, None)
+            self.raid_event_open = True
+        else:
+            self.values.pop(RAID_EVENT, None)
+            self.raid_event_open = False
         self.redraw()
 
     # Event raids
@@ -573,6 +584,8 @@ class GamesView:
                 # The reward card's Clear sits in its header corner, beside the title.
                 control = self.input(item)
                 out.append(t.card(item.label, control, self.description(item), trailing=self.reward_picker.clear))
+            elif kind == "field" and item.kind == "itemqueue":
+                out.append(t.card(item.label, self.input(item), self.description(item)))
             elif kind == "field":
                 out.append(t.card(item.label, self.input(item), self.description(item),
                                   trailing=self.species_sprite([item]) or self.reward_finder(item)))
@@ -606,6 +619,23 @@ class GamesView:
             out.insert(0, self.plugin_cards.control())
         if self.library_card:
             out.append(self.library_card.control())
+        if self.tool.key == "za-item-host":
+            out.append(t.card(
+                tr('catalog.za_dex_notes_title', 'Notes'),
+                ft.Column([
+                    t.text(tr(
+                        'catalog.za_dex_notes_everstone',
+                        '01. Trade evolutions are forced to hold an Everstone. The Z-A trade evolution list contains 13 species (Floette/Pumpkaboo forms bring it to 16 entries): Kadabra, Machoke, Slowpoke, Haunter, Onix, Scyther, Porygon, Porygon2, Feebas, Spritzee, Swirlix, Phantump, Pumpkaboo. This overrides the chosen or random held item.'), 12, t.MUTED, selectable=True),
+                    t.text(tr(
+                        'catalog.za_dex_notes_shiny',
+                        '02. When Shiny is checked, a shiny is tried first. If the species has no legal shiny source in this game, the exchange continues with a non-shiny Pokemon.'), 12, t.MUTED, selectable=True),
+                    t.text(tr(
+                        'catalog.za_dex_notes_items',
+                        '03. Only rare obtainable held items are included, such as Hyper Berries, Apricorn Balls, Master Balls and Bottle Caps.'), 12, t.MUTED, selectable=True),
+                    t.text(tr(
+                        'catalog.za_dex_notes_legal',
+                        '04. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon.'), 12, t.MUTED, selectable=True),
+                ], spacing=6)))
         return out
 
     def plugin_changed(self, plugin_id: str) -> None:
@@ -672,11 +702,13 @@ class GamesView:
         if field.kind == "raideventboss":
             event = self.raid_event()
             bosses = swsh_raid_event.hostable(event) if event is not None else []
+            # Show the strongest ranks first, keeping the table's order within one rank.
+            bosses = sorted(bosses, key=lambda row: -row[1])
             options = [(f"{v}:{stars}:{n}:{area}",
                         f"{'★' * stars} {event_species(b.name)} · Lv {b.level} · {translate(v.title())}" + (f" · {translate(area)}" if area != "Wild Area" else ""))
                        for v, stars, n, area, b in bosses]
             keys = [k for k, _ in options]
-            chosen = value if value in keys else (keys[-1] if keys else "")
+            chosen = value if value in keys else (keys[0] if keys else "")
             if chosen != value and chosen:
                 self.values[field.key] = chosen
             options = [(key, translate(label)) for key, label in options]
@@ -734,17 +766,14 @@ class GamesView:
             return picker.control
         if field.kind == "rewards":
             den = (lambda: command.reward_den(self.tool, self.values)) if self.tool.key in command.SWSH_RAID_HOSTS else None
-            if den is None and not value and self.tool.activity == "tera-raid":
-                # A fresh Tera Raid host starts on the Herba Mystica bundle rather than empty: the
-                # phone has no remembered values, and an empty rewards list is never what is wanted.
-                value = rewards.default_rows(self.game.key)
-                if value:
-                    self.values[field.key] = value
             self.reward_picker = RewardPicker(self.app, self.game.key, value, lambda v: self.set_value(field, v), den=den)
             return self.reward_picker.control
+        if field.kind == "itemqueue":
+            return ItemQueue(self.app, self.game.key, value, lambda v: self.set_value(field, v)).control
         if field.kind == "raidseed":
             return RaidSeedPicker(self.app, value, lambda v: self.set_value(field, v),
-                                  context=self.raid_context, on_context_change=self.set_raid_context).control
+                                  context=self.raid_context, on_context_change=self.set_raid_context,
+                                  on_event_change=self.set_raid_event).control
         if field.kind == "lairseed":
             return LairSeedPicker(self.app, value, lambda v: self.set_value(field, v)).control
         if field.kind == "linkcode":

@@ -93,7 +93,8 @@ class HostSession:
 
     def __init__(self, *, ssid, our_ip, our_mac, guest_ip, code, identity, identity_tail,
                  selection, offer, host_var=None, offer_at=None, log=print, record=None,
-                 clock=time.monotonic, renew_offer=None, partner=None):
+                 clock=time.monotonic, renew_offer=None, partner=None, cycle_offer=False,
+                 on_trade=None):
         self.ssid = bytes(ssid)
         self.our_ip, self.our_mac, self.guest_ip = our_ip, bytes(our_mac), guest_ip
         self.code = code
@@ -104,6 +105,7 @@ class HostSession:
         # to offer when the save names no one (pokeldn.for_receiver).
         self.offers = [] if partner is not None else (
             [bytes(offer)] if isinstance(offer, (bytes, bytearray)) else [bytes(o) for o in offer or ()])
+        self.cycle_offer = cycle_offer
         self.offer = self.preview = None
         if self.offers:
             self._load_offer(self.offers[0])
@@ -159,6 +161,7 @@ class HostSession:
         self.leave_requests = 0
         # called on our offer after each trade; a console refuses a PID its save already holds
         self.renew_offer = renew_offer
+        self.on_trade = on_trade
         self.counts = {}
         self.net_sequence = NET_SEQUENCE
         self.departure = None         # the phase of our own leaving, once `leave` is called
@@ -412,6 +415,8 @@ class HostSession:
             if self.trade_steps == 4:
                 self.trade_complete = True
                 self.trades += 1
+                if self.on_trade is not None:
+                    self.on_trade(self.trades)
                 self.trade_steps = 0
                 self.round = 0      # the next trade in the seat confirms under round 0
                 self.offer_sent = self.confirmed = self.committed = False
@@ -430,8 +435,14 @@ class HostSession:
                     if self.offer_at is not None:
                         self.offer_sent = True
                         self._schedule(now, self.offer_at, self.offer, "our offer")
-                elif self.renew_offer and self.offer:
+                elif self.renew_offer and self.offer and not self.cycle_offer:
                     self._load_offer(self.renew_offer(self.offer))
+                    screen.offer("za", self.offer)
+                elif self.cycle_offer and self.offers:
+                    raw = self.offers[self.trades % len(self.offers)]
+                    if self.renew_offer:
+                        raw = self.renew_offer(raw)
+                    self._load_offer(raw)
                     screen.offer("za", self.offer)
                 self.log(f"[za-host] trade_complete: the console sent its four steps (trade {self.trades})")
 

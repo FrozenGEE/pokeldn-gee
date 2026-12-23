@@ -278,7 +278,7 @@ def main(page: ft.Page) -> None:
     if app.settings.check_updates:
         app.check_update()
         app.check_plugin_updates()
-    if app.settings.mcp:
+    if app.settings.mcp and not phone:
         app.start_assistant()
     from gui.views.gts import resume
     resume(app)      # a listing or an offer left open is answered while the app runs

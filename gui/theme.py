@@ -647,7 +647,7 @@ def choice_row(label: str, options: list[tuple[str, str, str]], value: str, on_c
                      spacing=2 if compact else 4, tight=True)
 
 
-def choice_field(options: list[tuple[str, str]], value: str, on_change) -> ft.Container:
+def choice_field(options: list[tuple[str, str]], value: str, on_change, disabled: bool = False) -> ft.Container:
     """A field whose few values are all on show, one click each: it lines up with the dropdowns beside it."""
     row = ft.Row(spacing=0, expand=True, vertical_alignment=ft.CrossAxisAlignment.STRETCH)
 
@@ -656,7 +656,7 @@ def choice_field(options: list[tuple[str, str]], value: str, on_change) -> ft.Co
             ft.Container(text(label, 12, TEXT if key == selected else MUTED, weight=ft.FontWeight.W_600, no_wrap=True),
                          expand=True, alignment=ft.Alignment.CENTER, border_radius=CONTROL_RADIUS - 2,
                          bgcolor=ft.Colors.with_opacity(0.14, "#FFFFFF") if key == selected else None,
-                         on_click=lambda e, k=key: pick(k))
+                         on_click=None if disabled else (lambda e, k=key: pick(k)))
             for key, label in options]
 
     def pick(key):

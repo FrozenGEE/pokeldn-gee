@@ -363,3 +363,15 @@ def test_imported_event_gets_a_receipt_date_only_when_absent(tmp_path, monkeypat
     assert swsh_gift_host.main(["--record", str(source), "--export-gift", str(exported)]) == 0
     assert gift_file.record(gifts.load(exported)) == raw
     assert gift_file.record(gifts.load(source)) == raw
+
+
+def test_the_official_cards_can_be_filtered_to_pikachu():
+    from pokeldn.swsh import events
+
+    cards = events.load()
+    pikachu = [c for c in cards
+               if events.is_pikachu(c["record"]) or "pikachu" in c["label"].casefold()]
+    assert len(pikachu) == 16
+    pokemon_groups = ("Pokemon", "Pokemon HOME")
+    assert all(events.is_pikachu(c["record"]) for c in pikachu if c["group"] in pokemon_groups)
+    assert not any(events.is_pikachu(c["record"]) for c in cards if c["group"] not in pokemon_groups)

@@ -124,6 +124,18 @@ def test_a_duplicated_trade_gets_its_own_options(monkeypatch):
     assert first.value["options"] == {"form": 0}
 
 
+def test_add_and_use_the_last_setup_appends_a_copy(monkeypatch):
+    monkeypatch.setattr(pokemon, "PokemonPicker", StubPicker)
+    saved = []
+    built = {"species": 19, "level": "3", "options": {"nature": 3}, "file": "a.pk9", "summary": "Rattata"}
+    queue = stub_queue([built], 3, saved.append)
+    queue._add_last(None)
+    assert len(queue.slots) == 2
+    assert queue.slots[1]["picker"].built
+    assert queue.slots[1]["value"] == {"species": 19, "level": "3", "options": {"nature": 3}}
+    assert [v.get("species") for v in saved[-1]] == [19, 19]
+
+
 def test_a_queue_keeps_each_trades_pokemon_in_order_through_add_and_remove(monkeypatch):
     monkeypatch.setattr(pokemon, "PokemonPicker", StubPicker)
     saved = []
@@ -1812,6 +1824,18 @@ def test_an_egg_build_hides_only_the_random_marks_and_keeps_the_size_marks():
     assert len(panel._offered(ribbons, False, {})) == 3
 
 
+def test_all_five_master_ribbons_keep_the_contest_star():
+    """PKHeX refuses all five Master Ribbons without Contest Star, and Contest Star without them."""
+    masters = {
+        "RibbonMasterCoolness": 1, "RibbonMasterBeauty": 1,
+        "RibbonMasterCuteness": 1, "RibbonMasterCleverness": 1,
+        "RibbonMasterToughness": 1,
+    }
+    assert pokemon.pair_contest_ribbons(masters)["RibbonContestStar"] == 1
+    assert "RibbonContestStar" not in pokemon.pair_contest_ribbons({"RibbonMasterToughness": 1})
+    assert pokemon.pair_contest_ribbons({"RibbonContestStar": 1}) == {}
+
+
 def test_picking_one_size_mark_takes_the_other_off():
     value = {"options": {}}
     picker = SimpleNamespace(value=value)
@@ -2079,8 +2103,8 @@ def raid_picker(monkeypatch):
     EventRaidPicker = event_raids.EventRaidPicker
     calls = []
 
-    def make(game, key, who, keep=True, maxed=False, markings=None, card_ribbons=True):
-        calls.append(maxed)
+    def make(game, key, who, keep=True, maxed=False, markings=None, card_ribbons=True, ball=None):
+        calls.append((maxed, ball))
         return {"file": f"{key.replace(':', '-')}.pk9", "title": "Charizard", "species": "Charizard",
                 "species_id": 6, "level": 100 if maxed else 75, "shiny": False, "legal": True,
                 "ot": "ASH", "your_ot": True, "moves": ["Flamethrower"],
@@ -2110,9 +2134,19 @@ def test_the_event_raid_card_maxes_its_catch_and_show_more_expands_every_match(m
     picker._maxed(SimpleNamespace(control=switch))
     picker._pick("might:0")
     run()
-    assert calls == [True]
+    assert calls == [(True, None)]
     assert saved[-1]["maxed"] is True and saved[-1]["file"] == "might-0.pk9"
     assert "Maxed out" in gift_texts(picker.control)
+
+
+def test_the_event_raid_card_can_pick_a_ball(monkeypatch):
+    """The Event Raids card passes the chosen ball to the helper; Any leaves it alone."""
+    picker, run, calls, saved = raid_picker(monkeypatch)
+    picker._ball_picked("4")
+    picker._pick("might:0")
+    run()
+    assert calls == [(False, 4)]
+    assert saved[-1]["file"] == "might-0.pk9"
 
 
 def test_a_gift_the_trainer_could_not_receive_says_why_and_is_not_picked(monkeypatch):
@@ -2349,6 +2383,32 @@ def test_find_a_raid_offers_its_default_seeds_from_any_first_seed(monkeypatch):
         assert raid_seed.seed_of(start.value) is not None and len(start.value) == 8
         values.add(start.value)
     assert len(values) > 1
+
+
+def test_find_a_raid_can_choose_a_seven_star_event(monkeypatch):
+    """With no event chosen, the finder offers the gallery's 7-star events; choosing one sets it."""
+    import flet as ft
+    from gui.views import raid_seed
+    from pokeldn.sv import raid_search
+    shown = []
+    app = SimpleNamespace(page=SimpleNamespace(show_dialog=shown.append, pop_dialog=lambda: None),
+                          ui=lambda f: f())
+    monkeypatch.setattr(raid_search, "FAST", False)
+    monkeypatch.setattr(raid_seed, "mightiest_events",
+                        lambda: [("002 Charizard the Unrivaled", "Charizard the Unrivaled")])
+    changed = []
+    context = {"version": "violet", "map_name": "paldea", "progress": "6star", "content": "standard"}
+    picker = raid_seed.RaidSeedPicker(app, "", lambda _v: None, lambda: context,
+                                      lambda _c: None, on_event_change=changed.append)
+    picker._open(None)
+    event = next(c for c in raid_controls(shown[0].content)
+                 if isinstance(c, ft.Dropdown) and c.options
+                 and c.options[0].text == "No event, a standard raid")
+    assert [option.key for option in event.options] == ["none", "002 Charizard the Unrivaled"]
+    event.value = "002 Charizard the Unrivaled"
+    event.on_select(SimpleNamespace(control=event))
+    assert changed == ["002 Charizard the Unrivaled"]
+    assert len(shown) == 2
 
 
 def test_the_finder_greys_out_the_size_marks_an_event_rules_out(monkeypatch):
@@ -3169,3 +3229,87 @@ def test_the_reward_boss_finder_lists_the_bosses_that_give_an_item(monkeypatch):
     assert popped and picked == [(6, 0, False, top, None, "", 795)]
     finder._item("1606")                                # Ability Patch: no base den gives it
     assert not finder.list.controls and "No boss" in finder.status.value
+
+
+def test_a_fixed_ot_encounter_uses_its_handler_friendship(monkeypatch):
+    """A fixed original trainer's gift edits the handler's friendship, not the card's OT friendship."""
+    encounters = [
+        {"key": "EncounterGift9a|ZA|801|0|30035|Gift Encounter", "fixed_ot": True},
+        {"key": "Wild", "fixed_ot": False},
+    ]
+    picker = SimpleNamespace(
+        value={"species": 801, "options": {}}, game="za", version="", owner=lambda: {})
+    options = OfferOptions(picker)
+    options.friendship_cell = SimpleNamespace(visible=True, update=lambda: None)
+    options.friendship_label = SimpleNamespace(value="", update=lambda: None)
+    options.fields = {}
+    monkeypatch.setattr(pokemon.SERVICE, "encounters", lambda *a, **k: encounters)
+    options._default_friendship()
+    assert options.chosen["friendship"] == 255
+    options.chosen["encounter"] = encounters[0]["key"]
+    options._sync_friendship(encounters)
+    assert options.chosen["friendship"] == 255
+    assert options.friendship_cell.visible
+    fixed_label = options.friendship_label.value
+    options.chosen["encounter"] = encounters[1]["key"]
+    options._sync_friendship(encounters)
+    assert options.chosen["friendship"] == 255
+    assert options.friendship_cell.visible
+    assert options.friendship_label.value != fixed_label
+
+
+def test_a_gift_encounter_in_the_exchange_page_uses_the_form_not_a_card_copy(monkeypatch):
+    """A picked gift encounter in the exchange page is built by make() with the form's level.
+    The Mystery Gift page's Max out switch and card copy are a separate page."""
+    from gui.views import pokemon as pokemon_view
+    from pokeldn.app.settings import Settings
+    monkeypatch.setattr(pokemon_view.PokemonPicker, "_load_species", lambda self: None)
+    class FakeSprite:
+        def __init__(self, *a, **k):
+            self.control = ft.Container()
+
+        def show(self, *a, **k):
+            pass
+
+    monkeypatch.setattr(pokemon_view, "Sprite", FakeSprite)
+    settings = Settings(gift_maxed=True)
+    app = SimpleNamespace(settings=settings, ui=lambda fn: fn())
+    value = {"species": "909", "level": "5", "options": {"encounter": "gift|9|1537|909|0"}}
+    picker = pokemon_view.PokemonPicker(app, "sv", value, lambda v: None)
+    calls = []
+
+    class Service:
+        allow_illegal = False
+
+        def gift_events(self, game, trainer):
+            return [{"key": "1537-909-0-9", "species_id": 909, "card_id": 1537,
+                     "shiny": "never", "legal": True}]
+
+        def gift_event(self, game, key, trainer, **kw):
+            calls.append(kw)
+            return {"legal": True, "level": 5, "file": "gift.pk9", "report": "", "moves": []}
+
+    monkeypatch.setattr(pokemon_view, "SERVICE", Service())
+    reply = picker._from_gift(dict(picker.value["options"]))
+    assert reply is None
+    assert not calls
+
+
+def test_a_non_egg_encounter_locks_the_egg_switch_and_clears_it():
+    picker = SimpleNamespace(
+        egg=SimpleNamespace(disabled=False, value=True, tooltip=None, update=lambda: None),
+        eggless=False, value={"options": {"egg": True}}, ribbons=SimpleNamespace(egg_changed=lambda v: None),
+        on_change=lambda v: None)
+    pokemon.PokemonPicker.lock_egg(picker, True)
+    assert picker.egg.disabled and picker.egg.value is False
+    assert "egg" not in picker.value["options"]
+    pokemon.PokemonPicker.lock_egg(picker, False)
+    assert not picker.egg.disabled
+
+def test_a_picked_encounter_fixes_its_ball_gender_and_size():
+    class Options:
+        chosen = {"ball": 21, "gender": 1, "size": 3}
+
+    assert pokemon.OfferOptions._fit_encounter(
+        Options(), {"fixed_ball": 4, "gender": 0, "size": 128}) is True
+    assert Options.chosen == {"ball": 4, "gender": 0, "size": 128}

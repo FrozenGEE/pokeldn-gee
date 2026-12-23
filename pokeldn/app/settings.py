@@ -56,6 +56,8 @@ class Settings:
     # The same card's "Only the card's ribbons" switch: the gift keeps the ribbons its card gives and gets
     # none of the game's others. Off by default.
     gift_card_ribbons: bool = False
+    # Keep the Tera Raid reward list between sessions (GamesView, --raid-reward).
+    remember_raid_reward: bool = True
     radio_port: str = ""
     radio: str = ""         # external radio scheme (pokeldn.ldn.radios); empty: the board
     # The USB Wi-Fi adapter (radio "ldnd"): ldnd.exe, started by the app (pokeldn.ldn.ldnd_daemon)
@@ -121,8 +123,15 @@ class Settings:
 
     def save(self) -> None:
         PATH.parent.mkdir(parents=True, exist_ok=True)
+        data = asdict(self)
+        if not self.remember_raid_reward:
+            for stored in data.get("tool_values", {}).values():
+                if isinstance(stored, dict):
+                    values = stored.get("values")
+                    if isinstance(values, dict):
+                        values.pop("--raid-reward", None)
         tmp = PATH.with_suffix(".tmp")
-        tmp.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
         os.replace(tmp, PATH)
 
     def version(self, game: str) -> str:
@@ -330,6 +339,20 @@ def _set_aside(fields: list[str]) -> None:
     damaged = {"path": str(BAD), "fields": fields}
 
 
+def _keep_received_inside_data(settings: Settings) -> bool:
+    """In a portable/isolated data folder, keep the received folder inside it."""
+    if RECEIVED.parent != DATA:
+        return False
+    try:
+        inside = Path(settings.received).expanduser().resolve().is_relative_to(DATA.resolve())
+    except (OSError, RuntimeError):
+        inside = False
+    if inside:
+        return False
+    settings.received = str(RECEIVED)
+    return True
+
+
 def load() -> Settings:
     try:
         data = json.loads(PATH.read_text(encoding="utf-8"))
@@ -354,6 +377,7 @@ def load() -> Settings:
     if wrong:
         _set_aside(wrong)
     settings = Settings(**{k: v for k, v in data.items() if k in known and k not in wrong})
-    if wrong:
+    moved_received = _keep_received_inside_data(settings)
+    if wrong or moved_received:
         settings.save()
     return settings

@@ -346,15 +346,7 @@ class PokemonPicker:
 
     def _max_level(self, e) -> None:
 
-        top = 100
-
-        levels = self._encounter_levels()
-
-        if levels and not SERVICE.allow_illegal:
-
-            top = min(top, levels[1])
-
-        self.value["level"] = self.level.value = str(top)
+        self.value["level"] = self.level.value = "100"
 
         t.mark_invalid(self.level, False)
 
@@ -386,21 +378,11 @@ class PokemonPicker:
 
     def _from_gift(self, options: dict, automatic: bool = False) -> dict | None:
 
-        """A build from a Mystery Gift card, or None. PKHeX reproduces a card only from the card
+        """A build from a community card file, or the automatic gift-card fallback.
 
-        itself — its level, ball, nature, moves, friendship and size are fixed, and make() would have
-
-        to match every one of them — so the card's own gift_event makes it, exactly as the Mystery
-
-        Gift page does (its Max out switch and Settings' preset markings included).
-
-
-
-        `automatic` is the "any legal encounter" fallback: no card was picked, so the species' cards
-
-        are tried newest first, one whose shininess is the one asked for (a card that is always shiny
-
-        only for a shiny build, and the other way round)."""
+        A card PKHeX knows is built by make() with the exchange form's choices. A card not in that
+        database is read from the file the queue keeps. automatic=True still tries PKHeX's cards
+        newest first for "any legal encounter", matching the requested shininess."""
 
         species = int(self.value.get("species") or 0)
 
@@ -460,6 +442,12 @@ class PokemonPicker:
 
             return None
 
+        if not automatic:
+
+            # PKHeX knows this card: let make() build it from the exchange form's level/choices.
+
+            return None
+
         from gui.views.event_gifts import preset_markings
 
         settings = getattr(self.app, "settings", None)
@@ -470,11 +458,11 @@ class PokemonPicker:
 
             reply = SERVICE.gift_event(self.game, event["key"], self.owner(),
 
-                                       maxed=bool(getattr(settings, "gift_maxed", False)),
+                                       maxed=False,
 
                                        markings=preset_markings(settings),
 
-                                       card_ribbons=not bool(getattr(settings, "gift_card_ribbons", False)))
+                                       card_ribbons=True)
 
             if reply.get("refused"):
 
@@ -511,6 +499,7 @@ class PokemonPicker:
 
 
         def work():
+            dropped_ball = False
 
             try:
 
@@ -751,6 +740,35 @@ class PokemonPicker:
             pass
 
 
+    def lock_egg(self, locked: bool) -> None:
+
+        """A chosen non-egg encounter cannot be made into an egg, so the switch is disabled and cleared."""
+
+        self.egg.disabled = self.eggless or locked
+
+        self.egg.tooltip = (tr('pokemon.encounter_locks_egg', 'This encounter cannot be an egg')
+
+                            if locked else None)
+
+        if locked:
+
+            self.egg.value = False
+
+            (self.value.get("options") or {}).pop("egg", None)
+
+            self.ribbons.egg_changed(False)
+
+            self.on_change(dict(self.value))
+
+        try:
+
+            self.egg.update()
+
+        except RuntimeError:
+
+            pass
+
+
 
     def _shiny(self, e) -> None:
 
@@ -876,6 +894,8 @@ class PokemonPicker:
 
         self.options._default_friendship()
 
+        fixed_ot = self.options._fixed_ot()
+
         self.build_button.disabled = True
 
         self._message(tr('pokemon.finding_a_legal_encounter_952e05', 'Finding a legal encounter...'), t.MUTED, busy=True)
@@ -897,6 +917,14 @@ class PokemonPicker:
             try:
 
                 options = dict(self.value.get("options") or {})
+
+                if fixed_ot and options.get("friendship") is not None:
+
+                    # A fixed original trainer's friendship belongs to the encounter: what the field
+
+                    # edits is the handler's friendship instead.
+
+                    options["handling_friendship"] = options.pop("friendship")
 
                 ribbons = options.pop("ribbons", None)    # the panel's picks, put back on every build
 
@@ -925,6 +953,7 @@ class PokemonPicker:
                 info = gift_info
 
                 refused = None
+                dropped_ball = False
 
                 if info is None:
 
@@ -939,8 +968,33 @@ class PokemonPicker:
                                             wear_ribbons=False)   # only the panel's picks go on
 
                     except Exception as exc:      # no legal build: a card of the species may still have one
-
                         refused, info = exc, None
+                        had_ball = options.get("ball") is not None
+                        retry = dict(options)
+                        retried = False
+                        if had_ball:
+                            # A ball left over from another encounter (for example a gift card)
+                            # is not a choice for the new one. Retry with its default ball.
+                            retry.pop("ball")
+                            retried = True
+                        if (options.get("friendship") is not None
+                                and "Event OT Friendship does not match base friendship" in str(exc)):
+                            # An automatic match can land on a fixed-OT gift (Shiny Koraidon).
+                            # Its original-trainer friendship is fixed; the field is the handler's.
+                            retry["handling_friendship"] = retry.pop("friendship")
+                            retried = True
+                        if retried:
+                            try:
+                                info = SERVICE.make(self.game, self.value["species"], self.owner(),
+                                                    level, bool(self.value.get("shiny")),
+                                                    self.value.get("nickname", ""),
+                                                    VERSIONS.get(self.version, ""), retry,
+                                                    wear_ribbons=False)
+                                refused = None
+                                options = retry
+                                dropped_ball = had_ball and "ball" not in retry
+                            except Exception as again:
+                                refused, info = again, None
 
                 if info is None or not info["legal"]:
 
@@ -950,13 +1004,15 @@ class PokemonPicker:
 
                     # card itself can reproduce it (its level, ball, nature, moves and stats are fixed).
 
-                    card = self._from_gift(options, automatic=True)
+                    if not str(options.get("encounter") or ""):
 
-                    if card is not None and card["legal"]:
+                        card = self._from_gift(options, automatic=True)
 
-                        info, gift_info = card, card
+                        if card is not None and card["legal"]:
 
-                    elif info is None:
+                            info, gift_info = card, card
+
+                    if info is None:
 
                         raise refused or ValueError(tr('pokemon.no_legal_build', 'No legal build is possible.'))
 
@@ -998,6 +1054,14 @@ class PokemonPicker:
 
                         self.options.chosen.pop("ribbons")
 
+                matched = None
+                if not str(options.get("encounter") or ""):
+                    matched = self.options._result_fixed_encounter(info)
+                    if matched is not None:
+                        self.options.chosen["encounter"] = matched["key"]
+                        if matched.get("fixed_ball") is not None:
+                            self.options.chosen["ball"] = int(matched["fixed_ball"])
+
                 self.value.update(file=info["file"], summary=builder.summary(info), legal=info["legal"],
 
                                   encounter=info.get("canonical", info)["encounter"], moves=info.get("canonical", info)["moves"],
@@ -1012,9 +1076,25 @@ class PokemonPicker:
 
                 self.value.pop("source", None)    # built for the player: nobody else's trainer to replace
 
+                if dropped_ball and matched is None:
+                    # The ball was from another encounter and made this build fail. Keep it
+                    # cleared, or every later click repeats the rejected legality scan.
+                    self.options.chosen.pop("ball", None)
+
                 self.on_change(dict(self.value))
 
-                done = self._show_result
+                def done():
+                    if matched is not None:
+                        self.options._show_result_encounter(matched)
+                        self._show_result()
+                    elif dropped_ball:
+                        self._show_result()
+                        box = self.options.choices.get("ball")
+                        if box is not None:
+                            box.value = ANY
+                            box.update()
+                    else:
+                        self._show_result()
 
             except Exception as exc:
 
@@ -1490,9 +1570,23 @@ class OfferQueue:
 
             self.add_icon,
 
-            ft.Column([t.text(tr('pokemon.add_a_trade_f8dda7', 'Add a trade'), 13, weight=ft.FontWeight.W_600), self.count], spacing=0, tight=True),
+            ft.Container(ft.Column([t.text(tr('pokemon.add_a_trade_f8dda7', 'Add a trade'), 13, weight=ft.FontWeight.W_600), self.count], spacing=0, tight=True), expand=True),
 
         ], spacing=12, tight=True), padding=ft.Padding(16, 10, 22, 10)), on_click=self._add, ink=True)
+
+        self.copy_box = t.surface(ft.Container(ft.Row([
+
+            t.pixel_icon("copy", color=t.BLUE),
+
+            ft.Container(ft.Column([
+
+                t.text(tr('pokemon.add_and_use_last', 'Add and use the last setup'), 13, weight=ft.FontWeight.W_600),
+
+                t.text(tr('pokemon.add_and_use_last_help', 'Copy the previous trade setup into a new trade'), 12, t.MUTED),
+
+            ], spacing=0, tight=True), expand=True),
+
+        ], spacing=12, tight=True), padding=ft.Padding(16, 10, 22, 10)), on_click=self._add_last, ink=True)
 
         self.control = self.rows
 
@@ -1500,7 +1594,11 @@ class OfferQueue:
 
         # Placed by the caller under that card.
 
-        self.footer = ft.Row([drop.target(self.add_box, self._append)], alignment=ft.MainAxisAlignment.CENTER)
+        copy_footer = ft.Container(drop.target(self.copy_box, self._append))
+        copy_footer.col = {"xs": 12, "sm": 6}
+        add_footer = ft.Container(drop.target(self.add_box, self._append))
+        add_footer.col = {"xs": 12, "sm": 6}
+        self.footer = ft.ResponsiveRow([copy_footer, add_footer], spacing=8, run_spacing=8)
 
         for entry in (offers(value)[:limit] or [{}]):
 
@@ -1560,15 +1658,15 @@ class OfferQueue:
 
         full = self.limit is not None and len(self.slots) >= self.limit
 
-        self.add_box.disabled = full
-
-        self.add_box.opacity = 0.5 if full else 1.0
+        for box in (self.copy_box, self.add_box):
+            box.disabled = full
+            box.opacity = 0.5 if full else 1.0
 
         if self.limit is None:
 
             self.count.value = (tr('pokemon.queued_in_order', '{value0} queued, traded in this order', value0=len(self.slots)) if several
 
-                                else tr('pokemon.add_more_pokemon_in_one_session', 'Queue as many Pokemon as you want in one session'))
+                                else tr('pokemon.add_more_pokemon_in_one_session', 'Queue multiple Pokemon'))
 
         else:
 
@@ -1713,6 +1811,18 @@ class OfferQueue:
         self.footer.update()
 
 
+
+    def _add_last(self, e) -> None:
+
+        if self.limit is not None and len(self.slots) >= self.limit:
+            return
+
+        source = next((slot for slot in reversed(self.slots) if slot["value"].get("species")), None)
+        if source is None:
+            self._add(e)
+            return
+
+        self._duplicate(self.slots[-1], copy.deepcopy(source["value"]))
 
     def _duplicate(self, slot: dict, value: dict) -> None:
 
@@ -1992,7 +2102,7 @@ class RibbonPanel:
 
         """Follows the picker: hidden with no species, reloaded when the record or the species changed."""
 
-        if getattr(self.picker, "raid", False):    # a raid's Pokemon is built for the battle alone
+        if getattr(self.picker, "raid", False) or getattr(self.picker, "game", "") == "za":    # no ribbons in Z-A
 
             self.control.visible = False
 
@@ -2396,6 +2506,8 @@ class RibbonPanel:
 
         """Sets ribbons together: on the next build, or on the built record as one new file."""
 
+        values = pair_contest_ribbons(values)
+
         if not values:
 
             return
@@ -2574,11 +2686,27 @@ def worn_names(game: str, path: str) -> list[str]:
 
 
 
+def pair_contest_ribbons(picks: dict) -> dict:
+    """PKHeX lets the Contest Star ribbon on only alongside all five Master Ribbons; adding the
+    collection without the Toughness one is fine, but all five without Contest Star is refused."""
+
+    masters = {"RibbonMasterCoolness", "RibbonMasterBeauty", "RibbonMasterCuteness",
+               "RibbonMasterCleverness", "RibbonMasterToughness"}
+    picks = dict(picks)
+    if all(picks.get(ribbon) for ribbon in masters):
+        picks.setdefault("RibbonContestStar", 1)
+    else:
+        picks.pop("RibbonContestStar", None)
+    return picks
+
+
 def wear_ribbons(game: str, info: dict, picks: dict) -> tuple[dict, list[str]]:
 
     """Puts `picks` ({id: count}) on a fresh build: all at once, or one at a time when PKHeX refuses the set.
 
     Returns the kept record and the ids left off."""
+
+    picks = pair_contest_ribbons(picks)
 
     worn = SERVICE.check(game, info["file"], {"ribbons": picks})
 
@@ -3000,15 +3128,91 @@ class OfferOptions:
 
     def _default_friendship(self) -> None:
 
-        """Every fresh offer starts at friendship 255, even before More options was opened."""
+        """Fresh builds start at friendship 255; a file or import keeps its own."""
 
         if self.picker.value.get("file") or self.picker.value.get("source"):
 
             return
 
-        if not self.chosen.get("friendship"):
+        if self.chosen.get("friendship") in (None, ""):
 
             self.chosen["friendship"] = 255
+
+    def _fixed_ot(self, encounters: list[dict] | None = None) -> bool:
+        """Whether the build's original trainer is fixed (an event gift or trade, not the player)."""
+        if encounters is None:
+            species = int(self.picker.value.get("species") or 0)
+            if not species:
+                return False
+            try:
+                encounters = SERVICE.encounters(
+                    self.picker.game, species, self.picker.owner(),
+                    VERSIONS.get(getattr(self.picker, "version", ""), ""),
+                    int(self.chosen.get("form") or 0))
+            except Exception:
+                return False
+        if not encounters:
+            return False
+        chosen = self.chosen.get("encounter")
+        if chosen:
+            found = next((n for n in encounters if n.get("key") == chosen), None)
+            return bool(found and found.get("fixed_ot"))
+        return all(n.get("fixed_ot") for n in encounters)
+
+    def _sync_friendship(self, encounters: list[dict] | None = None) -> None:
+        fixed = self._fixed_ot(encounters)
+        self.fixed_ot = fixed
+        if (not self.picker.value.get("file") and not self.picker.value.get("source")
+                and self.chosen.get("friendship") in (None, "")):
+            self.chosen["friendship"] = 255
+        cell = getattr(self, "friendship_cell", None)
+        if cell is not None:
+            cell.visible = True
+            try:
+                cell.update()
+            except Exception:
+                pass
+        label = getattr(self, "friendship_label", None)
+        if label is not None:
+            label.value = (tr('pokemon.handler_friendship', 'Handler friendship') if fixed
+                           else tr('pokemon.friendship', 'Friendship'))
+            try:
+                label.update()
+            except Exception:
+                pass
+        box = (getattr(self, "fields", None) or {}).get("friendship", {}).get("friendship")
+        if box is not None:
+            value = self.chosen.get("friendship")
+            box.value = "" if value in (None, "") else str(value)
+            try:
+                box.update()
+            except Exception:
+                pass
+
+
+    def _result_fixed_encounter(self, info: dict) -> dict | None:
+        """The encounter the helper actually picked, when it fixes the ball (e.g. a Cherish Ball gift)."""
+        canonical = info.get("canonical", info)
+        kind = str(canonical.get("encounter") or "")
+        place = str(info.get("encounter_place") or canonical.get("encounter_place") or "")
+        if not kind:
+            return None
+        for encounter in (self.found or {}).get("encounters") or []:
+            if (encounter.get("kind") == kind and str(encounter.get("place") or "") == place
+                    and encounter.get("fixed_ball") is not None):
+                return encounter
+        return None
+
+
+    def _show_result_encounter(self, found: dict) -> None:
+        """Select the encounter that built the result so its fixed choices (ball, gender, size) stay locked."""
+        self.chosen["encounter"] = found["key"]
+        if found.get("fixed_ball") is not None:
+            self.chosen["ball"] = int(found["fixed_ball"])
+        self._fit_encounter(found)
+        self._sync_friendship((self.found or {}).get("encounters") or [])
+        self.loaded_for = None
+        self._load()
 
 
     def _form(self, found: dict) -> list[ft.Control]:
@@ -3025,17 +3229,18 @@ class OfferOptions:
 
         raid = getattr(self.picker, "raid", False)
 
+        fixed_ot = self._fixed_ot(found.get("encounters") or [])
+        self.fixed_ot = fixed_ot
+
         if not self.defaults_applied and not self.picker.value.get("file") and not self.picker.value.get("source"):
 
             self.defaults_applied = True
 
-            # Every fresh build starts at the top of the friendship scale, raids included: the reader asked
+            # Every fresh build starts at the top of the friendship scale, raids included.
 
-            # for it, and PKHeX reads friendship 255 as legal whatever the encounter. A draft that carries
+            # A fixed original trainer keeps its own friendship; the value applies to the handler.
 
-            # a null is no value at all, so it fills in too.
-
-            if not self.chosen.get("friendship"):
+            if self.chosen.get("friendship") in (None, ""):
 
                 self.chosen["friendship"] = 255
 
@@ -3073,9 +3278,9 @@ class OfferOptions:
 
                 self.chosen.pop(key, None)
 
-        # Friendship opens at the top of the scale for every build, whatever the encounter or the draft
+        # Friendship opens at the top of the scale for every build; a fixed-OT gift uses the
 
-        # says: the reader asked for it, and a null is no value at all.
+        # handler's friendship instead of the card's original trainer friendship.
 
         if self.chosen.get("friendship") in (None, ""):
 
@@ -3143,6 +3348,14 @@ class OfferOptions:
 
             self.chosen.pop("encounter")
 
+        chosen_now = next((n for n in encounters if n["key"] == self.chosen.get("encounter")), None)
+
+        self._fit_encounter(chosen_now)
+
+        fixed_ball = chosen_now.get("fixed_ball") if chosen_now else None
+        fixed_gender = chosen_now.get("gender") if chosen_now else None
+        fixed_size = chosen_now.get("size") if chosen_now else None
+
         first = [t.labeled_control(tr('pokemon.nature_c71ce8', 'Nature'), self._choice("nature", found["natures"]), expand=True)]
 
         if len(found["abilities"]) > 1:
@@ -3151,9 +3364,12 @@ class OfferOptions:
 
         if found["gendered"]:
 
-            first.append(t.labeled_control(tr('pokemon.gender_a04630', 'Gender'), self._gender(), expand=True))
+            first.append(t.labeled_control(tr('pokemon.gender_a04630', 'Gender'), self._gender(disabled=fixed_gender in (0, 1)), expand=True))
 
-        second = [t.labeled_control(tr('pokemon.ball_ae5859', 'Ball'), self._choice("ball", found["balls"], any_label=tr('pokemon.default', 'Default')), expand=True)]
+        ball_choice = self._choice("ball", found["balls"], any_label=tr('pokemon.default', 'Default'))
+        if fixed_ball is not None:
+            ball_choice.disabled = True
+        second = [t.labeled_control(tr('pokemon.ball_ae5859', 'Ball'), ball_choice, expand=True)]
 
         # Friendship keeps a row of its own: its label and the Min/Max pills do not fit a half-width cell on
 
@@ -3165,9 +3381,15 @@ class OfferOptions:
 
         friendship_cell = t.labeled_control(
 
-            tr('pokemon.friendship', 'Friendship'), ft.Row([friendship]),
+            tr('pokemon.handler_friendship', 'Handler friendship') if fixed_ot
+            else tr('pokemon.friendship', 'Friendship'),
+            ft.Row([friendship]),
 
             trailing=ft.Row([self._min_pill("friendship"), self._max_pill("friendship")], spacing=4))
+
+        self.friendship_cell = friendship_cell
+        self.friendship_label = friendship_cell.controls[0].content.controls[0].content
+        friendship_cell.visible = True
 
         if found.get("tera"):
 
@@ -3215,7 +3437,7 @@ class OfferOptions:
 
             self.chosen.pop("size", None)       # a locked legendary size is never written: PKHeX derives it from EC
 
-        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'))
+        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'), locked=int(fixed_size or 0))
                      if found.get("size") and not legendary else None)
 
         weight_cell = self._scale_cell("weight", tr('pokemon.weight', 'Weight')) if found.get("weight") else None
@@ -3361,6 +3583,15 @@ class OfferOptions:
             lock(locked)
 
 
+    def _lock_egg(self, locked: bool) -> None:
+
+        lock = getattr(self.picker, "lock_egg", None)
+
+        if callable(lock):
+
+            lock(locked)
+
+
 
     def _encounter_levels(self) -> tuple[int, int] | None:
 
@@ -3396,7 +3627,7 @@ class OfferOptions:
 
         low, high = levels
 
-        level = min(max(int(shown), low), high)
+        level = min(max(int(shown), low), 100)
 
         if level != int(shown):
 
@@ -3405,6 +3636,28 @@ class OfferOptions:
             picker.level.update()
 
             self._probe_egg()
+
+
+
+    def _fit_encounter(self, found: dict | None) -> bool:
+
+        """Changes ball, gender and size choices the picked encounter fixes."""
+        if not found:
+            return False
+        changed = False
+        ball = found.get("fixed_ball")
+        if ball is not None and self.chosen.get("ball") != int(ball):
+            self.chosen["ball"] = int(ball)
+            changed = True
+        gender = found.get("gender")
+        if gender in (0, 1) and self.chosen.get("gender") != int(gender):
+            self.chosen["gender"] = int(gender)
+            changed = True
+        size = found.get("size")
+        if size not in (None, 0) and self.chosen.get("size") != int(size):
+            self.chosen["size"] = int(size)
+            changed = True
+        return changed
 
 
 
@@ -3442,15 +3695,27 @@ class OfferOptions:
 
             self._lock_shiny(not SERVICE.allow_illegal and bool(found) and not found["shiny"])
 
+            self._lock_egg(bool(found) and not found.get("egg"))
+
             self._fit_level()
+
+            changed = self._fit_encounter(found)
+
+            self._sync_friendship(encounters)
 
             self._label()
 
             self.head.update()
 
+            self.loaded_for = None
+
+            self._load()
+
         chosen_now = next((n for n in encounters if n["key"] == self.chosen.get("encounter")), None)
 
         self._lock_shiny(not SERVICE.allow_illegal and chosen_now is not None and not chosen_now["shiny"])
+
+        self._lock_egg(chosen_now is not None and not chosen_now.get("egg"))
 
         versions = len({n["version"] for n in encounters}) > 1
 
@@ -3485,6 +3750,13 @@ class OfferOptions:
         if group == "ivs":
 
             return self._six()
+
+        if group == "size" and self._encounter_levels() is not None:
+
+            encounters = (self.found or {}).get("encounters") or []
+            current = next((n for n in encounters if n["key"] == self.chosen.get("encounter")), None)
+            if current and current.get("size") not in (None, 0):
+                return
 
         if group == "friendship":
 
@@ -4260,7 +4532,7 @@ class OfferOptions:
 
 
 
-    def _gender(self) -> ft.Control:
+    def _gender(self, disabled: bool = False) -> ft.Control:
 
         def picked(value):
 
@@ -4280,7 +4552,7 @@ class OfferOptions:
 
         return t.choice_field([(ANY, tr('pokemon.random_67bc48', 'Random')), *GENDERS],
 
-                              ANY if current is None else str(current), picked)
+                              ANY if current is None else str(current), picked, disabled=disabled)
 
 
 
@@ -5187,4 +5459,3 @@ def parse_code(value) -> list[int | None]:
 def code_value(picks: list[int | None]) -> str:
 
     return ",".join(CODE_PICKER[p] if p is not None else "" for p in picks)
-

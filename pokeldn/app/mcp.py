@@ -444,6 +444,94 @@ def claude_desktop_config() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "Claude" / "claude_desktop_config.json"
 
 
+def kimi_code_config() -> Path:
+    """Kimi Code Desktop's user-level MCP file (Kimi's documentation)."""
+    return Path.home() / ".kimi-code" / "mcp.json"
+
+
+def qwen_code_config() -> Path:
+    """Qwen Code's user-level settings, where its mcpServers live."""
+    return Path.home() / ".qwen" / "settings.json"
+
+
+def workbuddy_config() -> Path:
+    """Tencent WorkBuddy's user-level MCP file."""
+    return Path.home() / ".workbuddy" / "mcp.json"
+
+
+def minimax_code_config() -> Path:
+    """MiniMax Code's user-level MCP file."""
+    return Path.home() / ".minimax" / "mcp.json"
+
+
+def deepseek_harness_config() -> Path:
+    """DeepSeek Harness desktop profile's loader patch."""
+    home = Path(os.environ.get("DSH_HOME", Path.home() / ".dsh"))
+    return home / "profiles" / "desktop" / "cordis.patch.yml"
+
+
+DSH_START = "# pokeldn MCP server (managed by pokeldn)"
+DSH_END = "# end pokeldn MCP server"
+
+
+def deepseek_harness_block() -> str:
+    command, *args = bridge_command()
+    lines = [
+        DSH_START,
+        "- insert:",
+        "    - id: pokeldn-mcp",
+        "      name: '@deepseek-ai/dsh-mcp-client'",
+        "      config:",
+        "        serverName: pokeldn",
+        "        transport: stdio",
+        f"        command: {json.dumps(command)}",
+        "        args:",
+    ]
+    lines += [f"          - {json.dumps(arg)}" for arg in args]
+    lines += ["        failOnStartupError: true", DSH_END]
+    return "\n".join(lines) + "\n"
+
+
+def in_deepseek_harness_config() -> bool:
+    try:
+        return DSH_START in deepseek_harness_config().read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
+def add_to_deepseek_harness() -> None:
+    path = deepseek_harness_config()
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    if DSH_START in text:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        path.with_name(path.name + ".bak").write_text(text, encoding="utf-8")
+    joined = (text.rstrip() + "\n\n" if text.strip() else "") + deepseek_harness_block()
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(joined, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def remove_from_deepseek_harness() -> bool:
+    path = deepseek_harness_config()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    start, end = text.find(DSH_START), text.find(DSH_END)
+    if start < 0 or end < 0 or end < start:
+        return False
+    end += len(DSH_END)
+    while end < len(text) and text[end] in "\r\n":
+        end += 1
+    path.with_name(path.name + ".bak").write_text(text, encoding="utf-8")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text[:start] + text[end:], encoding="utf-8")
+    os.replace(tmp, path)
+    return True
+
+
 def stdio_entry() -> dict:
     command, *args = bridge_command()
     return {"command": command, "args": args}
@@ -500,6 +588,12 @@ def remove_from_json_config(path: Path, key: str = "mcpServers") -> bool:
 def snippets(url: str, token: str) -> dict[str, str]:
     """Copy-paste setup for other clients, by name."""
     stdio = json.dumps({"mcpServers": {NAME: stdio_entry()}}, indent=2)
+    workbuddy = json.dumps({"mcpServers": {NAME: {**stdio_entry(), "disabled": False}}}, indent=2)
+    minimax = json.dumps({"mcpServers": {NAME: {
+        "type": "stdio", **stdio_entry(), "enabled": True,
+        "description": "pokeldn local wireless trades and gifts"}}}, indent=2)
+    dsh = deepseek_harness_block()
+    connector = f"URL: {url}\nAuthorization: Bearer {token}"
     http = json.dumps({"mcpServers": {NAME: {"type": "http", "url": url,
                                              "headers": {"Authorization": f"Bearer {token}"}}}}, indent=2)
     quoted = " ".join(_quote(a) for a in bridge_command())
@@ -507,6 +601,12 @@ def snippets(url: str, token: str) -> dict[str, str]:
         "Claude Code": f"claude mcp add --scope user {NAME} -- {quoted}",
         "Gemini CLI": f"gemini mcp add {NAME} {quoted}",
         "Codex CLI": f"codex mcp add {NAME} -- {quoted}",
+        "Kimi Code (mcp.json)": stdio,
+        "Qwen Code (settings.json)": stdio,
+        "WorkBuddy (mcp.json)": workbuddy,
+        "MiniMax Code (mcp.json)": minimax,
+        "DeepSeek Harness (cordis.patch.yml)": dsh,
+        "Qwen Chat / Doubao Work (custom HTTP connector)": connector,
         "Cursor, LM Studio, Windsurf and others (JSON)": stdio,
         "HTTP clients (URL and token)": http,
     }

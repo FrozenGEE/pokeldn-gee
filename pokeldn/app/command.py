@@ -12,6 +12,7 @@ from pokeldn.app.introspect import flags_of
 from pokeldn.lgpe.session import code_picks
 from pokeldn.sv import raid_partners
 from pokeldn.app import raid_rewards
+from pokeldn.app.paths import DATA
 
 
 CAPTURES = "captures"          # relative to the run's data folder
@@ -113,6 +114,49 @@ def locked(field: Field, tool: Tool, values: dict) -> str:
 def _args(field: Field, value, tool: Tool, receiver_owns: bool = False) -> list[str]:
     if field.kind == "builder":
         return gift_builder.args(tool, value)
+    if field.kind == "itemqueue":
+        state = value if isinstance(value, dict) else {}
+        try:
+            item = int(state.get("item") or 0)
+        except (TypeError, ValueError):
+            item = 0
+        out = ["--dex-item", str(item)] if item else []
+        try:
+            ball = int(state.get("ball") or 0)
+            if ball > 0:
+                out += ["--dex-ball", str(ball)]
+        except (TypeError, ValueError):
+            pass
+        alpha = str(state.get("alpha") or "random")
+        if alpha in ("yes", "no"):
+            out += ["--dex-alpha", alpha]
+        try:
+            size = int(str(state.get("size") or "").strip())
+            if 0 <= size <= 255:
+                out += ["--dex-size", str(size)]
+        except ValueError:
+            pass
+        if state.get("six"):
+            out += ["--dex-six"]
+        if str(state.get("level") or "random") in ("max", "100"):
+            out += ["--dex-level", "100"]
+        marks = state.get("marks")
+        if isinstance(marks, (list, tuple)):
+            values = [int(v) for v in list(marks)[:6]]
+            if len(values) == 6 and all(v in (0, 1, 2) for v in values):
+                out += ["--dex-marks", ",".join(str(v) for v in values)]
+        elif str(marks or "random") in ("none", "blue", "red"):
+            out += ["--dex-marks", str(marks)]
+        gender = str(state.get("gender") or "male")
+        if gender in ("male", "female", "random"):
+            out += ["--dex-pokemon-gender", gender]
+        if state.get("shiny"):
+            out += ["--dex-shiny"]
+        if state.get("gender_diff"):
+            out += ["--dex-gender-diffs"]
+        if state.get("multi_form"):
+            out += ["--dex-multi-form"]
+        return out
     flags = field.flag if isinstance(field.flag, tuple) else (field.flag,)
     if field.kind == "switch":
         on = bool(value) != field.invert
@@ -229,6 +273,7 @@ def build(tool: Tool, values: dict, extra: dict, settings, stamp: str | None = N
             # A Japanese cartridge takes five Gen III characters, every other build seven.
             ot = _gen3_name(ot, 5 if code == 1 else 7, code)
     tokens = {"{received}": received, "{stamp}": stamp,
+              "{data}": str(DATA),
               "{shown}": os.path.join(os.path.dirname(os.path.normpath(received)), "Shown"),
               "{src_var}": f"0x{random.getrandbits(32):08x}",
               "{ot}": ot, "{tid}": str(tid), "{sid}": str(sid),
