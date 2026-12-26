@@ -115,6 +115,10 @@ def normalized(game, value):
     if value.get("preset") not in builder.PRESET:
         value["preset"] = builder.PRESETS[0].key
     value.setdefault("file", "")
+    if not isinstance(value.get("mod"), str) or not value["mod"]:
+        value["mod"] = "doom"
+    if not isinstance(value.get("mod_options"), dict):
+        value["mod_options"] = {}       # {mod: {option: what it reads}}, only what is not its default
     try:
         value["item"] = int(value.get("item") or 0)     # a gift's own item replaced by this one, 0 for none
     except (TypeError, ValueError):
@@ -142,7 +146,7 @@ def preset_args(game, value):
     arguments = getattr(preset, "arguments", None)
     flags = list(arguments(value["options"].get(preset.key)) if arguments else preset.args)
     if value.get("item"):
-        flags += ["--item", str(int(value["item"]))]
+        flags += ["--item-id", str(int(value["item"]))]
     if str(value.get("signature") or "").strip():
         flags += ["--signature", str(value["signature"]).strip()]
     return flags

@@ -74,6 +74,9 @@ MACROS = _DOCUMENTS / "Macros"
 GTS = _DOCUMENTS / "GTS"
 # Plugins' player-visible folders (pokeldn.plugins.library_folder).
 LIBRARIES = DATA if _ISOLATED else _DOCUMENTS
+# FireRed and LeafGreen mods (pokeldn.app.mods) and the gifts a player keeps (pokeldn.app.my_gifts).
+MODS = _DOCUMENTS / "Mods"
+GIFTS = _DOCUMENTS / "Gifts"
 
 
 def _copy_missing(source: Path, target: Path) -> None:

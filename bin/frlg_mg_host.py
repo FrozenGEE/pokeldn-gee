@@ -68,7 +68,7 @@ def build_parser(file_config=None, *, shared_path=None, local_path=None):
         help=gift_registry.GIFT_REGISTRY.format_live_gift_help())
     payload_group.add_argument("--gift-file", help="a complete FRLG .pokegift file, or a .wc3 Wonder Card")
     parser.add_argument(
-        "--item", type=lambda v: int(v, 0), default=0, metavar="N",
+        "--item-id", type=lambda v: int(v, 0), default=0, metavar="N", dest="item",
         help="with a gift that hands out an item: hand out item N instead of the gift's own")
     parser.add_argument(
         "--signature", default="", metavar="TEXT",

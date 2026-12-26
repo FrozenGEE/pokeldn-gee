@@ -5,7 +5,6 @@ app's trainer, to the queue the trade host offers (docs/event_raids.md)."""
 from pokeldn.app.i18n import t as tr
 
 import threading
-import random
 
 import flet as ft
 
@@ -188,10 +187,8 @@ class EventRaidPicker(EventGiftPicker):
 
     def _request(self, key: str, trainer: dict) -> dict:
         """The service's fresh caught copy of `key`: finished for battle while the Max out switch is on."""
-        ball = self.ball
-        if not isinstance(ball, int):
-            ball = random.choice(self._ball_ids) if self._ball_ids else None
-        return SERVICE.raid_event(self.game, key, trainer, maxed=self.maxed, ball=ball)
+        return SERVICE.raid_event(self.game, key, trainer, maxed=self.maxed,
+                                  ball=self.ball if isinstance(self.ball, int) else None)
 
     def _made(self, info: dict, key: str) -> dict:
         """The queue's entry for a service reply, in the shape the gift card's queue uses."""

@@ -416,7 +416,7 @@ def field(label: str = "", value: str = "", hint: str = "", mono: bool = False, 
 class _SearchField(ft.TextField):
     # Flet's client reads the icon's constraints under this name, and its own field sends them as
     # prefix_icon_size_constraints (packages/flet/lib/src/utils/form_field.dart).
-    prefix_icon_constraints: ft.BoxConstraints | None = None
+    prefix_icon_size_constraints: ft.BoxConstraints | None = None
 
 
 def search_field(hint: str, on_change, value: str = "", **kwargs) -> ft.TextField:
@@ -424,7 +424,7 @@ def search_field(hint: str, on_change, value: str = "", **kwargs) -> ft.TextFiel
     return field(value=value, hint=hint, on_change=on_change, kind=_SearchField,
                  prefix_icon=ft.Container(pixel_icon("search", color=FAINT), width=38, height=20,
                                           alignment=ft.Alignment.CENTER),
-                 prefix_icon_constraints=ft.BoxConstraints(min_width=38, max_width=38, min_height=20, max_height=20),
+                 prefix_icon_size_constraints=ft.BoxConstraints(min_width=38, max_width=38, min_height=20, max_height=20),
                  **kwargs)
 
 

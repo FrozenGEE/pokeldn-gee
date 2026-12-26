@@ -2,6 +2,7 @@ import os
 import dataclasses
 import sys
 import threading
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -934,6 +935,9 @@ def test_a_console_code_is_typed_box_by_box_and_only_a_whole_one_reaches_the_lau
     from pokeldn.app.settings import Settings
     values = {f.key: {"file": "offer.bin"} for f in tool.fields if f.kind == "pokemon"}
     values |= {f.key: {"species": 25, "level": 10} for f in tool.fields if f.kind == "encounter"}
+    values |= {f.key: {"species": 25, "level": 10} for f in tool.fields if f.kind == "egg"}
+    values |= {f.key: str(Path(__file__).resolve()) for f in tool.fields if f.kind == "file"}
+    values |= {f.key: {"save": str(Path(__file__).resolve())} for f in tool.fields if f.kind == "savebox"}
     n = field.length
     code = widgets.DigitCode(command.value_of(field, values), lambda v: values.__setitem__(field.key, v),
                              length=n)
@@ -1047,8 +1051,8 @@ def test_a_trainer_per_game_edits_only_the_chosen_games_trainer(tmp_path, monkey
     # Scarlet keeps the shared trainer until the tool's Your game picks Violet, whose save Misty plays.
     assert saved.split("sv") and not saved.split("swsh") and saved.name("sv") == "Ash"
     saved.played["sv"] = "violet"
-    # a game the player has not given a language starts in its own: Simplified Chinese for Scarlet.
-    assert saved.own("sv") == {"ot": "Misty", "gender": 0, "language": 9, "tid": 123456, "sid": 4}
+    # a game the player has not given a language keeps the shared one (English, 2).
+    assert saved.own("sv") == {"ot": "Misty", "gender": 0, "language": 2, "tid": 123456, "sid": 4}
     assert (saved.ot, saved.switch_tid, saved.tid) == ("Ash", 3, 1) and "firered" not in saved.game_trainers
     assert saved.ids("sv") == ((4 * 10**6 + 123456) & 0xFFFF, (4 * 10**6 + 123456) >> 16)
 

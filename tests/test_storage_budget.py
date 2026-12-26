@@ -42,14 +42,16 @@ def test_a_full_disk_is_found_with_empty_folders(tmp_path):
 
 def test_a_stale_measurement_is_taken_again(tmp_path):
     cache = tmp_path / "cache/state.json"
-    assert storage_budget.cached(tmp_path, cache, BUDGETS)["used"]["scratchpad"] == 0
+    # min_free=0: the free-space floor is the host's own business; this test is about cache staleness
+    # (a box with less free space than MIN_FREE would otherwise re-measure on every call and never cache).
+    assert storage_budget.cached(tmp_path, cache, BUDGETS, min_free=0)["used"]["scratchpad"] == 0
     filled(tmp_path, 1 << 17)
-    assert storage_budget.cached(tmp_path, cache, BUDGETS)["used"]["scratchpad"] == 0
+    assert storage_budget.cached(tmp_path, cache, BUDGETS, min_free=0)["used"]["scratchpad"] == 0
 
     state = json.loads(cache.read_text())
     state["at"] -= storage_budget.CACHE_SECONDS + 1
     cache.write_text(json.dumps(state))
-    assert storage_budget.cached(tmp_path, cache, BUDGETS)["used"]["scratchpad"] >= 1 << 17
+    assert storage_budget.cached(tmp_path, cache, BUDGETS, min_free=0)["used"]["scratchpad"] >= 1 << 17
 
 
 def test_only_cleanup_gets_past_the_guard():

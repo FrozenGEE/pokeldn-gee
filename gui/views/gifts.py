@@ -12,6 +12,7 @@ import flet as ft
 
 from gui import drop, theme as t
 from gui.views.pokemon import NamePicker, pokemon_header
+from gui.views.mods import ModsPanel
 from gui.views.saves import SavePanel
 from gui.views.sprites import MINI, SIZE, Icon, Sprite
 from gui.views.widgets import PathField, skeleton
@@ -80,7 +81,7 @@ class GiftBuilder:
         self.sprites = games.sprite_pool
         self.game = gift_builder.GAMES[self.tool.key]
         self.module = gift_builder.module(self.game)
-        self.value = gift_builder.normalized(self.game, command.value_of(field, games.values))
+        self.value = gift_builder.for_tool(self.tool.key, command.value_of(field, games.values))
         self.when = t.text("", 12, t.MUTED)
         self.effects = ft.Column(spacing=4)
         self.status = t.text("", 12, t.MUTED)
@@ -96,7 +97,7 @@ class GiftBuilder:
 
     def commit(self, rebuild=False) -> None:
         self.games.set_value(self.field, self.value, rebuild=rebuild)
-        if not rebuild:
+        if not rebuild and self.value["mode"] != "mod":
             self.show_summary(update=True)
 
     def edit(self, key, value, rebuild=False, target=None) -> None:
@@ -115,6 +116,8 @@ class GiftBuilder:
         mode = self.value["mode"]
         modes = t.segmented([(key, translate(label), icon) for key, label, icon in gift_builder.modes(self.game)],
                             mode, self._mode, wrap=True)
+        if mode == "mod":
+            return ModsPanel(self).cards(modes)
         body = {"preset": self.presets, "event": self.events, "build": self.editor, "file": self.file,
                 "save": lambda: SavePanel(self).control()}[mode]()
         self.show_summary()
@@ -133,7 +136,7 @@ class GiftBuilder:
 
     def note(self) -> list[ft.Control]:
         """The wonder card limit sits above the card, before anything is picked."""
-        if self.game != "frlg":
+        if self.tool.key != "frlg-gift":
             return []
         return [t.text(tr(
             'gifts.one_card_at_a_time_5d1e08',
@@ -142,7 +145,7 @@ class GiftBuilder:
 
     def signature(self) -> list[ft.Control]:
         """The Wonder Card foot line: the trainer name, or whatever the page types here."""
-        if self.game != "frlg":
+        if self.tool.key != "frlg-gift":
             return []
         if not self.value.get("signature"):
             self.value["signature"] = str(self.app.settings.name(self.game) or "")

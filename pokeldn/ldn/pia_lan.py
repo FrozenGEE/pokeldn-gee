@@ -475,9 +475,20 @@ def browse(game_key, console_ip, criteria, our_ip="", broadcast=None, tries=10, 
             challenge, plain = build_challenge(game_key, broadcast, counter)
             sent[counter] = (plain, parse_challenge(challenge)["key"])
             s.sendto(build_browse_request(criteria, challenge), (console_ip, BROWSE_PORT))
+            deadline = time.time() + wait
             try:
                 while True:
-                    data, src = s.recvfrom(4096)
+                    remain = deadline - time.time()
+                    if remain <= 0:
+                        raise socket.timeout
+                    s.settimeout(remain)
+                    try:
+                        data, src = s.recvfrom(4096)
+                    except ConnectionResetError:
+                        # Windows delivers an ICMP port unreachable for a browse nobody has
+                        # answered yet as WSAECONNRESET on the next recvfrom: keep listening
+                        # for the rest of this try's window instead of burning the scan.
+                        continue
                     if not data or data[0] != BROWSE_REPLY:
                         continue
                     got = parse_browse_reply(data)
@@ -616,7 +627,10 @@ def browse_any(game_key, criteria, tries=10, wait=1.0, addresses=None):
             while time.time() < deadline:
                 ready = select.select(list(socks), [], [], max(0.0, deadline - time.time()))[0]
                 for s in ready:
-                    data, src = s.recvfrom(4096)
+                    try:
+                        data, src = s.recvfrom(4096)
+                    except ConnectionResetError:
+                        continue      # Windows ICMP port unreachable -> no answer yet
                     if not data or data[0] != BROWSE_REPLY:
                         continue
                     got = parse_browse_reply(data)

@@ -648,6 +648,48 @@ class Scene:
                 else:
                     self.pixel(x, y)
 
+    def strands(self, x0, x1, y0, bow, helix, t):
+        turn, flow = t // 6 % 256, t // 70 % 4
+
+        def at(x, side):
+            along, left = x - x0, x1 - x
+            if not helix:
+                return y0 - side * (_sin(along * 128 // (x1 - x0)) * bow >> 7)
+            end = min(along, left)
+            return y0 - side * (_sin(along * 5 + turn) * (bow * end // 12 if end < 12 else bow) >> 7)
+
+        for x in range(x0, x1 + 1, 6) if helix else ():
+            a, b = sorted((at(x, 1), at(x, -1)))
+            for y in range(a + 2, b - 1):
+                if y & 1:
+                    self.pixel(x, y)
+        for x in range(x0, x1 + 1):
+            for side in (-1, 1):
+                y = at(x, side)
+                if not helix:
+                    if (x - side * flow) & 2:
+                        self.pixel(x, y)
+                elif _sin((x - x0) * 5 + turn + 64) * side > 0:
+                    self.fill(x, y, 1, 2)
+                elif x & 1:
+                    self.pixel(x, y)
+        for i in range(DOTS):
+            side = self.d_dir[i]
+            if not side:
+                continue
+            head = x0 + _cdiv((x1 - x0) * (self.d_at[i] if side > 0 else 1000 - self.d_at[i]), 1000)
+            for k in range(7, -1, -1):
+                x = head - side * k
+                if x < x0 or x > x1:
+                    continue
+                y = at(x, side)
+                if k < 2:
+                    self.fill(x - 1, y - 1, 3, 3)
+                elif k < 5:
+                    self.fill(x, y - 1, 1, 2)
+                else:
+                    self.pixel(x, y)
+
     def link_strip(self, v, helix, since, now):
         k = _part(since, 0, 700)
         hop = _sin(k) * 7 >> 7 if k < 256 else 0

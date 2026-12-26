@@ -2846,7 +2846,7 @@ class OfferOptions:
 
                     if k not in ("form", "sweet") and (v if isinstance(v, dict) else v is not None))
 
-        self.label.value = tr('pokemon.set_f4c8f3', '{value0} set', value0=count) if count else tr('pokemon.default', 'Default')
+        self.label.value = tr('pokemon.set_f4c8f3', '{value0} set', value0=count) if count else ""
 
         self.clear.visible = bool(count)
 

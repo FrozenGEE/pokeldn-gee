@@ -241,7 +241,7 @@ def test_the_hello_example_greets_through_the_cli(tmp_path):
     env = dict(os.environ, POKELDN_PLUGINS=str(HELLO), POKELDN_DATA=str(tmp_path / "data"), PYTHONPATH=str(ROOT))
     run = subprocess.run([sys.executable, "-m", "pokeldn", "hello-greet", "--", "--greeting", "Bonjour"],
                          cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
-    assert "Bonjour, POKELDN! This line comes from a plugin." in run.stdout, run.stdout + run.stderr
+    assert "Bonjour, GEE! This line comes from a plugin." in run.stdout, run.stdout + run.stderr
 
 
 def test_a_file_that_is_not_a_zip_is_refused(tmp_path):

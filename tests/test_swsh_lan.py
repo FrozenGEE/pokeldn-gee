@@ -341,7 +341,7 @@ def test_our_lan_den_and_adventure_lobbies_seat_our_lan_guest(tmp_path, monkeypa
                      "--lair-leave", "0.1"])), daemon=True)
     join = threading.Thread(target=lambda: result.setdefault("join", swsh_connect.main(
         join_args + ["--our-ip", JOIN_IP, *lan, "--capture", str(tmp_path / "join.jsonl"),
-                     "--dwell", "0.1", "--scans", "30", "--listen-first", "0.1", "--period", "0.03",
+                     "--dwell", "0.1", "--scans", "150", "--listen-first", "0.1", "--period", "0.03",
                      "--request-gap", "0.05", "--join-gap", "0.05", "--raid-ready", "0.1",
                      "--lan-quiet", "0.5", "--hold", "35",
                      "--send-snapshot", str(tmp_path / "snapshot.bin")])), daemon=True)

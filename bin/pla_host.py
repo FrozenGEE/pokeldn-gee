@@ -25,7 +25,7 @@ from pokeldn import config
 from pokeldn import gen8, pla
 from pokeldn.app.dex_items import PLA_ALPHA_LOCKED, PLA_BALL_IDS
 from pokeldn.app.dex_progress import target_units, pla_dex_entries, key_for
-from pokeldn.ldn import hold_after_trade_over, left_after_trade, pia6, pia_connect, reliable5, show_done
+from pokeldn.ldn import hold_after_trade_over, left_after_trade, pia6, pia_connect, reliable5, show_done, time_is_up
 from pokeldn.ldn import channel_table
 from pokeldn import for_receiver, trade_back
 from pokeldn.app import screen
@@ -697,7 +697,7 @@ def main():
 
     # Re-read when the file changes, so a new offer needs no restart of the session.
     if args.trade_dex:
-        box_states = [{"mtime": None, "record": record} for record in dex_offers]
+        box_states = [{"mtime": None, "record": offer} for offer in dex_offers]
     else:
         box_states = [{"mtime": os.path.getmtime(path) if path else None,
                        "record": build_offer(path)} for path in box_files]

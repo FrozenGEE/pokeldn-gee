@@ -21,6 +21,7 @@ MAX_BYTES = 1 << 20
 MAX_ENTRIES = 500
 BUILT_IN = "https://raw.githubusercontent.com/Decryptu/pokeldn-decrypt-plugins/main/" + FILE
 BUILT_IN_NAME = "Decrypt's plugins"
+BUILT_IN_KEY = "fheCwzZyfo8Lrwv+3jt72c7SzE7cNLfk9yqCFaZ/gYQ="      # signs every plugin of the built-in source
 # This fork also follows the community Chinese pack; it can be installed from Browse but not removed.
 ZH_SOURCE = "https://raw.githubusercontent.com/ZsyzLahz/pokeldn-zh-hans/HEAD/" + FILE
 ZH_NAME = "pokeLDN 中文语言包"

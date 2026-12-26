@@ -25,12 +25,6 @@ VERSIONS = {"frlg": (("firered", 4), ("leafgreen", 5)), "lgpe": (("pikachu", 42)
 VERSION_GAME = {key: game for game, versions in VERSIONS.items() for key, _ in versions}
 
 
-# A game's language until the player picks one: PKHeX ids. Gen 3 has no Chinese build (1 Japanese,
-# 2 English, 3 French, 4 Italian, 5 German, 7 Spanish), so it opens in English, not Japanese.
-DEFAULT_LANGUAGES = {"frlg": 2, "rse": 2, "lgpe": 9, "swsh": 9, "bdsp": 9, "pla": 9,
-                    "sv": 9, "za": 9}
-
-
 @dataclass
 class Settings:
     keys: str = str(Path.home() / ".switch" / "prod.keys")
@@ -152,12 +146,6 @@ class Settings:
                 for key, value in (own.items() if isinstance(own, dict) else ()):
                     if key in shown and type(value) is type(shown[key]):
                         shown[key] = value
-            told = [self.game_trainers.get(key) for key in (game, version)]
-            # A language chosen in Settings speaks for every game; the per-game defaults only
-            # dress an app that was never given one (English is the dataclass's own default).
-            if self.language == 2 and not any(isinstance(own, dict) and "language" in own
-                                              for own in told):
-                shown["language"] = DEFAULT_LANGUAGES.get(game, shown["language"])
         return shown
 
     def split(self, game: str) -> bool:

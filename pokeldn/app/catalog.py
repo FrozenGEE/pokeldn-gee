@@ -124,6 +124,8 @@ AXES = {
 ACTIVITIES = {    # key -> (name, icon)
     "trade": (tr('catalog.activity_trade', 'Trade'), "arrows-horizontal"),
     "gift": (tr('catalog.mystery_gift_68b50f', 'Mystery Gift'), "gift"),
+    "mods": (tr('catalog.activity_mods', 'Mods'), "blocks"),
+    "save": (tr('catalog.activity_save', 'Your save'), "save"),
     "event-raid": (tr('catalog.activity_event_raid', 'Event Raid Pokemon'), "diamond-gem"),
     "max-raid": (tr('catalog.activity_max_raid', 'Max Raid'), "diamond-gem"),
     "lair": (tr('catalog.activity_lair', 'Dynamax Adventure'), "diamond-gem"),
@@ -131,6 +133,7 @@ ACTIVITIES = {    # key -> (name, icon)
     "circle": (tr('catalog.activity_circle', 'Union Circle'), "users"),
     "npc": (tr('catalog.npc_trades', 'NPC Pokemon'), "user"),
     "item-trade": (tr('catalog.activity_item_trade', 'Pokedex Trade'), "unseen"),
+    "import-save": (tr('catalog.activity_import_save', 'Import Save'), "save"),
     "egg": ("宝可梦蛋", "egg"),
 }
 
@@ -374,7 +377,7 @@ LGPE_STEPS = tr('catalog.x_communicate_local_communication_trade_enter_the_same_
 LGPE = Game("lgpe", tr('catalog.let_s_go_pikachu_eevee_188f2e', "Let's Go Pikachu & Eevee"), tr('catalog.lgpe_26db3d', 'LGPE'), "lgpe.md", (
     Tool("lgpe-host", tr('catalog.trade_host_7198bc', 'Trade (Host)'), "bin/lgpe_host.py",
          tr('catalog.host_a_trade_under_a_link_code_the_console_joins_bf0e81', 'Host a trade under a link code; the console joins.'),
-         (tr('catalog.start_the_host_first_40ac31', 'Press Start first.'), LGPE_STEPS, tr('catalog.choose_a_pokemon_and_confirm_8215d8', 'Choose a Pokemon and confirm.')),
+         (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'), LGPE_STEPS, tr('catalog.choose_a_pokemon_and_confirm_8215d8', 'Choose a Pokemon and confirm.')),
          (queued("--offer", more="--next-offer"),
           Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "linkcode", required=True),
           FRESH_PID, TRADE_BACK, SAVE_SHOWN,
@@ -606,7 +609,7 @@ PLA_STEPS = (tr('catalog.talk_to_the_trade_npc_in_jubilife_village_trade_local_p
 PLA = Game("pla", tr('catalog.legends_arceus_260415', 'Legends Arceus'), tr('catalog.pla_eafc6b', 'PLA'), "pla.md", (
     Tool("pla-host", tr('catalog.trade_host_7198bc', 'Trade (Host)'), "bin/pla_host.py",
          tr('catalog.host_a_trade_under_a_link_code_the_console_joins_bf0e81', 'Host a trade under a link code; the console joins.'),
-         (tr('catalog.start_the_host_first_40ac31', 'Press Start first.'), *PLA_STEPS, tr('catalog.offer_a_pokemon_and_confirm_ae970b', 'Offer a Pokemon and confirm.'),
+         (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'), *PLA_STEPS, tr('catalog.offer_a_pokemon_and_confirm_ae970b', 'Offer a Pokemon and confirm.'),
           tr('catalog.leave_the_host_running_until_the_trade_ends_an_interrup_adc091', 'Keep the session running until the trade ends: an interrupted trade locks trading for a while.')),
          (queued("--trade-box-record"),
            Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="", help=CODE_HELP),
@@ -650,7 +653,7 @@ SV_SEARCH = tr('catalog.x_poke_portal_link_trade_offline_then_search_634a34', 'X
 SV = Game("sv", tr('catalog.scarlet_violet_504657', 'Scarlet & Violet'), tr('catalog.sv_a4cd8b', 'SV'), "sv.md", (
     Tool("sv-host", tr('catalog.trade_host_7198bc', 'Trade (Host)'), "bin/sv_host.py",
          tr('catalog.host_a_trade_the_searching_console_joins_d5a11b', 'Host a trade the searching console joins.'),
-         (tr('catalog.start_the_host_first_40ac31', 'Press Start first.'), SV_SEARCH, tr('catalog.offer_and_confirm_on_the_trade_screen_7d393b', 'Offer and confirm on the trade screen.')),
+         (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'), SV_SEARCH, tr('catalog.offer_and_confirm_on_the_trade_screen_7d393b', 'Offer and confirm on the trade screen.')),
          (queued("--trade-offer"),
           Field("--code", tr('catalog.link_code_cc04a1', 'Link Code'), "code", help=tr('catalog.empty_hosts_a_search_with_no_code_6d9fdd', 'Empty hosts a search with no code.'),
                 unset=("--game-data",
@@ -779,7 +782,7 @@ SV = Game("sv", tr('catalog.scarlet_violet_504657', 'Scarlet & Violet'), tr('cat
 ZA = Game("za", tr('catalog.legends_z_a_594c26', 'Legends Z-A'), tr('catalog.plza_bc9316', 'PLZA'), "za.md", (
     Tool("za-host", tr('catalog.trade_host_7198bc', 'Trade (Host)'), "bin/za_host.py",
          tr('catalog.host_a_trade_the_searching_console_joins_d5a11b', 'Host a trade the searching console joins.'),
-         (tr('catalog.start_the_host_first_40ac31', 'Press Start first.'),
+         (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'),
           tr('catalog.x_link_play_link_trade_nearby_players_the_same_code_the_b0f613', 'X, Link Play, Link Trade, Nearby Players, the same code, then search.'),
           tr('catalog.pick_on_the_trade_box_offer_then_trade_queued_pokemon_f_5554fc', 'Pick on the trade box, offer, then trade. Queued Pokemon follow, one per trade.'),
           tr('catalog.back_out_with_b_after_the_last_trade_97a1dc', 'Back out with B after the last trade.')),
@@ -817,6 +820,20 @@ ZA = Game("za", tr('catalog.legends_z_a_594c26', 'Legends Z-A'), tr('catalog.plz
                 "--dex-progress", "{data}/za-dex-progress.json",
                 "--offer-out", "{received}/za-dex-{stamp}.pa9"),
          doc="za.md", activity="item-trade", variant=()),
+    Tool("za-import-host", tr('catalog.import_save_host', 'Import Save'), "bin/za_host.py",
+         tr('catalog.import_save_summary', 'Read a Pokemon Legends: Z-A save and trade its Pokemon in order, exactly as saved.'),
+         (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'),
+          tr('catalog.x_link_play_link_trade_nearby_players_the_same_code_the_b0f613', 'X, Link Play, Link Trade, Nearby Players, the same code, then search.'),
+          tr('catalog.import_save_skip', 'Illegal Pokemon are skipped unless Allow illegal is on.')),
+         (Field("--save", tr('catalog.save_file', 'Save file'), "file", required=True,
+               help=tr('catalog.save_file_help', 'Choose the Z-A save (main or .sav). It is only read, never changed.')),
+          Field("--save-allow-illegal", tr('catalog.allow_illegal', 'Allow illegal'), "switch", default=False,
+               help=tr('catalog.allow_illegal_help', 'Trade the save\u2019s Pokemon even when PKHeX flags them as illegal.')),
+          Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="", help=CODE_HELP),
+          host_seconds("900")),
+         fixed=("--trainer-name", "{ot}",
+                "--offer-out", "{received}/za-save-{stamp}.pa9"),
+         doc="za.md", activity="import-save", variant=()),
 ))
 
 def simulated_gift(game: Game, host: Tool, steps: tuple[str, ...]) -> Tool:
@@ -898,7 +915,7 @@ GAMES = (
     with_online(FRLG, (tr('catalog.join_group_then_pick_pokeldn_125fa7', '{value0}, Join Group, then pick POKELDN.', value0=FRLG_PATH),
                        tr('catalog.your_partner_s_party_shows_on_the_right_choose_the_poke_ca7e7b', "Your partner's party shows on the right: choose the Pokemon you send, then confirm.")),
                 Field("--online-code", tr('catalog.code_340f46', 'Code'), "code", help=ONLINE_CODE_HELP)),
-    with_online(with_gift(LGPE, (tr('catalog.choose_the_event_pokemon_then_start_the_host_51919d', 'Choose the event Pokemon, then press Start.'), LGPE_STEPS, GIFT_OFFER_BACK)),
+    with_online(with_gift(LGPE, (tr('catalog.choose_the_event_pokemon_then_start_the_host_51919d', 'Choose the event Pokemon, then start the host.'), LGPE_STEPS, GIFT_OFFER_BACK)),
                 (LGPE_STEPS, tr('catalog.choose_a_pokemon_and_confirm_8215d8', 'Choose a Pokemon and confirm.'))),
     with_online(SWSH, (tr('catalog.y_comm_link_trade_local_communication_with_the_same_lin_316b85', 'Y-Comm, Link Trade, local communication with the same Link Code; press A on both messages, then wait in the overworld.'),
                        tr('catalog.choose_the_pokemon_to_send_when_pokeldn_appears_bb19f5', 'Choose the Pokemon to send when POKELDN appears.'))),
@@ -907,7 +924,7 @@ GAMES = (
                 (tr('catalog.our_character_appears_4daa86', '{value0} Our character appears.', value0=BDSP_ROOM),
                  tr('catalog.y_communicate_trade_pokemon_accept_the_greeting_then_ch_2c7215', 'Y, Communicate, Trade Pokemon; accept the greeting, then choose.')),
                 Field("--password", tr('catalog.code_340f46', 'Code'), "code", help=tr('catalog.eight_digits_you_and_your_partner_agree_on_you_also_ent_a2a06f', 'Leave empty for the plain room and to match anyone.'))),
-    with_online(with_gift(PLA, (tr('catalog.choose_the_event_pokemon_then_start_the_host_51919d', 'Choose the event Pokemon, then press Start.'), *PLA_STEPS, GIFT_OFFER_BACK,
+    with_online(with_gift(PLA, (tr('catalog.choose_the_event_pokemon_then_start_the_host_51919d', 'Choose the event Pokemon, then start the host.'), *PLA_STEPS, GIFT_OFFER_BACK,
                                 tr('catalog.leave_the_host_running_until_the_trade_ends_an_interrup_adc091', 'Keep the session running until the trade ends: an interrupted trade locks trading for a while.'))),
                 (*PLA_STEPS, tr('catalog.offer_a_pokemon_and_confirm_ae970b', 'Offer a Pokemon and confirm.'))),
     with_raid(with_online(with_gift(SV, (tr('catalog.choose_the_event_pokemon_then_start_the_host_51919d', 'Choose the event Pokemon, then start the host.'), SV_SEARCH, GIFT_OFFER_BACK)),
