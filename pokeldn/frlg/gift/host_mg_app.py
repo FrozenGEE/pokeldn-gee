@@ -813,15 +813,59 @@ class MinecraftHostApplication(Kanto3DHostApplication):
         return minecraft_transfer.MinecraftTransferServer
 
 
+class ModHostApplication(Kanto3DHostApplication):
+    """Send a small mod [pokeldn/frlg/mods], beside those the console already holds."""
+
+    ACTIVITY_NOUN = "mod transfer"
+    TAG = "mod"
+
+    def __init__(self, config, *, mod, options=None, **kwargs):
+        super().__init__(config, payload=mod.program, **kwargs)
+        self.options = options or {}
+        self.mod, self.NAME, self.place = mod, mod.manifest.name, mod.manifest.place
+        self.READY = f"{self.NAME} is on! Talk to MOM in Pallet Town to turn it off or on again."
+
+    def _server_class(self):
+        from pokeldn.frlg.mods import transfer
+        return lambda _, **kwargs: transfer.server(self.mod, **({"options": self.options} if self.options else {}), **kwargs)
+
+    def _log_identity(self, link_player):
+        self.info(f"{self.NAME} {self.mod.manifest.version}: {len(self.payload)} bytes; trigger: {self.place}.")
+        if changed := [f"{o.label}: {o.show(o.read(self.options[o.key]))}" for o in self.mod.manifest.options
+                       if o.key in self.options]:
+            self.info("Options: " + ", ".join(changed) + ".")
+        _log_advertised_activity(self)
+
+
+class RomModHostApplication(DoomHostApplication):
+    """Send a homebrew ROM kept as a mod, as DOOM is sent."""
+
+    ACTIVITY_NOUN = "mod transfer"
+
+    def __init__(self, config, *, mod, **kwargs):
+        super().__init__(config, image=mod.program, **kwargs)
+        self.options = {}
+        self.mod, self.NAME, self.place = mod, mod.manifest.name, mod.manifest.place
+        self.READY = f"{self.NAME} is loaded! Talk to MOM in Pallet Town to start it."
+
+    _server_class = ModHostApplication._server_class
+    _log_identity = ModHostApplication._log_identity
+
+    @property
+    def payload(self):
+        return self.image
+
+
 class SaveTransferHostApplication(MysteryGiftHostApplication):
     """Save backup or restore over Wonder Cards -> Friend [save_transfer.py]: no card is sent and
     none is replaced. `backup` is where the backed-up .sav goes, `restore` the .sav to write."""
 
     ACTIVITY_NOUN = "save transfer"
 
-    def __init__(self, config, *, backup=None, restore=None, resume_dir=None, emerald=False, **kwargs):
+    def __init__(self, config, *, backup=None, restore=None, resume_dir=None, emerald=False, rs=False, **kwargs):
         super().__init__(config, **kwargs)
         self.emerald = emerald
+        self.rs = rs
         self.under_emerald = config.profile.version == "emerald"
         if (backup is None) == (restore is None):
             raise ValueError("a save session either backs up or restores")
@@ -850,7 +894,7 @@ class SaveTransferHostApplication(MysteryGiftHostApplication):
             server = save_transfer.SaveBackupServer(resume_dir=self.resume_dir, **common)
         else:
             with open(self.restore_path, "rb") as handle:
-                server = save_transfer.SaveRestoreServer(handle.read(), emerald=self.emerald, **common)
+                server = save_transfer.SaveRestoreServer(handle.read(), emerald=self.emerald, rs=self.rs, **common)
         return HostMysteryGiftEngine(server=server, link_player=link_player,
                                      trust_pia=self.config.trust_pia, timing=timing, log=self.log)
 
@@ -860,8 +904,9 @@ class SaveTransferHostApplication(MysteryGiftHostApplication):
         if self.backup_path:
             self.info(f"Save backup: the console sends its whole 128 KB save; it goes to "
                       f"{self.backup_path}. The console's save is not changed.")
-        elif self.emerald:
-            self.info(f"Emerald save: {self.restore_path} goes beside the console's newest save, every "
+        elif self.emerald or self.rs:
+            game = "Emerald" if self.emerald else "Ruby/Sapphire"
+            self.info(f"{game} save: {self.restore_path} goes beside the console's newest save, every "
                       "sector is read back, and the game does not load it.")
         elif self.under_emerald:
             self.info(f"FireRed save: {self.restore_path} goes beside Emerald's save, every sector is read "
@@ -898,7 +943,8 @@ class SaveTransferHostApplication(MysteryGiftHostApplication):
             show_done("restore")
             print("Save restored. Let the console finish saving; CONTINUE then loads it.")
         elif outcome == "written":
-            print("Emerald save written. Run the ROM transfer in this same launch or the next one.")
+            game = "Emerald" if self.emerald else "Ruby/Sapphire"
+            print(f"{game} save written. Run the ROM transfer in this same launch or the next one.")
         elif outcome == "put-back":
             show_done("restore")
             print("The FireRed save is back on the console. Close the game now: FireRed loads it at the next launch.")

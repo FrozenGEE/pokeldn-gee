@@ -45,7 +45,7 @@ Gift on FRLG and SwSh, and elsewhere as an official gift traded by the host
 
 ## Get started
 
-<img src=".github/assets/desktop-app.webp" alt="The pokeldn desktop app offering a shiny Chansey for a FireRed trade" width="100%">
+<img src=".github/assets/desktop-app.webp" alt="The pokeldn desktop app offering a shiny Metagross for a Scarlet and Violet trade" width="100%">
 
 You need a [supported ESP32 board](docs/hardware_esp32.md#supported-boards), a USB data cable,
 Switch `prod.keys`, and a Switch or Switch 2 with a supported game.
@@ -76,6 +76,7 @@ Platform notes: [first launch](docs/gui.md#first-launch), [Windows USB drivers](
 | Bank, Pokémon imports and conversion | [Bank](docs/gui.md#the-bank) |
 | Online trades and GTS | [Online trade](docs/online.md), [GTS](docs/online.md#the-gts) |
 | Building and sharing Mystery Gifts | [Gift files](docs/gifts.md) |
+| FireRed/LeafGreen mods: using and making them | [Mods](docs/frlg_mods.md) |
 | FireRed/LeafGreen save backups and restores | [Save backup and restore](docs/frlg_gift.md#save-backup-and-restore) |
 | Controller and macros | [Controller](docs/gui.md#the-controller) |
 | Installing or writing plugins | [Plugins](docs/plugins.md) |
@@ -114,6 +115,7 @@ Contributors to this repository (GitHub does not list contributors on a fork):
 - [gfaraujosousa](https://github.com/gfaraujosousa): ROM-loader flashing, receiver-owned trades, GameCube and Box event gifts
 - [SJ1133](https://github.com/SJ1133): the ideaspark 1.9-inch screen build
 - [beloso](https://github.com/beloso): the M5Stack StickS3 screen and speaker build
+- [A-nony-mous](https://github.com/A-nony-mous): the Windows USB Wi-Fi adapter picker fix
 
 Built on:
 

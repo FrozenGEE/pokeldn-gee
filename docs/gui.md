@@ -1015,6 +1015,8 @@ answers or Stop looking.
 | macro editor | buttons, sticks, waits, nested repeats; Run once and Loop parts |
 
 | Play on the board | the board plays the macro on its own clock |
+| Let Pokémon Automation use the board | Computer Control's programs press the board's buttons ([Pokemon Automation](hardware_pad.md#pokemon-automation)) |
+| Import | `.pokemacro` files, and Pokémon Automation recordings and tables (`.json`) |
 
 
 

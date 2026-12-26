@@ -27,7 +27,8 @@ from pokeldn.frlg.text import easychat  # noqa: E402
 from pokeldn.frlg.gift.host_mg_app import (  # noqa: E402
     BadAppleHostApplication, BufferScriptHostApplication, DoomHostApplication, Kanto3DHostApplication,
     LinuxHostApplication,
-    MinecraftHostApplication, MysteryGiftHostApplication, RoamersHostApplication, RomTransferHostApplication,
+    MinecraftHostApplication, ModHostApplication, MysteryGiftHostApplication, RoamersHostApplication,
+    RomModHostApplication, RomTransferHostApplication,
     SaveTransferHostApplication, WonderNewsHostApplication)
 from pokeldn.frlg.gift import wonder_card_events  # noqa: E402
 from pokeldn.frlg.gift.wonder_card import GIFT_BEAST_CUTSCENE  # noqa: E402
@@ -93,8 +94,13 @@ def build_parser(file_config=None, *, shared_path=None, local_path=None):
               "Emerald ROM transfer after it; the running game keeps its own save "
               "[docs/rse_switch_build.md, Delivery without Atmosphere]"))
     payload_group.add_argument(
-        "--bad-apple", nargs="?", const="compact", default=None, metavar="PAYLOAD",
-        help=("write a Bad Apple!! payload (bundled 56 KiB compact by default, or a .bin from "
+        "--save-restore-rs", metavar="FILE",
+        help=("write the Ruby or Sapphire .sav FILE beside the console's newest save and stop there, "
+              "for a Ruby or Sapphire ROM transfer after it; the running game keeps its own save "
+              "[docs/rse_switch_build.md, Delivery without Atmosphere]"))
+    payload_group.add_argument(
+        "--bad-apple", nargs="?", const="hq", default=None, metavar="PAYLOAD",
+        help=("write a Bad Apple!! payload (bundled 248 KiB hq by default, compact for 56 KiB, or a .bada from "
               "tools/frlg/bad_apple.py) into 0x08F40000 and bind Mom's RAM script in one Mystery Gift session"))
     payload_group.add_argument(
         "--kanto3d", nargs="?", const="default", default=None, metavar="PAYLOAD",
@@ -117,6 +123,14 @@ def build_parser(file_config=None, *, shared_path=None, local_path=None):
         help=("write Linux 7.4 with BusyBox into ROM the game leaves unused and make the bedroom's PC "
               "start it (--trigger), in place of the game [docs/frlg_gift.md, Linux]"))
     payload_group.add_argument(
+        "--mod", metavar="MOD",
+        help=("send a mod: a .pokemod file, or one of the bundled doom, linux, kanto-3d, roaming-pokemon, "
+              "minecraft, bad-apple, quality-of-life, nuzlocke, randomizer, kanto-night and "
+              "pocket-nurse. A small mod goes beside those the console already holds [docs/frlg_mods.md]"))
+    parser.add_argument(
+        "--mod-options", metavar="KEY=VALUE,...", default="",
+        help="what a --mod is set to, over its defaults, as in rate=x2,run=off")
+    payload_group.add_argument(
         "--rom-transfer", metavar="ROM",
         help=("write the .gba ROM into the console's ROM copy, then soft-reset into it; it lasts "
               "until the game is relaunched [docs/rse_switch_build.md, Delivery without Atmosphere]"))
@@ -124,7 +138,7 @@ def build_parser(file_config=None, *, shared_path=None, local_path=None):
         "--trigger", choices=places.CHOICES, default=None,
         help=("what starts the gift: person (Mom or the delivery man, as the gift is written), or a thing in the player's "
               "house: pc (bedroom), console (the game console in the bedroom) or tv (downstairs), until the game is "
-              "closed. The default is pc for --linux, console for --doom, person for the rest "
+              "closed. The default is pc for --linux, console for --doom, what the mod says for --mod, person for the rest "
               "[docs/frlg_gift.md, The PC, the game console and the TV]"))
     parser.add_argument(
         "--rom-live", metavar="FILE",
@@ -701,9 +715,9 @@ def build_run_config(parser, args):
         parser.error("Ruby and Sapphire have no Mystery Gift menu, only the e-Reader's Mystery "
                      "Event (docs/rse.md)")
     save_session = args.save_backup or args.save_restore
-    if emerald and args.save_restore_emerald:
-        parser.error("--save-restore-emerald runs from FireRed or LeafGreen; under Emerald, --save-restore puts "
-                     "a FireRed save back")
+    if emerald and (args.save_restore_emerald or args.save_restore_rs):
+        parser.error("--save-restore-emerald / --save-restore-rs runs from FireRed or LeafGreen; under Emerald, "
+                     "--save-restore puts a FireRed save back")
     if emerald and not args.gift_file and not save_session and (args.news is not None or args.buffer_script is not None
                                            or args.gift != wonder_card_events.GIFT_EVENT_POKEMON):
         parser.error("an Emerald console takes an Emerald --gift-file or --gift event-pokemon; the "
@@ -981,6 +995,13 @@ def _save_session(parser, args, config):
                 sav.emerald_first(handle.read())
         except (OSError, sav.SaveError) as exc:
             parser.error(f"--save-restore-emerald: {exc}")
+    if args.save_restore_rs:
+        from pokeldn.frlg.save import sav
+        try:
+            with open(args.save_restore_rs, "rb") as handle:
+                sav.rs_first(handle.read())
+        except (OSError, sav.SaveError) as exc:
+            parser.error(f"--save-restore-rs: {exc}")
     if args.save_restore:
         from pokeldn.frlg.save import sav
         try:
@@ -991,10 +1012,15 @@ def _save_session(parser, args, config):
         if not summary.sound:
             parser.error("--save-restore: the save has no whole copy of a game in it")
     app = SaveTransferHostApplication(
-        config, backup=args.save_backup, restore=args.save_restore or args.save_restore_emerald,
-        emerald=bool(args.save_restore_emerald),
+        config, backup=args.save_backup,
+        restore=args.save_restore or args.save_restore_emerald or args.save_restore_rs,
+        emerald=bool(args.save_restore_emerald), rs=bool(args.save_restore_rs),
         resume_dir=args.save_resume_dir, transport_factory=host_cli.transport_factory(parser, args),
         log=trade_runtime.ConsoleLog(args.verbose))
+    return _finish(app)
+
+
+def _finish(app):
     app.run()
     if app.interrupted:
         return 130
@@ -1003,146 +1029,97 @@ def _save_session(parser, args, config):
     return 0 if app.delivery_succeeded else 1
 
 
-def _bad_apple_session(parser, args, config):
-    from pokeldn.frlg.gift import bad_apple_transfer
-    if args.export_gift or args.save_to_board:
-        parser.error("--bad-apple streams to a live console; it sends no static gift")
-    try:
-        if args.bad_apple == "compact":
-            payload = bad_apple_transfer.bundled_payload("compact")
-        else:
-            with open(args.bad_apple, "rb") as handle:
-                payload = handle.read()
-        bad_apple_transfer.payload_blocks(payload)
-    except (OSError, ValueError) as exc:
-        parser.error(f"--bad-apple: {exc}")
-    app = BadAppleHostApplication(
-        config, payload=payload,
-        transport_factory=host_cli.transport_factory(parser, args),
-        log=trade_runtime.ConsoleLog(args.verbose))
-    if args.trigger:
-        app.place = args.trigger
-    app.run()
-    if app.interrupted:
-        return 130
-    if app.idle_timed_out:
-        return 124
-    return 0 if app.delivery_succeeded else 1
+def _file_or(name, bundled):
+    """What a flag names: the file, or `bundled`, {name: function}."""
+    if name in bundled:
+        return bundled[name]()
+    with open(name, "rb") as handle:
+        return handle.read()
 
 
-def _kanto3d_session(parser, args, config):
-    from pokeldn.frlg.gift import kanto3d_transfer
-    if args.export_gift or args.save_to_board:
-        parser.error("--kanto3d streams to a live console; it sends no static gift")
-    try:
-        if args.kanto3d == "default":
-            payload = kanto3d_transfer.bundled_payload("default")
-        else:
-            with open(args.kanto3d, "rb") as handle:
-                payload = handle.read()
-        kanto3d_transfer.payload_blocks(payload)
-    except (OSError, ValueError) as exc:
-        parser.error(f"--kanto3d: {exc}")
-    app = Kanto3DHostApplication(
-        config, payload=payload,
-        transport_factory=host_cli.transport_factory(parser, args),
-        log=trade_runtime.ConsoleLog(args.verbose))
-    if args.trigger:
-        app.place = args.trigger
-    app.run()
-    if app.interrupted:
-        return 130
-    if app.idle_timed_out:
-        return 124
-    return 0 if app.delivery_succeeded else 1
+def _bad_apple(args):
+    from pokeldn.frlg.gift import bad_apple_transfer as mod
+    payload = _file_or(args.bad_apple, {name: lambda n=name: mod.bundled_payload(n) for name in mod.BUNDLED})
+    mod.payload_blocks(payload)
+    return BadAppleHostApplication, {"payload": payload}
 
 
-def _roamers_session(parser, args, config):
+def _kanto3d(args):
+    from pokeldn.frlg.gift import kanto3d_transfer as mod
+    payload = _file_or(args.kanto3d, {"default": mod.bundled_payload})
+    mod.payload_blocks(payload)
+    return Kanto3DHostApplication, {"payload": payload}
+
+
+def _roamers(args):
     from pokeldn.frlg.gift import roamers_transfer
-    if args.export_gift or args.save_to_board:
-        parser.error("--roamers streams to a live console; it sends no static gift")
-    try:
-        payload = roamers_transfer.bundled_payload()
-    except (OSError, ValueError) as exc:
-        parser.error(f"--roamers: {exc}")
-    app = RoamersHostApplication(
-        config, payload=payload,
-        transport_factory=host_cli.transport_factory(parser, args),
-        log=trade_runtime.ConsoleLog(args.verbose))
-    if args.trigger:
-        app.place = args.trigger
-    app.run()
-    if app.interrupted:
-        return 130
-    if app.idle_timed_out:
-        return 124
-    return 0 if app.delivery_succeeded else 1
+    return RoamersHostApplication, {"payload": roamers_transfer.bundled_payload()}
 
 
-def _minecraft_session(parser, args, config):
+def _minecraft(args):
     from pokeldn.frlg.gift import minecraft_transfer
-    if args.export_gift or args.save_to_board:
-        parser.error("--minecraft streams to a live console; it sends no static gift")
-    try:
-        payload = minecraft_transfer.bundled_payload()
-    except (OSError, ValueError) as exc:
-        parser.error(f"--minecraft: {exc}")
-    app = MinecraftHostApplication(
-        config, payload=payload,
-        transport_factory=host_cli.transport_factory(parser, args),
-        log=trade_runtime.ConsoleLog(args.verbose))
-    if args.trigger:
-        app.place = args.trigger
-    app.run()
-    if app.interrupted:
-        return 130
-    if app.idle_timed_out:
-        return 124
-    return 0 if app.delivery_succeeded else 1
+    return MinecraftHostApplication, {"payload": minecraft_transfer.bundled_payload()}
 
 
-def _doom_session(parser, args, config):
-    from pokeldn.frlg.gift import doom_transfer
-    if args.export_gift or args.save_to_board:
-        parser.error("--doom streams to a live console; it sends no static gift")
-    try:
-        image = doom_transfer.stored_image(doom_transfer.without_save_access(doom_transfer.bundled_doom()))
-    except (OSError, ValueError) as exc:
-        parser.error(f"--doom: {exc}")
-    app = DoomHostApplication(
-        config, image=image,
-        transport_factory=host_cli.transport_factory(parser, args),
-        log=trade_runtime.ConsoleLog(args.verbose))
-    if args.trigger:
-        app.place = args.trigger
-    app.run()
-    if app.interrupted:
-        return 130
-    if app.idle_timed_out:
-        return 124
-    return 0 if app.delivery_succeeded else 1
+def _doom(args):
+    from pokeldn.frlg.gift import doom_transfer as mod
+    return DoomHostApplication, {"image": mod.stored_image(mod.without_save_access(mod.bundled_doom()))}
 
 
-def _linux_session(parser, args, config):
+def _linux(args):
     from pokeldn.frlg.gift import linux_transfer
+    return LinuxHostApplication, {"image": linux_transfer.bundled_linux()}
+
+
+def _mod(args):
+    from pokeldn.frlg.mods import library, manifest
+    mod = library.find(args.mod)
+    options = manifest.options_of(args.mod_options)
+    manifest.choose(mod.manifest.options, options)
+    if mod.manifest.kind == manifest.RESIDENT:
+        return ModHostApplication, {"mod": mod, "options": options}
+    if mod.manifest.kind == manifest.ROM:
+        return RomModHostApplication, {"mod": mod}
+    args.bad_apple, args.kanto3d = "hq", "default"
+    return PROGRAMS[mod.manifest.program.replace("-", "_")](args)
+
+
+# The flags that send a program instead of a gift: each gives the application and what it is made with.
+PROGRAMS = {"bad_apple": _bad_apple, "kanto3d": _kanto3d, "roamers": _roamers, "minecraft": _minecraft, "doom": _doom,
+            "linux": _linux, "mod": _mod}
+
+
+def _program_session(parser, args, config, name):
+    flag = "--" + name.replace("_", "-")
     if args.export_gift or args.save_to_board:
-        parser.error("--linux streams to a live console; it sends no static gift")
+        parser.error(f"{flag} streams to a live console; it sends no static gift")
     try:
-        image = linux_transfer.bundled_linux()
+        application, what = PROGRAMS[name](args)
     except (OSError, ValueError) as exc:
-        parser.error(f"--linux: {exc}")
-    app = LinuxHostApplication(
-        config, image=image,
-        transport_factory=host_cli.transport_factory(parser, args),
-        log=trade_runtime.ConsoleLog(args.verbose))
+        parser.error(f"{flag}: {exc}")
+    app = application(config, **what, transport_factory=host_cli.transport_factory(parser, args),
+                      log=trade_runtime.ConsoleLog(args.verbose))
     if args.trigger:
         app.place = args.trigger
-    app.run()
-    if app.interrupted:
-        return 130
-    if app.idle_timed_out:
-        return 124
-    return 0 if app.delivery_succeeded else 1
+    return _finish(app)
+
+
+def _gift_of_mod(parser, args):
+    """A mod that is a gift goes as one: its file stands in for --gift-file."""
+    import atexit
+    import tempfile
+    from pokeldn.frlg.mods import library, manifest
+    try:
+        mod = library.find(args.mod)
+    except (OSError, ValueError) as exc:
+        parser.error(f"--mod: {exc}")
+    if mod.manifest.kind != manifest.GIFT:
+        return
+    handle, path = tempfile.mkstemp(suffix=".pokegift")
+    atexit.register(os.unlink, path)
+    with os.fdopen(handle, "wb") as out:
+        out.write(mod.program)
+    args.gift_file, args.mod = path, None
 
 
 def _rom_session(parser, args, config):
@@ -1169,12 +1146,7 @@ def _rom_session(parser, args, config):
         patch_librfu=not args.rom_homebrew,
         transport_factory=host_cli.transport_factory(parser, args),
         log=trade_runtime.ConsoleLog(args.verbose))
-    app.run()
-    if app.interrupted:
-        return 130
-    if app.idle_timed_out:
-        return 124
-    return 0 if app.delivery_succeeded else 1
+    return _finish(app)
 
 
 def main(argv=None):
@@ -1187,9 +1159,13 @@ def main(argv=None):
     parser = build_parser(
         file_config, shared_path=shared_path, local_path=local_path)
     args = parser.parse_args(argv)
+    if args.mod:
+        _gift_of_mod(parser, args)
+    program = next((name for name in PROGRAMS if getattr(args, name)), None)
     runs_session = (
-        args.bad_apple or args.kanto3d or args.roamers or args.minecraft or args.doom or args.linux or args.rom_transfer
-        or args.save_backup or args.save_restore or args.save_restore_emerald or not (args.export_gift or args.save_to_board)
+        program or args.rom_transfer
+        or args.save_backup or args.save_restore or args.save_restore_emerald or args.save_restore_rs
+        or not (args.export_gift or args.save_to_board)
     )
     if args.verbose and runs_session and not args.over_ip and not args.print_effective_config:
         parser.error("--verbose is unavailable in live mode; use --capture")
@@ -1205,26 +1181,17 @@ def main(argv=None):
         parser.error("--rom-live, --rom-base, --rom-no-boot and --rom-homebrew go with --rom-transfer")
     placed = args.trigger not in (None, places.PERSON)
     if placed and (args.news is not None or args.buffer_script is not None or args.rom_transfer or args.save_backup
-                   or args.save_restore or args.save_restore_emerald or args.export_gift or args.save_to_board):
+                   or args.save_restore or args.save_restore_emerald or args.save_restore_rs
+                   or args.export_gift or args.save_to_board):
         parser.error("--trigger goes with a gift someone hands over, sent from here")
     if placed and (args.version == "emerald" or args.expect_console == "emerald"):
         parser.error("--trigger knows the house of FireRed and LeafGreen only")
     config = build_run_config(parser, args)
-    if args.bad_apple:
-        return _bad_apple_session(parser, args, config)
-    if args.kanto3d:
-        return _kanto3d_session(parser, args, config)
-    if args.roamers:
-        return _roamers_session(parser, args, config)
-    if args.minecraft:
-        return _minecraft_session(parser, args, config)
-    if args.doom:
-        return _doom_session(parser, args, config)
-    if args.linux:
-        return _linux_session(parser, args, config)
+    if program:
+        return _program_session(parser, args, config, program)
     if args.rom_transfer:
         return _rom_session(parser, args, config)
-    if args.save_backup or args.save_restore or args.save_restore_emerald:
+    if args.save_backup or args.save_restore or args.save_restore_emerald or args.save_restore_rs:
         if args.save_to_board:
             parser.error("--save-to-board keeps a gift; a save session sends none")
         return _save_session(parser, args, config)

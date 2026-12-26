@@ -10,7 +10,7 @@ from gui.icons import icon as pixel_icon
 
 BG = "#0B0B0D"
 PANEL = "#1C1C1F"
-CARD = "#161618"
+CARD = "#19191C"
 FIELD = "#232326"
 HOVER = "#2C2C30"
 OUTLINE = "#262629"
@@ -108,7 +108,9 @@ def glass(content: ft.Control, radius: float = 20, floating: bool = False, **kwa
 
 
 def surface(content: ft.Control, *, bgcolor: str = CARD, radius: float = 14, **kwargs) -> ft.Container:
-    """A solid surface in the content layer."""
+    """A solid surface in the content layer. The hairline keeps its edge straight over the checkerboard,
+    whose light squares are its own colour."""
+    kwargs.setdefault("border", ft.Border.all(1, ft.Colors.with_opacity(0.07, "#FFFFFF")))
     return ft.Container(content, bgcolor=bgcolor, border_radius=radius, **kwargs)
 
 
@@ -215,17 +217,17 @@ class Panes:
             self.control.update()
 
 
-def readable(column: ft.Control, widest: float) -> ft.ShaderMask:
+def readable(column: ft.Control, widest: float, margin: float = 4, top: float = 8) -> ft.ShaderMask:
     """A faded, scrolled column as wide as the window allows, up to `widest`, centred."""
-    view = ft.ListView([column], padding=ft.Padding(4, 8, 4, 24), expand=True)
+    view = ft.ListView([column], padding=ft.Padding(margin, top, margin, 24), expand=True)
     mask = fade(view)
     faded = mask.on_size_change
 
     def fit(e) -> None:
         faded(e)                             # disables the automatic update
-        side = max(4, (e.width - widest) // 2)
+        side = max(margin, (e.width - widest) // 2)
         if view.padding.left != side:
-            view.padding = ft.Padding(side, 8, side, 24)
+            view.padding = ft.Padding(side, top, side, 24)
             update_own(view)
     mask.on_size_change = fit
     return mask
@@ -245,10 +247,11 @@ def notch(*controls: ft.Control) -> ft.Row:
 
 
 def panel_header(title: str, *actions: ft.Control) -> ft.Container:
+    # As tall as an icon button with or without one: the titles of panels side by side line up.
     return ft.Container(
         ft.Row([text(title, 15, weight=ft.FontWeight.W_600, expand=True), ft.Row(list(actions), spacing=2)],
                alignment=ft.MainAxisAlignment.SPACE_BETWEEN, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-        padding=ft.Padding(18, 14, 12, 6))
+        height=TOOLBAR_ITEM + 20, padding=ft.Padding(18, 14, 12, 6))
 
 
 def section(title: str, body: ft.Control | None = None, trailing: ft.Control | None = None) -> ft.Column:
@@ -326,19 +329,30 @@ def field_grid(controls: list[ft.Control], min_width: float = 160, max_columns: 
     return Flow(controls, min_width, 10, stretch_last=True, max_columns=max_columns).control
 
 
-def card(title: str, body: ft.Control | None = None, description: str = "",
-         trailing: ft.Control | None = None, tip: str = "") -> ft.Container:
-    head = [text(title, 14, weight=ft.FontWeight.W_600, expand=True)]
-    if tip:
-        head.append(pixel_icon("circle-info", color=FAINT, tooltip=tip))
-    if trailing:
-        head.append(trailing)
-    rows: list[ft.Control] = [ft.Row(head, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER)]
+def card(title: str, body: ft.Control | None = None, description: str | ft.Control = "",
+         trailing: ft.Control | None = None) -> ft.Container:
+    return card_box(card_content(title, body, description, trailing))
+
+
+def card_content(title: str, body: ft.Control | None = None, description: str | ft.Control = "",
+                 trailing: ft.Control | None = None) -> ft.Column:
+    """A title with its description right under it, `trailing` centred beside both, then the body."""
+    words: list[ft.Control] = [text(title, 14, weight=ft.FontWeight.W_600)]
     if description:
-        rows.append(text(description, 12, MUTED))
-    if body:
-        rows.append(body)
-    return card_box(ft.Column(rows, spacing=12, tight=True))
+        words.append(text(description, 12, MUTED) if isinstance(description, str) else description)
+    head = ft.Row([ft.Column(words, spacing=2, tight=True, expand=True), *([trailing] if trailing else [])],
+                  spacing=16, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+    return ft.Column([head, *([body] if body else [])], spacing=12, tight=True)
+
+
+def card_group(contents: list[ft.Control]) -> ft.Container:
+    """Several `card_content` on one card, a hairline between them."""
+    if len(contents) == 1:
+        return card_box(contents[0])
+    rows = [ft.Container(content, padding=ft.Padding(CARD_PADDING, 14, CARD_PADDING, 14),
+                         border=ft.Border(top=ft.BorderSide(1, DIVIDER)) if n else None)
+            for n, content in enumerate(contents)]
+    return surface(ft.Column(rows, spacing=0, tight=True), radius=CARD_RADIUS, padding=ft.Padding(0, 4, 0, 4))
 
 
 def card_box(content: ft.Control) -> ft.Container:
@@ -372,7 +386,7 @@ def mark_invalid(control: ft.TextField, invalid: bool) -> None:
 
 
 def field(label: str = "", value: str = "", hint: str = "", mono: bool = False, digits: bool = False,
-          limit: int = 0, **kwargs) -> ft.TextField:
+          limit: int = 0, kind=ft.TextField, **kwargs) -> ft.TextField:
     """`digits` takes 0-9 only; `limit` caps the length. Both are one regex over the whole value:
     Flet's max_length squeezes a fixed-height field into wrapping, and its filter refuses a whole edit."""
     if digits or limit:
@@ -396,6 +410,22 @@ def field(label: str = "", value: str = "", hint: str = "", mono: bool = False, 
                         bgcolor=FIELD, filled=True,
                         border=_border(), cursor_color=BLUE,
                         text_vertical_align=ft.VerticalAlignment.CENTER, **kwargs)
+
+
+@ft.control("TextField")
+class _SearchField(ft.TextField):
+    # Flet's client reads the icon's constraints under this name, and its own field sends them as
+    # prefix_icon_size_constraints (packages/flet/lib/src/utils/form_field.dart).
+    prefix_icon_constraints: ft.BoxConstraints | None = None
+
+
+def search_field(hint: str, on_change, value: str = "", **kwargs) -> ft.TextField:
+    """A field with a magnifier, as tall as the others: Flutter gives a prefix icon 48 px unless told."""
+    return field(value=value, hint=hint, on_change=on_change, kind=_SearchField,
+                 prefix_icon=ft.Container(pixel_icon("search", color=FAINT), width=38, height=20,
+                                          alignment=ft.Alignment.CENTER),
+                 prefix_icon_constraints=ft.BoxConstraints(min_width=38, max_width=38, min_height=20, max_height=20),
+                 **kwargs)
 
 
 def text_row(lead: ft.Control | None, body: list[ft.Control], actions: list[ft.Control], spacing: int = 14) -> ft.Control:
@@ -608,6 +638,15 @@ def chip(label: str, icon: str | None = None, color: str = MUTED) -> ft.Containe
                         bgcolor=ft.Colors.with_opacity(0.06, "#FFFFFF"))
 
 
+def redraw(*controls) -> None:
+    """update() for controls that may not be on the page yet, or no longer."""
+    for control in controls:
+        try:
+            control.update()
+        except RuntimeError:
+            pass
+
+
 def segmented(options: list[tuple[str, str, str]], value: str, on_change, wrap: bool = False,
               track: bool = True) -> ft.Control:
     """The capsule switcher: a group of tabs on one dark track, or bare with `track` off where the glass toolbar
@@ -687,7 +726,9 @@ def update_own(control: ft.Control) -> None:
 def fade(scrollable: ft.ScrollableControl, size: float = 24) -> ft.ShaderMask:
     """The scrollable, its top and bottom edges fading out over size px while content lies beyond them."""
     edges = {"height": 0.0, "top": False, "bottom": not getattr(scrollable, "auto_scroll", False)}
-    mask = ft.ShaderMask(content=scrollable, blend_mode=ft.BlendMode.DST_IN, expand=scrollable.expand,
+    # The mask only half covers a pixel its edge falls inside, and content there shows as a bright line: 1 px keeps it out.
+    inset = ft.Container(scrollable, padding=ft.Padding(0, 1, 0, 1))
+    mask = ft.ShaderMask(content=inset, blend_mode=ft.BlendMode.DST_IN, expand=scrollable.expand,
                          shader=ft.LinearGradient(colors=["#FFFFFFFF", "#FFFFFFFF"]))
 
     def paint() -> bool:
@@ -753,10 +794,12 @@ def step_list(steps: list[str]) -> ft.Column:
             e.control.shapes = shapes
             e.control.update()
 
-        rows.append(ft.Row([
-            cv.Canvas([], width=18, on_resize=resize),
-            ft.Container(text(step, 13), expand=True, padding=ft.Padding(0, lead, 0, gap)),
-        ], spacing=10, intrinsic_height=True, vertical_alignment=ft.CrossAxisAlignment.STRETCH))
+        # The text sets the height and the dots fill it. A row of intrinsic height measures the text at another
+        # width than it draws it, and cut the last line of a step.
+        rows.append(ft.Stack([
+            ft.Row([ft.Container(text(step, 13), expand=True, padding=ft.Padding(28, lead, 0, gap))], spacing=0),
+            ft.Container(cv.Canvas([], expand=True, on_resize=resize), left=0, top=0, bottom=0, width=18),
+        ]))
     return ft.Column(rows, spacing=0, tight=True)
 
 

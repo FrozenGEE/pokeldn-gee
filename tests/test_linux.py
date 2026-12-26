@@ -11,6 +11,7 @@ import subprocess
 import pytest
 
 from pokeldn.frlg.gift import builder, doom_transfer, linux_transfer, mg_script, rom_lzma, rom_transfer
+from pokeldn.frlg.mods import library
 from pokeldn.frlg.gift import wonder_card_events as wce
 from pokeldn.frlg.rom import buffer_script as bs, native_script as ns
 from test_doom import game_rom, rom_of
@@ -52,9 +53,9 @@ def reference(tmp_path_factory):
     return run
 
 
-def test_it_is_on_the_command_line_and_not_in_the_app():
-    assert [p.args for p in builder.UNRELEASED if p.key == "linux"] == [("--linux",)]
-    assert "--linux" in builder.UNRELEASED_FLAGS and "linux" not in builder.PRESET
+def test_the_app_offers_it():
+    assert library.bundled()["linux"].manifest.program == "linux"
+    assert "--linux" not in builder.UNRELEASED_FLAGS and "linux" not in [p.key for p in builder.UNRELEASED]
 
 
 def test_the_bundled_linux_is_whole_and_clear_of_its_memory():

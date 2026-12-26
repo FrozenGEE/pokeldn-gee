@@ -104,8 +104,8 @@ def test_our_host_answers_a_swords_trade_browse_as_a_console_host_does(loopback_
     browse (game mode 60001, maximum 2). A 2-player host answers only the second, and keys each
     reply to the request it answers: the Sword checks a reply under the reply's challenge key and
     its own latest request's (0x0178ab2c), while the session info keeps the first key param."""
-    if not _bindable(HOST_IP, pia_lan.BROWSE_PORT):
-        pytest.skip("needs the lo0 alias 127.0.0.2 with port 30000 free")
+    if not _host_can_bind():
+        pytest.skip("needs the lo0 alias 127.0.0.2 with ports 30000, 40000 and 49152 free")
     host = pia_lan.LanHostTransport(GAME_KEY, 60001, our_ip=HOST_IP, broadcast=BROADCAST,
                                     console_ip=CONSOLE_IP, log=lambda *a: None)
     host.bind_host(pia_lan.constant_id(HOST_IP, 49152), 1, host.network_id, bytes(32))
@@ -129,8 +129,8 @@ def test_our_host_seats_a_retail_swords_host_request_and_answers_its_session_req
     """A retail Sword's host request names source constant 0, and once in the mesh it asks for the
     session info (0x44 type 5) and leaves 5 s later without it. Its constant id is its address and
     station port; the answer is the session info in type 6 fragments, the Sword seated in it."""
-    if not (_bindable(HOST_IP, pia_lan.BROWSE_PORT) and _bindable(JOIN_IP, 49155)):
-        pytest.skip("needs the lo0 aliases 127.0.0.2 and 127.0.0.3 with ports 30000 and 49155 free")
+    if not (_host_can_bind() and _bindable(JOIN_IP, 49155)):
+        pytest.skip("needs the lo0 aliases 127.0.0.2 and 127.0.0.3 with ports 30000, 40000, 49152 and 49155 free")
     host = pia_lan.LanHostTransport(GAME_KEY, 60001, our_ip=HOST_IP, broadcast=BROADCAST,
                                     console_ip=CONSOLE_IP, log=lambda *a: None)
     host.bind_host(pia_lan.constant_id(HOST_IP, 49152), 1, host.network_id, bytes(32))
@@ -183,6 +183,28 @@ def _bindable(ip, port):
         except OSError:
             return False
     return True
+
+
+def _host_can_bind():
+    """Windows reserves ranges of the dynamic ports, 49152 up: seen on a GitHub runner, 2026-12-24."""
+    return all(_bindable(HOST_IP, port)
+               for port in (pia_lan.BROWSE_PORT, pia_lan.BROADCAST_PORT, pia_lan.STATION_PORTS[0]))
+
+
+def test_a_refused_port_leaves_no_socket_of_our_host_open(monkeypatch):
+    opened = []
+
+    def bind(ip, port):
+        if port == pia_lan.STATION_PORTS[0]:
+            raise PermissionError(10013, "reserved")
+        opened.append(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+        return opened[-1]
+    host = pia_lan.LanHostTransport(GAME_KEY, 60001, our_ip=HOST_IP, broadcast=BROADCAST,
+                                    console_ip=CONSOLE_IP, log=lambda *a: None)
+    monkeypatch.setattr(host, "_bind", bind)
+    with pytest.raises(PermissionError):
+        host.start()
+    assert opened and all(s.fileno() == -1 for s in opened)
 
 
 @pytest.mark.parametrize("empty_offer", [False, True], ids=["offer-files", "empty-offer"])
@@ -365,8 +387,8 @@ def test_a_host_on_an_alias_hears_a_session_request_broadcast_to_its_station_por
 def test_our_adventure_host_answers_a_retail_max_lair_search_with_its_attributes(loopback_lan):
     """A retail Sword's Invite Others in LAN mode browses once for game mode 50000 with attributes
     2, 3 and 4 set, and joins only a session whose attributes hold those values; then it hosts."""
-    if not _bindable(HOST_IP, pia_lan.BROWSE_PORT):
-        pytest.skip("needs the lo0 alias 127.0.0.2 with port 30000 free")
+    if not _host_can_bind():
+        pytest.skip("needs the lo0 alias 127.0.0.2 with ports 30000, 40000 and 49152 free")
     host = pia_lan.LanHostTransport(GAME_KEY, 50000, our_ip=HOST_IP, broadcast=BROADCAST,
                                     console_ip=CONSOLE_IP, max_participants=4, log=lambda *a: None)
     host.bind_host(pia_lan.constant_id(HOST_IP, 49152), 1, host.network_id, bytes(32))
@@ -377,3 +399,64 @@ def test_our_adventure_host_answers_a_retail_max_lair_search_with_its_attributes
     finally:
         host.stop()
     assert reply["attributes"] == [0, 0, 0xFFFFFFFE, 0x33D39298, 0x253CAD29, 0]
+
+
+@pytest.mark.parametrize("console_ip,real_bcast", [
+    ("192.168.4.42", "192.168.7.255"),      # /22 subnet (e.g. Eero mesh)
+    ("10.0.12.50", "10.0.255.255"),         # /16 subnet
+    ("192.168.1.31", "255.255.255.255"),    # limited broadcast
+])
+def test_our_host_opens_browse_challenge_on_non_slash24_broadcast(loopback_lan, console_ip, real_bcast):
+    """When the console's subnet is not /24 (or uses 255.255.255.255), the host adopts the
+    broadcast address that opens the challenge and answers under it."""
+    if not _host_can_bind():
+        pytest.skip("needs the lo0 alias 127.0.0.2 with ports 30000, 40000 and 49152 free")
+    host = pia_lan.LanHostTransport(GAME_KEY, 60001, our_ip=HOST_IP, broadcast="192.168.4.255",
+                                    console_ip=console_ip, log=lambda *a: None)
+    host.bind_host(pia_lan.constant_id(HOST_IP, 49152), 1, host.network_id, bytes(32))
+    host.start()
+    try:
+        reply = pia_lan.browse(GAME_KEY, HOST_IP, bytes.fromhex(VECTORS["criteria"]["trade"]),
+                               our_ip=JOIN_IP, broadcast=real_bcast, tries=1, wait=0.5)
+    finally:
+        host.stop()
+    assert reply is not None and reply["challenge_ok"]
+    assert host.broadcast == real_bcast
+
+
+def test_local_interfaces_and_broadcast_candidates():
+    cands = pia_lan.broadcast_candidates("192.168.4.42", preferred="192.168.4.255")
+    assert cands[0] == "192.168.4.255"
+    assert "192.168.7.255" in cands and "192.168.255.255" in cands and "255.255.255.255" in cands
+    ifaces = pia_lan.local_interfaces()
+    assert all(not ip.startswith("127.") for ip, _m, _b in ifaces)
+
+
+@pytest.mark.parametrize("console_ip,real_bcast", [
+    ("192.168.4.42", "192.168.7.255"),
+    ("10.0.12.50", "10.0.255.255"),
+    ("192.168.1.31", "255.255.255.255"),
+])
+def test_on_browse_opens_non_slash24_challenge_offline(console_ip, real_bcast):
+    host = pia_lan.LanHostTransport(GAME_KEY, 60001, our_ip="192.168.4.10", broadcast="192.168.4.255",
+                                    log=lambda *a: None)
+    host.bind_host(pia_lan.constant_id("192.168.4.10", 49152), 1, host.network_id, bytes(32))
+    challenge, plain = pia_lan.build_challenge(GAME_KEY, real_bcast, 1)
+    req_key = pia_lan.parse_challenge(challenge)["key"]
+    req_pkt = pia_lan.build_browse_request(bytes.fromhex(VECTORS["criteria"]["trade"]), challenge)
+    sent = []
+
+    class FakeSock:
+        def recvfrom(self, _n):
+            return req_pkt, (console_ip, 51234)
+
+        def sendto(self, data, addr):
+            sent.append((data, addr))
+
+    sock = FakeSock()
+    host._browse = [sock]
+    host._on_browse(sock)
+    assert len(sent) == 1 and sent[0][1] == (console_ip, 51234)
+    reply = pia_lan.parse_browse_reply(sent[0][0])
+    assert pia_lan.check_response(GAME_KEY, real_bcast, reply["challenge_reply"], plain, req_key)
+    assert host.broadcast == real_bcast

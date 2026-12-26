@@ -1,23 +1,23 @@
-# pokeldn 0.74.0
+# pokeldn 0.80.0
 
 This desktop app trades with seven Pokemon game families on a Switch or Switch 2
 through an ESP32 radio connected by USB. Nothing is installed on the console.
 
 ## What is new
 
-- **Kanto 3D in FireRed and LeafGreen**: a new Mystery Gift preset shows any map in 3D, from the game's own
-  graphics. R+B leans the camera back while you keep playing, R+SELECT (or a talk with Mom) goes into first
-  person, where you walk, talk and battle, and R+START flies over the map. The transfer takes about 12 minutes
-  and it stays until you close the game; send it again to have it back. The newest battles and models have run
-  in an emulator only, so save first and tell us what you see.
-- **DOOM is quicker to send**, about 40 minutes instead of 98, and starts from the **game console in your room**
-  in Pallet Town instead of Mom.
-- **A long transfer that is cut can resume more often**: when a ROM such as Emerald is being streamed, the way back to
-  the title stays intact. Press A on the error screen and start again.
-- **Emerald swap plugin**: with version 1.4.0 of the plugin, a console running Emerald can back its save up and
-  get its FireRed or LeafGreen save back, over Emerald's own Mystery Gift.
+- **Safer plugins**: a running plugin can no longer change another plugin, add files that start with your
+  computer, or replace pokeldn's settings or update. The install screen spots more hidden code and names
+  the sign-in and autostart files a plugin mentions.
+- **Plugin sources**: a plugin from the built-in source installs only if its author's key signed it.
+- **Safer mods**: a FireRed/LeafGreen mod that seems to write to the save memory itself shows a red warning, and an
+  update by another author says so.
+- **Mods page**: the list is more compact.
+- **Poke Ball icons** are redrawn for FireRed/LeafGreen, Ruby/Sapphire/Emerald, Sword/Shield, Brilliant
+  Diamond/Shining Pearl and Scarlet/Violet.
 
-The radio firmware stays at 1.14.0; the controller firmware stays at 1.3.0.
+These checks are not a sandbox. Install only plugins and mods you trust.
+
+The radio firmware stays at 1.16.0 and the controller firmware at 1.3.0.
 
 pokeldn is an unofficial fan project, not affiliated with Nintendo or The Pokemon Company. It is not
 meant for commercial or promotional use; see the License section of the README.
@@ -37,8 +37,8 @@ Each app includes PKHeX.Core and firmware for classic ESP32, ESP32-S2, ESP32-S3,
 and ESP-IDF are bundled or unnecessary for running the app. Supply your own `prod.keys`.
 The separate `pokeldn-radio*.bin` (wireless; `-ble` for Bluetooth wireless) and `pokeldn-pad*.bin` (controller) files are merged
 firmware images for manual flashing at address `0x0`; the app selects the right image for the
-connected chip; `pokeldn-radio-e32r40t.bin`, `pokeldn-radio-ideaspark19.bin`, `pokeldn-radio-szpi.bin` and `pokeldn-radio-sticks3.bin` are for those screen boards.
-`SHA256SUMS` covers all nineteen downloads.
+connected chip; `pokeldn-radio-e32r40t.bin`, `pokeldn-radio-ideaspark19.bin`, `pokeldn-radio-szpi.bin`, `pokeldn-radio-sticks3.bin` and `pokeldn-radio-atomecho.bin` are for those boards.
+`SHA256SUMS` covers all twenty downloads.
 
 Code signing policy: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
 [SignPath Foundation](https://signpath.org); [what is signed, team roles and privacy](https://decryptu.github.io/pokeldn/code_signing.html).
@@ -68,6 +68,7 @@ Received Pokemon are saved in `Documents/pokeldn/Received`, with a configurable 
   Diamond/Shining Pearl, Legends Arceus, Scarlet/Violet and Legends Z-A.
 - Sword/Shield trades in both directions with no board, over the game's LAN mode.
 - Mystery Gift: FireRed/LeafGreen and Sword/Shield.
+- Mods that run inside FireRed/LeafGreen.
 - Tera Raids in both roles and the Union Circle as a guest: Scarlet/Violet.
 - Max Raids and Dynamax Adventures in both roles: Sword/Shield.
 - Legal Pokemon preparation with PKHeX.Core, board detection and flashing, and session recordings.
