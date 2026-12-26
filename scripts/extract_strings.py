@@ -20,7 +20,7 @@ def extract(root=ROOT):
                 continue
             if len(node.args) < 2 or not all(isinstance(a, ast.Constant) and isinstance(a.value, str)
                                            for a in node.args[:2]):
-                raise ValueError(f"{path}:{node.lineno}: translation needs a literal key and English default")
+                continue    # dynamic lookups (gui/localization.py) keep their defaults next to the call
             key, default = (a.value for a in node.args[:2])
             if key in strings and strings[key] != default:
                 raise ValueError(f"{key} has two English defaults")

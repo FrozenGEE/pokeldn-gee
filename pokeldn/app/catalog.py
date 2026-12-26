@@ -17,10 +17,11 @@ class Field:
     flag: str | tuple[str, ...]   # "" is positional; a tuple passes the same value to each flag, but
                                   # raidpartners's tuple is its picks' flag then its progress's
     label: str
-    kind: str = "text"            # text number choice switch pokemon file builder multi linkcode code
-                                  # (eight digits) raidseed lairseed rewards raidevent raidden raidpartners
-                                  # raideventboss (one value per flag, colon-separated) encounter, or a
-                                  # PKHeX name list: species move item ball
+    kind: str = "text"            # text number choice switch pokemon file builder multi
+                                  # linkcode code (eight digits) raidseed lairseed rewards raidevent
+                                  # raidden raidpartners raideventboss (one value per flag,
+                                  # colon-separated) encounter egg savebox, or a PKHeX name list:
+                                  # species move item ball
     help: str = ""
     default: str | bool = ""
     choices: tuple[tuple[str, str], ...] = ()
@@ -129,7 +130,8 @@ ACTIVITIES = {    # key -> (name, icon)
     "tera-raid": (tr('catalog.activity_tera_raid', 'Tera Raid'), "diamond-gem"),
     "circle": (tr('catalog.activity_circle', 'Union Circle'), "users"),
     "npc": (tr('catalog.npc_trades', 'NPC Pokemon'), "user"),
-    "item-trade": (tr('catalog.activity_item_trade', 'Pokedex Trade'), "gift"),
+    "item-trade": (tr('catalog.activity_item_trade', 'Pokedex Trade'), "unseen"),
+    "egg": ("宝可梦蛋", "egg"),
 }
 
 
@@ -606,6 +608,22 @@ PLA = Game("pla", tr('catalog.legends_arceus_260415', 'Legends Arceus'), tr('cat
                 "--offer-out", "{received}/pla-{stamp}.pa8"),
          doc="pla.md",
          activity="trade", variant=(("role", "join"), ("link", "board"))),
+    Tool("pla-item-host", tr('catalog.item_trade_host', 'Pokedex Trade (Host)'), "bin/pla_host.py",
+         tr('catalog.pla_item_trade_host_help', 'Trade one legal Hisui Pokedex Pokemon per trade, in Dex order. Progress is remembered.'),
+         (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'),
+          *PLA_STEPS,
+          tr('catalog.pla_item_trade_repeat', 'Offer and confirm; the host continues through the Hisui Pokedex and stops after the last Dex number.')),
+         (Field("--trade-offer", tr('catalog.dex_options', 'Options'), "itemqueue", required=False,
+                help=tr('catalog.pla_item_trade_help', 'Choose the ball, alpha, and other options for every Hisui Pokedex Pokemon (optional).')),
+          Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="", help=CODE_HELP),
+          host_seconds("900")),
+         fixed=("--channel", "6", "--session-update", "--sustain", "--clock", "--data-exchange",
+                "--game-channel", "--trade-box", "--player-name", "{ot}", "--gender", "{gender}",
+                "--trade-dex", "--dex-ot", "{ot}", "--dex-tid", "{tid}", "--dex-sid", "{sid}",
+                "--dex-language", "{language}", "--dex-gender", "{gender}",
+                "--dex-progress", "{data}/pla-dex-progress.json",
+                "--offer-out", "{received}/pla-dex-{stamp}.pa8"),
+         doc="pla.md", activity="item-trade", variant=()),
 ))
 
 SV_SEARCH = tr('catalog.x_poke_portal_link_trade_offline_then_search_634a34', 'X, Poke Portal, Link Trade, offline, then search.')
@@ -910,7 +928,24 @@ def _with_npc_trades(game: Game) -> Game:
     return replace(game, tools=game.tools + (npc,))
 
 
-GAMES = tuple(_with_npc_trades(game) for game in GAMES)
+EGG_GAMES = ("frlg", "lgpe", "swsh", "bdsp", "sv")
+
+
+def _with_egg(game: Game) -> Game:
+    """Add the Pokemon Egg entry to the games that can breed eggs."""
+    if game.key not in EGG_GAMES:
+        return game
+    tool = Tool(f"{game.key}-egg", "宝可梦蛋", "bin/egg_preview.py",
+                "生成一个宝可梦蛋，生成后会检查合法性，再进行传输。",
+                ("选择宝可梦与选项，点击生成；生成后会检查合法性，再进行传输。",),
+                (Field("--egg", "宝可梦蛋", "egg", required=True,
+                       help="选择宝可梦、性别、个体值、性格、精灵球、体型等信息后生成蛋。"),
+                 Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="", help=CODE_HELP)),
+                radio=False, joins=False, activity="egg", variant=())
+    return replace(game, tools=game.tools + (tool,))
+
+
+GAMES = tuple(_with_npc_trades(_with_egg(game)) for game in GAMES)
 
 
 if preview.enabled():

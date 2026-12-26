@@ -2,6 +2,7 @@ import os
 import random
 import re
 import time
+import json
 from functools import cache
 
 from pokeldn import gen9
@@ -115,12 +116,15 @@ def _args(field: Field, value, tool: Tool, receiver_owns: bool = False) -> list[
     if field.kind == "builder":
         return gift_builder.args(tool, value)
     if field.kind == "itemqueue":
+        game = tool.key.split("-")[0]
         state = value if isinstance(value, dict) else {}
-        try:
-            item = int(state.get("item") or 0)
-        except (TypeError, ValueError):
-            item = 0
-        out = ["--dex-item", str(item)] if item else []
+        out = []
+        if game != "pla":
+            try:
+                item = int(state.get("item") or 0)
+            except (TypeError, ValueError):
+                item = 0
+            out = ["--dex-item", str(item)] if item else []
         try:
             ball = int(state.get("ball") or -1)
             out += ["--dex-ball", str(ball if ball > 0 else -1)]
@@ -137,8 +141,11 @@ def _args(field: Field, value, tool: Tool, receiver_owns: bool = False) -> list[
             pass
         if state.get("six"):
             out += ["--dex-six"]
-        if str(state.get("level") or "random") in ("max", "100"):
+        level = str(state.get("level") or "random")
+        if level in ("max", "100"):
             out += ["--dex-level", "100"]
+        elif level == "min":
+            out += ["--dex-level", "-1"]
         marks = state.get("marks")
         if isinstance(marks, (list, tuple)):
             values = [int(v) for v in list(marks)[:6]]
@@ -151,10 +158,32 @@ def _args(field: Field, value, tool: Tool, receiver_owns: bool = False) -> list[
             out += ["--dex-pokemon-gender", gender]
         if state.get("shiny"):
             out += ["--dex-shiny"]
-        if state.get("gender_diff"):
+        if game != "pla" and state.get("gender_diff"):
             out += ["--dex-gender-diffs"]
-        if state.get("multi_form"):
-            out += ["--dex-multi-form"]
+        out += ["--dex-multi-form"]
+        if state.get("single"):
+            out += ["--dex-single"]
+            try:
+                count = int(str(state.get("single_count") or "1").strip())
+            except (TypeError, ValueError):
+                count = 1
+            out += ["--dex-single-count", str(max(1, min(999, count)))]
+        return out
+    if field.kind == "egg":
+        state = value if isinstance(value, dict) else {}
+        if not state.get("species"):
+            return list(field.unset)
+        flag = field.flag if isinstance(field.flag, str) else field.flag[0]
+        return [flag, json.dumps(state, ensure_ascii=False, separators=(",", ":"))]
+    if field.kind == "savebox":
+        state = value if isinstance(value, dict) else {}
+        path = str(state.get("save") or "").strip()
+        if not path:
+            return list(field.unset)
+        flags = field.flag if isinstance(field.flag, tuple) else (field.flag,)
+        out = [flags[0], path]
+        if state.get("allow_illegal"):
+            out.append("--save-allow-illegal")
         return out
     flags = field.flag if isinstance(field.flag, tuple) else (field.flag,)
     if field.kind == "switch":
@@ -478,6 +507,29 @@ def code_error(field: Field, value, game: str = "sv") -> str:
                 return tr("command.reward_item", "Choose an item for reward {n}.", n=n)
             if not quantity.isascii() or not quantity.isdigit() or not 1 <= int(quantity) <= 999:
                 return tr("command.reward_quantity", "Reward {n} needs a quantity from 1 to 999.", n=n)
+        return ""
+    if field.kind == "file":
+        value = str(value or "").strip()
+        if not value:
+            return (tr("command.file_required", "{label}: choose a file.", label=field.label)
+                    if field.required else "")
+        if not os.path.isfile(os.path.expanduser(value)):
+            return tr("command.file_missing", "{label}: no file at this path.", label=field.label)
+        return ""
+    if field.kind == "egg":
+        state = value if isinstance(value, dict) else {}
+        if not isinstance(state.get("species"), int) or state.get("species") <= 0:
+            return (tr("command.egg_required", "{label}: choose a Pokemon first.", label=field.label)
+                    if field.required else "")
+        return ""
+    if field.kind == "savebox":
+        state = value if isinstance(value, dict) else {}
+        path = str(state.get("save") or "").strip()
+        if not path:
+            return (tr("command.file_required", "{label}: choose a file.", label=field.label)
+                    if field.required else "")
+        if not os.path.isfile(os.path.expanduser(path)):
+            return tr("command.file_missing", "{label}: no file at this path.", label=field.label)
         return ""
     if field.kind == "code":
         value = str(value or "")

@@ -5,6 +5,7 @@ app's trainer, to the queue the trade host offers (docs/event_raids.md)."""
 from pokeldn.app.i18n import t as tr
 
 import threading
+import random
 
 import flet as ft
 
@@ -56,24 +57,38 @@ class EventRaidPicker(EventGiftPicker):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.ribbon_row.visible = False    # a raid catch's ribbons are its own; the card switch is gifts' 
-        self.ball: int | None = None
+        self.ball: int | str = "random"
         ball_names = [ball for ball in sorted(SERVICE.names(self.game, "balls"), key=lambda ball: ball["id"])
                       if ball["id"] in RAID_BALL_IDS]
-        balls = [("any", tr('event_raids.any_ball', 'Any'))] + [
+        self._ball_ids = [int(ball["id"]) for ball in ball_names]
+        balls = [("random", tr('egg.random', '随机'))] + [
             (str(ball["id"]), translate(ball["name"]))
             for ball in ball_names]
-        self.ball_box = t.dropdown(balls, "any", lambda e: self._ball_picked(e.control.value))
+        self.ball_box = t.dropdown(balls, "random", lambda e: self._ball_picked(e.control.value))
         self._show_ball_icon = icon_choices(getattr(self, "app", None), self.ball_box, ball_names)
-        self.ball_row = t.titled_field(
-            tr('event_raids.ball_label', 'Ball'),
+        language_col = ft.Column([
+            self.language_row.controls[0],
+            self.language_box,
+        ], spacing=4, tight=True, expand=True)
+        ball_title = ft.Row([
+            ft.Container(t.text(tr('event_raids.ball_label', 'Ball'), 13), expand=True),
+        ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        ball_col = ft.Column([
+            ball_title,
             self.ball_box,
-            tr('event_raids.ball_help',
-               "The caught raid Pokemon will be in this ball; Any keeps the event's own ball."))
-        self.control.controls.insert(5, self.ball_row)
+        ], spacing=4, tight=True, expand=True)
+        help_control = self.language_row.controls[2] if len(self.language_row.controls) > 2 else None
+        combined = ft.Column([
+            ft.Row([language_col, ball_col], spacing=10,
+                   vertical_alignment=ft.CrossAxisAlignment.START),
+            *([help_control] if help_control is not None else []),
+        ], spacing=4, tight=True)
+        self.language_row = combined
+        self.control.controls[4] = combined
 
 
     def _ball_picked(self, value: str) -> None:
-        self.ball = None if value == "any" else int(value)
+        self.ball = "random" if value in ("random", "any") else int(value)
         if self._show_ball_icon is not None:
             self._show_ball_icon(value)
 
@@ -173,7 +188,10 @@ class EventRaidPicker(EventGiftPicker):
 
     def _request(self, key: str, trainer: dict) -> dict:
         """The service's fresh caught copy of `key`: finished for battle while the Max out switch is on."""
-        return SERVICE.raid_event(self.game, key, trainer, maxed=self.maxed, ball=self.ball)
+        ball = self.ball
+        if not isinstance(ball, int):
+            ball = random.choice(self._ball_ids) if self._ball_ids else None
+        return SERVICE.raid_event(self.game, key, trainer, maxed=self.maxed, ball=ball)
 
     def _made(self, info: dict, key: str) -> dict:
         """The queue's entry for a service reply, in the shape the gift card's queue uses."""

@@ -165,6 +165,15 @@ class Service:
                                               key=lambda s: s["name"])
         return self.species_cache[game]
 
+    def hatchable(self, game: str) -> list[dict]:
+        """The species that can come out of an egg here; a baby counts, a legendary does not."""
+        key = f"{game}:hatchable"
+        if key not in self.species_cache:
+            self.species_cache[key] = sorted(
+                self._ask({"cmd": "hatchable", "game": game})["species"],
+                key=lambda s: (s["id"], s["name"]))
+        return self.species_cache[key]
+
     def names(self, game: str, kind: str) -> list[dict]:
         """Names by ID; form IDs encode (national species << 8) | form, unlike cartridge species3 IDs."""
         key = f"{game}:{kind}"
@@ -228,19 +237,23 @@ class Service:
         """The species' personal gender byte: 0 male only, 254 female only, 255 genderless."""
         return self._ask({"cmd": "gender_ratio", "game": game, "species": species, "form": form})["ratio"]
 
-    def make(self, game: str, species: int, trainer: dict, level: int = 0, shiny: bool = False,
+    def make(self, game: str, species: int, trainer: dict, level: int = 0, shiny: bool | None = False,
              nickname: str = "", version: str = "", options: dict | None = None,
-             wear_ribbons: bool = True) -> dict:
+             wear_ribbons: bool = True, as_egg: bool = False) -> dict:
         """options: form, nature, ability, gender, held_item, ball (ids), friendship (0-255), moves (up to four
         ids), alpha (Legends Arceus and Z-A; true or false), ivs / effort as {hp, atk, def, spa, spd, spe},
         encounter (an encounters() key), sweet (Alcremie, 0-6), gigantamax and dynamax_level (Sword/Shield),
         size (0-255, Let's Go onward), tera (Scarlet/Violet, a type id or 99 for Stellar)."""
-        request = {"cmd": "make", "game": game, "species": species, "level": level, "shiny": shiny,
+        request = {"cmd": "make", "game": game, "species": species, "level": level,
                    "nickname": nickname, "trainer": trainer, "version": version, "options": options or {}}
+        if shiny is not None:
+            request["shiny"] = shiny
+        if as_egg:                # the receiver hatches it: no level, moves, item or ribbon to add
+            request["as_egg"] = True
         if not wear_ribbons:      # the build form's ribbon panel decided; it puts on its own set
             request["wear_ribbons"] = False
         reply = self._ask(request)
-        reply = self.battle_ready(game, reply)
+        reply = reply if as_egg else self.battle_ready(game, reply)
         reply["file"] = self.keep(game, reply)
         return reply
 

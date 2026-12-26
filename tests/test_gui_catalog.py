@@ -22,7 +22,8 @@ def _check(tool, values):
 
 @pytest.mark.parametrize("tool", TOOLS, ids=[t.key for t in TOOLS])
 def test_the_tool_builds_arguments_its_entry_point_accepts(tool):
-    base = {f.key: {"file": "offer.bin"} for f in tool.fields if f.kind == "pokemon"}
+    base = {f.key: {"species": 1} if f.kind == "egg" else {"file": "offer.bin"}
+            for f in tool.fields if f.kind in ("pokemon", "egg")}
     _check(tool, base)
     for choice in (f for f in tool.fields if f.kind == "choice"):
         for key, _ in choice.choices:   # every option of every dropdown
@@ -42,7 +43,8 @@ def test_settings_give_each_built_offer_to_the_receiver_and_files_keep_their_own
     assert (parse(True).receiver_owns, parse(False).receiver_owns) == ([1, 3], [])
 
 
-LINKED = [tool for tool in TOOLS if tool.key != "swsh-gift"]   # the gift host advertises a card, no player
+LINKED = [tool for tool in TOOLS
+          if tool.key != "swsh-gift" and tool.activity != "egg"]   # the gift host and egg pages name no trainer
 
 
 @pytest.mark.parametrize("tool", LINKED, ids=[t.key for t in LINKED])
@@ -348,7 +350,7 @@ def test_the_other_switch_games_simulate_their_mystery_gifts_through_their_trade
     made for the receiving player as Scarlet/Violet's (docs/gift_simulated.md)."""
     tools = next(g for g in GAMES if g.key == game).tools
     gift, host = next(t for t in tools if t.key == f"{game}-gift-host"), tools[0]
-    assert host.key == f"{game}-host" and tools[-1] is gift and gift.name == "Mystery Gift - Simulated"
+    assert host.key == f"{game}-host" and tools.index(gift) > tools.index(host) and gift.name == "Mystery Gift - Simulated"
     assert (gift.script, gift.fixed, gift.doc) == (host.script, host.fixed, "gift_simulated.md")
     field, receiver = gift.fields[:2]
     assert (field.key, field.events, field.required, field.queue) == (offer, True, True, None)
@@ -370,7 +372,7 @@ def test_the_other_switch_games_simulate_their_mystery_gifts_through_their_trade
 
 def test_every_game_lists_its_activities_in_one_order():
     """Trade, Mystery Gift, the event raids, then each raid kind, then the Union Circle: one list row each."""
-    order = ["trade", "gift", "event-raid", "max-raid", "lair", "tera-raid", "circle"]
+    order = ["trade", "gift", "event-raid", "max-raid", "lair", "tera-raid", "circle", "item-trade", "egg", "npc"]
     for game in GAMES:
         rows = [a.key for a in activities(game)]
         assert rows[:2] == ["trade", "gift"] and rows == sorted(rows, key=order.index), (game.key, rows)

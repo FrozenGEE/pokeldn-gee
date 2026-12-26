@@ -31,6 +31,8 @@ from gui.views.pokemon import NAME_LISTS, VERSIONS, LinkCodePicker, NamePicker, 
 from gui.views.raid_event import FOLDED, RaidEventPicker
 from gui.views.encounter import EncounterPicker
 from gui.views.item_queue import ItemQueue
+from gui.views.egg_picker import EggPicker
+from gui.views.save_box import SaveBoxPicker
 from gui.views.raid_partners import RaidPartnersPicker
 from gui.views.raid_seed import RaidSeedPicker
 from gui.views.lair_seed import LairSeedPicker
@@ -429,7 +431,9 @@ class GamesView:
                     shown = next((x for x in activity.tools if x.key == self.last.get((game.key, activity.key))),
                                  activity.tools[0])
                     rows.append(ft.Container(ft.Row([
-                        t.pixel_icon(activity.icon, color=t.BLUE if active else t.FAINT),
+                        ft.Container(t.pixel_icon(activity.icon, size=18,
+                                                  color=t.BLUE if active else t.FAINT),
+                                     width=24, alignment=ft.Alignment.CENTER),
                         ft.Column([name, t.text(role, 11, t.FAINT, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS)],
                                   spacing=0, expand=True) if role else
                         ft.Container(name, expand=True),
@@ -586,6 +590,21 @@ class GamesView:
                 out.append(t.card(item.label, control, self.description(item), trailing=self.reward_picker.clear))
             elif kind == "field" and item.kind == "itemqueue":
                 out.append(t.card(item.label, self.input(item), self.description(item)))
+            elif kind == "field" and item.kind == "egg":
+                self.egg_picker = EggPicker(
+                    self.app, self.game.key,
+                    lambda value, field=item: self.set_value(field, value),
+                    getattr(self.app, "settings", None),
+                )
+                out.append(self.egg_picker.control)
+            elif kind == "field" and item.kind == "savebox":
+                self.save_box = SaveBoxPicker(
+                    self.app, self.game.key,
+                    self.values.get(item.key),
+                    lambda value, field=item: self.set_value(field, value),
+                    getattr(self.app, "settings", None), label=item.label, help_text=item.help,
+                )
+                out.append(self.save_box.control)
             elif kind == "field":
                 out.append(t.card(item.label, self.input(item), self.description(item),
                                   trailing=self.species_sprite([item]) or self.reward_finder(item)))
@@ -624,16 +643,33 @@ class GamesView:
                 tr('catalog.za_dex_notes_title', 'Notes'),
                 ft.Column([
                     t.text(tr(
-                        'catalog.za_dex_notes_everstone',
-                        '01. Trade evolutions are forced to hold an Everstone. The Z-A trade evolution list contains 13 species (Floette/Pumpkaboo forms bring it to 16 entries): Kadabra, Machoke, Slowpoke, Haunter, Onix, Scyther, Porygon, Porygon2, Feebas, Spritzee, Swirlix, Phantump, Pumpkaboo. This overrides the chosen or random held item.'), 12, t.MUTED, selectable=True),
-                    t.text(tr(
                         'catalog.za_dex_notes_shiny',
-                        '02. When Shiny is checked, a shiny is tried first. If the species has no legal shiny source in this game, the exchange continues with a non-shiny Pokemon.'), 12, t.MUTED, selectable=True),
+                        '01. When Shiny is checked, a shiny is tried first. If the species has no legal shiny source in this game, the exchange continues with a non-shiny Pokemon.'), 12, t.MUTED, selectable=True),
                     t.text(tr(
                         'catalog.za_dex_notes_items',
-                        '03. Only rare obtainable held items are included, such as Hyper Berries, Apricorn Balls, Master Balls and Bottle Caps.'), 12, t.MUTED, selectable=True),
+                        '02. Only rare obtainable held items are included, such as Hyper Berries, Apricorn Balls, Master Balls and Bottle Caps.'), 12, t.MUTED, selectable=True),
+                    t.text(tr(
+                        'catalog.za_dex_notes_min',
+                        '03. "Lowest" tries the Pokemon\'s Z-A encounter levels from lowest to highest and uses the first legal one. If a form has no direct Z-A encounter and comes from another game, that source\'s fixed level is used.'), 12, t.MUTED, selectable=True),
                     t.text(tr(
                         'catalog.za_dex_notes_legal',
+                        '04. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon.'), 12, t.MUTED, selectable=True),
+                ], spacing=6)))
+        elif self.tool.key == "pla-item-host":
+            out.append(t.card(
+                tr('catalog.pla_dex_notes_title', 'Notes'),
+                ft.Column([
+                    t.text(tr(
+                        'catalog.pla_dex_notes_release',
+                        '01. Pokemon here do not hold items. In Legends: Arceus, releasing Pokemon from the pastures yields random resources such as Grit Dust, Grit Gravel, Grit Pebble and Grit Rock; Alpha Pokemon give more.'), 12, t.MUTED, selectable=True),
+                    t.text(tr(
+                        'catalog.pla_dex_notes_min',
+                        '02. Each species/form has its own lowest legal level (for example, Growlithe 26, Bidoof 2). "Random" picks a random legal level; "Lowest" picks the lowest legal level.'), 12, t.MUTED, selectable=True),
+                    t.text(tr(
+                        'catalog.pla_dex_notes_shiny',
+                        '03. If a chosen Shiny, Alpha or gender has no legal source in this game, it is generated from a legal source and traded.'), 12, t.MUTED, selectable=True),
+                    t.text(tr(
+                        'catalog.pla_dex_notes_legal',
                         '04. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon.'), 12, t.MUTED, selectable=True),
                 ], spacing=6)))
         return out
@@ -781,7 +817,8 @@ class GamesView:
         if field.kind == "code":
             return DigitCode(value, lambda v: self.set_value(field, v), length=field.length).control
         if field.kind == "file":
-            return PathField(self.app.picker, lambda: os.path.expanduser("~"), value or "", "file", field.exts,
+            shown = value.get("save", "") if isinstance(value, dict) else (value or "")
+            return PathField(self.app.picker, lambda: os.path.expanduser("~"), shown, "file", field.exts,
                              lambda v: self.set_value(field, v)).control
         def refused(value) -> str:
             return (command.limit_error(field, value) if field.limits

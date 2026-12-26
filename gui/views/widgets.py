@@ -3,6 +3,7 @@ import dataclasses
 import os
 import re
 import sys
+import tempfile
 import threading
 import time
 from collections import deque
@@ -545,11 +546,19 @@ class PathField:
             path = await self.picker.get_directory_path(
                 dialog_title=tr("widgets.choose_folder", "Choose folder"), initial_directory=start)
         else:
+            page = getattr(self.picker, "page", None)
+            web = bool(getattr(page, "web", False))
             files = await self.picker.pick_files(
                 dialog_title=tr("widgets.choose_file", "Choose file"),
                 initial_directory=start, allowed_extensions=list(self.exts) or None,
-                file_type=ft.FilePickerFileType.CUSTOM if self.exts else ft.FilePickerFileType.ANY)
+                file_type=ft.FilePickerFileType.CUSTOM if self.exts else ft.FilePickerFileType.ANY,
+                with_data=web)
             path = files[0].path if files else None
+            if web and files and not path and files[0].bytes is not None:
+                folder = tempfile.mkdtemp(prefix="pokeldn-web-")
+                path = os.path.join(folder, os.path.basename(files[0].name or "file"))
+                with open(path, "wb") as handle:
+                    handle.write(files[0].bytes)
         if path:
             self.set(path)
 
@@ -602,8 +611,6 @@ class DigitCode:
     def _typed(self, n: int, text: str) -> None:
         # No input_filter: Flet's refuses a whole paste over one space, so "1234 5678" is cleaned here.
         typed = list(text)
-        if len(typed) > 1 and self.digits[n] in typed:
-            typed.remove(self.digits[n])    # the caret sat beside the old digit: keep the new one
         new = [c for c in typed if c.isdigit()]
         if not typed:
             self.digits[n] = " "
@@ -611,6 +618,13 @@ class DigitCode:
         elif not new:
             pass                            # a letter: the box keeps its digit
         else:
+            old = self.digits[n]
+            if len(new) > 1 and old.strip():
+                if new[0] == old:
+                    pass                    # fast typing into the still-focused box: the old digit
+                                            # stays, the new ones shift into the following boxes
+                elif old in new:
+                    new.remove(old)         # the caret sat beside the old digit: keep the new one
             for k, c in enumerate(new[:self.length - n]):
                 self.digits[n + k] = c
             self.at = min(n + len(new), self.length - 1)

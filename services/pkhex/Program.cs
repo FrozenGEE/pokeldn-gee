@@ -104,6 +104,8 @@ static partial class Program
 
         var madeTrackers = new HashSet<ulong>();
 
+        var eggRolls = new HashSet<ulong>();
+
 
 
         while (Console.ReadLine() is { } line)
@@ -140,6 +142,8 @@ static partial class Program
 
                     "species" => Species(game),
 
+                    "hatchable" => Hatchable(game),
+
                     "dex" => Dex(game),
 
                     "names" => Names(game, (string)request["list"]!),
@@ -154,7 +158,7 @@ static partial class Program
 
                     "gender_ratio" => GenderRatio(game, request),
 
-                    "make" => Make(game, request),
+                    "make" => (bool?)request["as_egg"] ?? false ? MakeEgg(game, request) : Make(game, request),
 
                     "paste" => Paste(game, request),
 
@@ -244,6 +248,38 @@ static partial class Program
 
             return new JsonObject { ["species"] = list };
 
+        }
+
+        JsonObject Hatchable(Game game)
+        {
+            var tree = EvolutionTree.GetEvolutionTree(game.Context);
+            bool Breeds(ushort s) => game.Table[s].EggGroup1 != 15 || game.Table[s].EggGroup2 != 15;
+            var breedable = new HashSet<ushort>();
+            for (ushort s = 1; s <= game.Table.MaxSpeciesID; s++)
+            {
+                if (!game.Present(s, 0) || !Breeds(s))
+                    continue;
+                breedable.Add(s);
+                foreach (var (species, _) in tree.Reverse.GetPreEvolutions(s, 0))
+                    breedable.Add(species);
+            }
+
+            var list = new JsonArray();
+            for (ushort s = 1; s <= game.Table.MaxSpeciesID; s++)
+            {
+                if (!game.Present(s, 0))
+                    continue;
+                var hasPre = false;
+                foreach (var _ in tree.Reverse.GetPreEvolutions(s, 0))
+                {
+                    hasPre = true;
+                    break;
+                }
+                if (hasPre || !breedable.Contains(s))
+                    continue;
+                list.Add((JsonNode?)new JsonObject { ["id"] = s, ["name"] = strings.specieslist[s] });
+            }
+            return new JsonObject { ["species"] = list };
         }
 
         JsonObject Dex(Game game)
@@ -1448,6 +1484,118 @@ static partial class Program
 
 
 
+        // The name a game gives an egg in each language; the legality check compares the nickname with it.
+        static string EggName(byte language) => language switch
+        {
+            1 => "タマゴ", 2 => "Egg", 3 => "Œuf", 4 => "Uovo", 5 => "Ei", 7 => "Huevo", 8 => "알", 9 => "蛋", 10 => "蛋",
+            _ => "Egg",
+        };
+
+        // A Pokemon still in its egg: the receiver hatches it themselves. An egg is always its own species, so the
+        // build takes the Egg encounters and stops there: no level, moves, item or ribbon to put on, and the PID and
+        // IVs come from the encounter as the game rolls them. A swapped egg would be refused by the receiving game.
+        JsonObject MakeEgg(Game game, JsonObject request)
+        {
+            var species = checked((ushort)(int)request["species"]!);
+            var first = FirstForm(game, species) ?? throw new ArgumentException("This species is absent from the selected game.");
+            var wish = Wish.From(request["options"] as JsonObject);
+            var form = wish.Form ?? (byte?)(int?)request["form"] ?? first;
+            if (!game.Present(species, form))
+                form = first;
+            // A missing "shiny" means the user picked random: 1 shiny for every 8 eggs (1:7).
+            var shiny = (bool?)request["shiny"] ?? Random.Shared.Next(8) == 0;
+            var (versions, trainer) = Trainer(game, request);
+            var blank = game.Blank();
+            blank.Species = species;
+            blank.Form = form;
+            var detail = game.Table.GetFormEntry(species, form);
+            var gender = detail.OnlyFemale ? Gender.Female : detail.OnlyMale ? Gender.Male
+                : detail.Genderless ? Gender.Random : wish.Gender ?? Gender.Random;
+            if (gender != Gender.Random)
+                blank.Gender = (byte)gender;
+            string? problem = null;
+            var encounters = Encounters(blank, trainer, ReadOnlyMemory<ushort>.Empty, versions,
+                e => e.IsEgg && (wish.Encounter is null || EncounterKey(e) == wish.Encounter));
+            foreach (var encounter in encounters)
+            {
+                if (encounter is not IEncounterConvertible convertible)
+                    continue;
+                var criteria = wish.Criteria(detail) with
+                {
+                    Gender = gender,
+                    Shiny = shiny ? Shiny.Always : Shiny.Never,
+                };
+                for (var roll = 0; roll < 32; roll++)
+                {
+                    var pk = convertible.ConvertToPKM(trainer, criteria);
+                    // ConvertToPKM builds the hatched Pokemon from the Egg encounter (its hatch moves and
+                    // relearn moves are already the egg's base moves). Turn it back into the unhatched egg
+                    // that is handed over: IsEgg set, MetLocation 0 (untraded), MetLevel 1 for Gen 8/9,
+                    // the nickname the game gives an egg, and the hatch counter in the friendship field.
+                    if (!pk.IsEgg)
+                        pk.IsEgg = true;
+                    // Apply the requested ball, nature, sizing and markings before the legality check.
+                    wish.Apply(pk);
+                    // Remaining hatch cycles live in friendship. PB8/PK9 require at least 1; a PK8 egg
+                    // may carry 0 [EggStateLegality.GetMinimumEggHatchCycles].
+                    pk.OriginalTrainerFriendship = pk is PB8 or PK9 ? (byte)1 : (byte)0;
+                    pk.SetNickname(EggName((byte)pk.Language));
+                    // Gen 8/9 unhatched eggs: MetLocation 0 means still in the egg (untraded);
+                    // EggLocation keeps the game's egg source location (Daycare/Picnic).
+                    if (pk is PK9 or PK8 or PB8)
+                    {
+                        var date = DateOnly.FromDateTime(DateTime.Today);
+                        pk.EggMetDate = date;
+                        // An unhatched egg has no met date or spot yet; Gen8b uses 65535
+                        // for its absent location, while Gen8/9 use 0.
+                        pk.MetDate = default;
+                        pk.MetLocation = pk is PB8 ? (ushort)65535 : (ushort)0;
+                        pk.MetLevel = 1;
+                        pk.CurrentLevel = 1;
+                    }
+                    if (pk is PB8)
+                    {
+                        // Brilliant Diamond / Shining Pearl require clean string buffers
+                        // for eggs, with no leftover bytes beyond the terminator.
+                        void ClearTrailing(Span<byte> span)
+                        {
+                            for (var i = 0; i + 1 < span.Length; i += 2)
+                            {
+                                if (span[i] != 0 || span[i + 1] != 0)
+                                    continue;
+                                span[(i + 2)..].Clear();
+                                return;
+                            }
+                            span.Clear();
+                        }
+                        ClearTrailing(pk.NicknameTrash);
+                        ClearTrailing(pk.OriginalTrainerTrash);
+                        ClearTrailing(pk.HandlingTrainerTrash);
+                    }
+                    if (pk.Species != species)
+                        continue;
+                    if (shiny && !pk.IsShiny)
+                        continue;
+                    if (!shiny && pk.IsShiny)
+                        continue;
+                    var la = new LegalityAnalysis(pk);
+                    if (!Accepted(pk, la))
+                    {
+                        problem ??= la.Report();
+                        continue;
+                    }
+                    var key = ((ulong)pk.PID << 32) | pk.EncryptionConstant;
+                    if (!eggRolls.Add(key))
+                        continue;
+                    return Describe(game, pk, la);
+                }
+            }
+            var name = strings.specieslist[species];
+            throw new InvalidOperationException(problem is not null
+                ? $"No legal {name} egg here. {problem}"
+                : $"{name} has no egg in this game.");
+        }
+
         JsonObject Make(Game game, JsonObject request, bool forge = true)
 
         {
@@ -1774,6 +1922,18 @@ static partial class Program
                         if (lv > pk.CurrentLevel)
 
                             pk.CurrentLevel = (byte)lv;
+
+                        // Furfrou's trims are stored as forms with a form argument (5 in Z-A).
+                        // The encounter builder only sets Form; fill the matching argument so
+                        // the result passes legality instead of being skipped by the host.
+                        if (species == (ushort)PKHeX.Core.Species.Furfrou && form != 0 && pk is IFormArgument furfrouTrim)
+                        {
+
+                            pk.Form = form;
+
+                            furfrouTrim.FormArgument = FormArgumentUtil.GetFormArgumentMax(species, form, game.Context);
+
+                        }
 
                         // A form the player changes (Rotom's appliances) is caught as another.
 

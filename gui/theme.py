@@ -653,7 +653,7 @@ def choice_field(options: list[tuple[str, str]], value: str, on_change, disabled
 
     def render(selected):
         row.controls = [
-            ft.Container(text(label, 12, TEXT if key == selected else MUTED, weight=ft.FontWeight.W_600, no_wrap=True),
+            ft.Container(text(label, 12, TEXT if key == selected else MUTED, weight=ft.FontWeight.W_500, no_wrap=True),
                          expand=True, alignment=ft.Alignment.CENTER, border_radius=CONTROL_RADIUS - 2,
                          bgcolor=ft.Colors.with_opacity(0.14, "#FFFFFF") if key == selected else None,
                          on_click=None if disabled else (lambda e, k=key: pick(k)))

@@ -72,25 +72,6 @@ DEX_HYPER_BERRY_ORDER = (
 )
 DEX_HELD_ITEM_ORDER = DEX_HYPER_BERRY_ORDER + DEX_BALL_ITEM_IDS + DEX_SPECIAL_ITEM_IDS
 
-# Z-A species that can evolve by trade (including Slowpoke, Onix, Scyther, both
-# Porygon stages, Feebas, Spritzee, Swirlix, Phantump and Pumpkaboo's four forms).
-TRADE_EVOLUTION_SPECIES = frozenset({
-    64,   # Kadabra
-    67,   # Machoke
-    79,   # Slowpoke
-    93,   # Haunter
-    95,   # Onix
-    123,  # Scyther
-    137,  # Porygon
-    233,  # Porygon2
-    349,  # Feebas
-    682,  # Spritzee
-    684,  # Swirlix
-    708,  # Phantump
-    710,  # Pumpkaboo (forms 0-3)
-})
-EVERSTONE_ITEM_ID = 229
-
 # Z-A species whose male and female look different (PokeAPI
 # has_gender_differences), restricted to the Z-A Pokedex.
 GENDER_DIFF_SPECIES = frozenset({
@@ -110,4 +91,100 @@ MULTI_FORM_SPECIES = frozenset({
     669, 670, 671,          # Flabebe, Floette, Florges
     676,                    # Furfrou
     211, 705, 706, 713,     # Hisuian Qwilfish, Sliggoo, Goodra, Avalugg
+    664, 665, 666,          # Scatterbug, Spewpa, Vivillon (pattern forms)
 })
+
+
+# ---- Legends: Arceus (PLA/LA) ----
+
+# The Hisui Pokedex order (242 species), as national species ids.  PKHeX's
+# PersonalInfo8LA has no DexIndex, so the order is hardcoded here (PokeAPI
+# pokedex/hisui).
+PLA_DEX_ORDER = (
+    722, 723, 724, 155, 156, 157, 501, 502, 503, 399, 400, 396, 397, 398,
+    403, 404, 405, 265, 266, 267, 268, 269, 77, 78, 133, 134, 135, 136,
+    196, 197, 470, 471, 700, 41, 42, 169, 425, 426, 401, 402, 418, 419,
+    412, 413, 414, 74, 75, 76, 234, 899, 446, 143, 46, 47, 172, 25, 26,
+    63, 64, 65, 390, 391, 392, 427, 428, 420, 421, 54, 55, 415, 416, 123,
+    900, 212, 214, 439, 122, 190, 424, 129, 130, 422, 423, 211, 904, 440,
+    113, 242, 406, 315, 407, 455, 548, 549, 114, 465, 339, 340, 453, 454,
+    280, 281, 282, 475, 193, 469, 449, 450, 417, 434, 435, 216, 217, 901,
+    704, 705, 706, 95, 208, 111, 112, 464, 438, 185, 108, 463, 175, 176,
+    468, 387, 388, 389, 137, 233, 474, 92, 93, 94, 442, 198, 430, 201,
+    363, 364, 365, 223, 224, 451, 452, 58, 59, 431, 432, 66, 67, 68, 441,
+    355, 356, 477, 393, 394, 395, 458, 226, 550, 902, 37, 38, 72, 73, 456,
+    457, 240, 126, 467, 81, 82, 462, 436, 437, 239, 125, 466, 207, 472,
+    443, 444, 445, 299, 476, 100, 101, 479, 433, 358, 200, 429, 173, 35,
+    36, 215, 903, 461, 361, 362, 478, 408, 409, 410, 411, 220, 221, 473,
+    712, 713, 459, 460, 570, 571, 627, 628, 447, 448, 480, 481, 482, 485,
+    486, 488, 641, 642, 645, 905, 483, 484, 487, 493, 489, 490, 492, 491,
+)
+
+# Species whose Hisui Pokedex entry is a regional form, not form 0.  The first
+# present form PKHeX reports is form 0 (a HOME-transferred Kanto/Johto form),
+# but the dex itself shows the regional one.
+PLA_REGIONAL_BASE_FORMS = {
+    37: 1,    # Alolan Vulpix
+    38: 1,    # Alolan Ninetales
+    58: 1,    # Hisuian Growlithe
+    59: 1,    # Hisuian Arcanine
+    100: 1,   # Hisuian Voltorb
+    101: 1,   # Hisuian Electrode
+    157: 1,   # Hisuian Typhlosion
+    211: 1,   # Hisuian Qwilfish
+    215: 1,   # Hisuian Sneasel
+    487: 1,   # Origin Forme Giratina (Altered Forme is not obtainable in PLA)
+    503: 1,   # Hisuian Samurott
+    549: 1,   # Hisuian Lilligant
+    550: 2,   # White-Striped Basculin
+    570: 1,   # Hisuian Zorua
+    571: 1,   # Hisuian Zoroark
+    628: 1,   # Hisuian Braviary
+    705: 1,   # Hisuian Sliggoo
+    706: 1,   # Hisuian Goodra
+    713: 1,   # Hisuian Avalugg
+    724: 1,   # Hisuian Decidueye
+}
+
+# PLA multi-form families: forms that PKHeX can build legally in PLA and that
+# the exchange treats as separate targets (gender in PLA is a form, so the
+# Basculegion male/female pair lives here rather than in a gender switch).
+PLA_MULTI_FORM_SPECIES = frozenset({
+    412, 413, 414,          # Burmy, Wormadam, Mothim (three cloaks)
+    422, 423,               # Shellos, Gastrodon (West/East)
+    201,                    # Unown (28 letter/! forms)
+    902,                    # Basculegion (male/female)
+    37, 38,                 # Vulpix, Ninetales (Kanto/Alola)
+    479,                    # Rotom (six appliances)
+    215,                    # Sneasel (Johto/Hisui)
+    483, 484,               # Dialga, Palkia (Altered/Origin)
+    493,                    # Arceus (18 types + Normal)
+})
+
+# Forms PKHeX lists but that have no legal PLA build (boss-only "Lord/Lady/
+# Sunshine" forms, and Origin/Therian/Sky/Altered ability mismatches).
+PLA_EXCLUDED_FORMS = frozenset({
+    (421, 1),   # Cherrim Sunshine
+    (900, 1),   # Kleavor Lord
+    (549, 2),   # Lilligant Lady
+    (59, 2),    # Arcanine Lord
+    (101, 2),   # Electrode Lord
+    (713, 2),   # Avalugg Lord
+    (641, 1),   # Tornadus Therian
+    (642, 1),   # Thundurus Therian
+    (645, 1),   # Landorus Therian
+    (905, 1),   # Enamorus Therian
+    (487, 0),   # Giratina Altered
+    (492, 1),   # Shaymin Sky
+})
+
+# Legendaries and Mythicals have no Alpha encounter in PLA.
+PLA_ALPHA_LOCKED = frozenset({
+    480, 481, 482, 485, 486, 488,      # lake trio, Heatran, Regigigas, Cresselia
+    641, 642, 645, 905,                # Forces of Nature
+    483, 484, 487, 493,                # Dialga, Palkia, Giratina, Arceus
+    489, 490, 492, 491,                # Phione, Manaphy, Shaymin, Darkrai
+})
+
+# The nine Legends: Arceus balls (PLA has no other balls, and no held items).
+PLA_BALL_IDS = tuple(range(28, 37))

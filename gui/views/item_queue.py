@@ -1,7 +1,6 @@
 import json
 import os
 import random
-from pathlib import Path
 
 import flet as ft
 
@@ -13,13 +12,26 @@ from pokeldn.app.dex_items import (
     DEX_HELD_ITEM_IDS,
     DEX_HELD_ITEM_ORDER,
     DEX_ZA_BALL_IDS,
+    GENDER_DIFF_SPECIES,
+    PLA_BALL_IDS,
     RANDOM_DEX_HELD_ITEM,
 )
-from pokeldn.app.dex_progress import target_units
+from pokeldn.app.dex_progress import pla_dex_entries, target_units
 from pokeldn.app.i18n import t as tr
 from pokeldn.app.paths import DATA
 
 DEX_PROGRESS = DATA / "za-dex-progress.json"
+
+# PKHeX 的形态名在未加载中文语言包时是英文；这里给全图鉴涉及的形态一个中文兜底。
+_FORM_NAMES_ZH = {
+    "Heat": "加热", "Wash": "清洗", "Frost": "结冰", "Fan": "旋转", "Mow": "切割",
+    "Small": "小颗种", "Medium": "中颗种", "Large": "大颗种", "Jumbo": "巨颗种",
+    "Yellow": "黄色", "Orange": "橙色", "Blue": "蓝色", "White": "白色", "Eternal": "永恒",
+    "Heart": "心形造型", "Star": "星形造型", "Diamond": "菱形造型",
+    "Debutante": "淑女造型", "Matron": "贵妇造型", "Dandy": "绅士造型",
+    "La Reine": "女王造型", "Kabuki": "歌舞伎造型", "Pharaoh": "国王造型",
+    "Hisui": "洗翠的样子",
+}
 
 
 class _Toggle(ft.Container):
@@ -87,6 +99,8 @@ class ItemQueue:
 
     def __init__(self, app, game: str, value, on_change):
         self.app, self.game, self.on_change = app, game, on_change
+        self.is_pla = game == "pla"
+        self.progress_path = DATA / f"{game}-dex-progress.json"
         if isinstance(value, dict):
             def number_text(key):
                 raw = value.get(key)
@@ -98,13 +112,15 @@ class ItemQueue:
                 "size": number_text("size"),
                 "size_mode": str(value.get("size_mode") or ""),
                 "six": bool(value.get("six")),
-                "level": "max" if str(value.get("level") or "") in ("max", "100") else "random",
+                "level": ("max" if str(value.get("level") or "") in ("max", "100")
+                          else ("min" if str(value.get("level") or "") == "min" else "random")),
                 "marks": _marks_state(value.get("marks")),
                 "gender": str(value.get("gender") or "male"),
                 "shiny": bool(value.get("shiny")),
                 "ball": int(value.get("ball") or 0) if int(value.get("ball") or 0) > 0 else -1,
+                "single": bool(value.get("single")),
+                "single_count": str(value.get("single_count") or "1").strip() or "1",
                 "gender_diff": bool(value.get("gender_diff")),
-                "multi_form": bool(value.get("multi_form")),
             }
         elif isinstance(value, list):  # old item-trade queue
             state = {
@@ -112,14 +128,19 @@ class ItemQueue:
                 "alpha": "no", "size": "", "six": False, "level": "random",
                 "size_mode": "random",
                 "marks": "random", "gender": "male", "shiny": False, "ball": -1,
-                "gender_diff": False, "multi_form": False,
+                "single": False,
+                "single_count": "1",
+                "gender_diff": False,
             }
         else:
             state = {
                 "item": 0, "next": 1, "alpha": "no", "size": "", "six": False,
                 "size_mode": "random",
                 "level": "random", "marks": "random", "gender": "male", "shiny": False,
-                "ball": -1, "gender_diff": False, "multi_form": False,
+                "ball": -1,
+                "single": False,
+                "single_count": "1",
+                "gender_diff": False,
             }
         if state["alpha"] not in ("yes", "no"):
             state["alpha"] = "no"
@@ -133,56 +154,103 @@ class ItemQueue:
             state["size"] = str(random.randint(0, 255))
         if state["gender"] not in ("male", "female", "random"):
             state["gender"] = "male"
-        if state["item"] != RANDOM_DEX_HELD_ITEM and state["item"] not in DEX_HELD_ITEM_IDS:
+        if self.is_pla:
+            state["item"] = 0
+        elif state["item"] != RANDOM_DEX_HELD_ITEM and state["item"] not in DEX_HELD_ITEM_IDS:
             state["item"] = DEFAULT_DEX_HELD_ITEM
+        count_text = str(state.get("single_count") or "").strip()
+        if not count_text.isdigit():
+            count_text = "1"
+        state["single_count"] = str(max(1, min(999, int(count_text))))
         self.state = state
         self.value = state
         self.entries = []
         try:
-            self.entries = SERVICE.dex(game) or []
-            self.total = len(self.entries) or 364
+            self.entries = pla_dex_entries(SERVICE) if self.is_pla else (SERVICE.dex(game) or [])
+            self.total = len(self.entries) or (242 if self.is_pla else 364)
         except Exception:
             self.entries = []
-            self.total = 364
+            self.total = 242 if self.is_pla else 364
         self._units_cache = {}
         self._form_cache = {}
         self._ratio_cache = {}
         try:
-            self.names = SERVICE.names(game, "held") or []
+            self.names = [] if self.is_pla else (SERVICE.names(game, "held") or [])
         except Exception:
             self.names = []
+        ball_ids = PLA_BALL_IDS if self.is_pla else DEX_ZA_BALL_IDS
         try:
             self.ball_names = [
                 n for n in (SERVICE.names(game, "balls") or [])
-                if int(n.get("id") or 0) in DEX_ZA_BALL_IDS
+                if int(n.get("id") or 0) in ball_ids
             ]
         except Exception:
             self.ball_names = []
-        by_id = {int(n.get("id") or 0): n for n in self.names
-                 if int(n.get("id") or 0) in DEX_HELD_ITEM_IDS}
-        allowed_names = [by_id[i] for i in DEX_HELD_ITEM_ORDER if i in by_id]
-        known = {int(n.get("id") or 0) for n in allowed_names}
-        allowed_names += [n for n in self.names
-                          if int(n.get("id") or 0) in DEX_HELD_ITEM_IDS
-                          and int(n.get("id") or 0) not in known]
-        random_name = tr("pokemon.dex_random", "Random")
-        self.item_names = [{"id": RANDOM_DEX_HELD_ITEM, "name": random_name}] + allowed_names
-        self.picker = NamePicker(app, game, "item", str(state["item"]), self._picked, optional=False,
-                                 names=self.item_names, typeahead=False)
-        self.target_text = t.text("", 13)
-        self.number_field = t.field(hint=tr("pokemon.dex_change_hint", "Enter a number"),
-                                    value="1", digits=True, limit=3, width=120,
-                                    disabled=True)
-        self.number_field.on_change = self._typed
-        self.number_field.on_submit = self._apply
-        self.apply_button = t.button(tr("pokemon.dex_change_apply", "Apply"),
-                                     self._apply, filled=False)
-        self.apply_button.disabled = True
-        self.locked = True
-        self.lock_field = _Toggle(True, self._lock_changed)
-        self.lock_control = ft.Row([
-            t.text(tr("pokemon.dex_lock_edit", "锁定修改"), 12, t.MUTED),
-            self.lock_field,
+        try:
+            self.form_names = {
+                int(n.get("id") or 0): str(n.get("name") or "").strip()
+                for n in (SERVICE.names(game, "forms") or [])
+            }
+        except Exception:
+            self.form_names = {}
+        if self.is_pla:
+            self.item_names = []
+            self.picker = None
+        else:
+            by_id = {int(n.get("id") or 0): n for n in self.names
+                     if int(n.get("id") or 0) in DEX_HELD_ITEM_IDS}
+            allowed_names = [by_id[i] for i in DEX_HELD_ITEM_ORDER if i in by_id]
+            known = {int(n.get("id") or 0) for n in allowed_names}
+            allowed_names += [n for n in self.names
+                              if int(n.get("id") or 0) in DEX_HELD_ITEM_IDS
+                              and int(n.get("id") or 0) not in known]
+            random_name = tr("pokemon.dex_random", "Random")
+            self.item_names = [{"id": RANDOM_DEX_HELD_ITEM, "name": random_name}] + allowed_names
+            self.picker = NamePicker(app, game, "item", str(state["item"]), self._picked,
+                                     optional=False, names=self.item_names, typeahead=False)
+        self.target_text = t.text("", 12 if t.compact else 13, no_wrap=True, max_lines=1)
+        self.counts_text = t.text("", 11, t.MUTED, no_wrap=True, max_lines=1)
+        self.target_box = ft.Column([self.target_text, self.counts_text],
+                                    spacing=0, tight=True)
+        self.dex_field = t.field(hint=tr("pokemon.dex_change_hint", "图鉴号 (1-364)"),
+                                 value="1", digits=True, limit=3, width=120,
+                                 disabled=False)
+        self.dex_field.hint_text = tr("pokemon.dex_change_hint_range", "图鉴号 (1-{n})",
+                                      n=self.total)
+        self.dex_field.on_change = self._typed
+        self.dex_field.on_submit = self._apply
+        self.dex_minus = t.button("◀", lambda e: self._step_dex(-1), expand=True)
+        self.dex_plus = t.button("▶", lambda e: self._step_dex(1), expand=True)
+        self.variant_field = t.field(hint=tr("pokemon.dex_variant_hint", "多形态"),
+                                     value="", digits=True, limit=2, width=120,
+                                     disabled=True)
+        self.variant_field.on_change = self._typed
+        self.variant_field.on_submit = self._apply
+        self.variant_minus = t.button("◀", lambda e: self._step_variant(-1), expand=True)
+        self.variant_plus = t.button("▶", lambda e: self._step_variant(1), expand=True)
+        self.single_field = _Toggle(bool(state.get("single")), self._single_changed)
+        self.single_control = ft.Row([
+            t.text(tr("pokemon.dex_single", "单体循环交换"), 11, t.MUTED),
+            self.single_field,
+        ], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        self.single_count_field = t.field(
+            hint=tr("pokemon.dex_single_count", "次数"),
+            value=state["single_count"], digits=True, limit=3, width=64,
+            on_change=self._single_count_changed)
+        self.single_count_label = t.text(tr("pokemon.dex_single_count", "次数"), 11, t.MUTED)
+        self.single_loop_control = ft.Row([
+            self.single_control, self.single_count_label, self.single_count_field,
+        ], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        self.gender_diff_field = None if self.is_pla else _Toggle(
+            bool(state.get("gender_diff")), self._gender_diff_changed)
+        self.gender_diff_control = None if self.is_pla else ft.Row([
+            t.text(tr("pokemon.dex_gender_diff", "雌雄差异"), 11, t.MUTED),
+            self.gender_diff_field,
+        ], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        self.shiny_field = _Toggle(bool(state.get("shiny")), self._shiny_changed)
+        self.shiny_control = ft.Row([
+            t.text(tr("pokemon.dex_shiny", "Shiny"), 11, t.MUTED),
+            self.shiny_field,
         ], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         self.note = t.text("", 12, t.RED)
         self.alpha_field = t.choice_field(
@@ -202,15 +270,16 @@ class ItemQueue:
             "yes" if state["six"] else "random", self._six_changed)
         self.level_field = t.choice_field(
             [("random", tr("pokemon.dex_random", "Random")),
+             ("min", tr("pokemon.dex_min_level", "Min level")),
              ("max", tr("pokemon.dex_max_level", "Max level"))],
             state["level"], self._option("level"))
         self.mark_buttons = []
         mark_tools = [
-            t.pill_button(tr("pokemon.markings_preset", "预设"), lambda e: self._marks_preset(),
+            t.pill_button(tr("pokemon.markings_preset", "Preset"), lambda e: self._marks_preset(),
                           tr("pokemon.markings_preset_tip", "Settings' default markings")),
-            t.pill_button(tr("pokemon.markings_blue", "全蓝"), lambda e: self._marks_choice("blue")),
-            t.pill_button(tr("pokemon.markings_red", "全红"), lambda e: self._marks_choice("red")),
-            t.pill_button(tr("pokemon.clear_83b12c", "清除"), lambda e: self._marks_choice("none")),
+            t.pill_button(tr("pokemon.markings_blue", "All blue"), lambda e: self._marks_choice("blue")),
+            t.pill_button(tr("pokemon.markings_red", "All red"), lambda e: self._marks_choice("red")),
+            t.pill_button(tr("pokemon.clear_83b12c", "Clear"), lambda e: self._marks_choice("none")),
         ]
         for index, glyph in enumerate(MARKING_GLYPHS):
             self.mark_buttons.append(ft.Container(
@@ -230,31 +299,10 @@ class ItemQueue:
         ]
         self.size_choice_slot = ft.Container(expand=True)
         self._render_size_choice()
-        if t.compact:
-            size_row = ft.Column([
-                ft.Row([self.size_field], spacing=0),
-                self.size_choice_slot,
-            ], spacing=6)
-        else:
-            size_row = ft.Row([self.size_field, self.size_choice_slot], spacing=10,
-                              vertical_alignment=ft.CrossAxisAlignment.CENTER)
-        self.size_control = ft.Column([
-            t.text(tr("pokemon.dex_size", "Size (0-255)"), 12, t.MUTED),
-            size_row,
-        ], spacing=4)
-        self.gender_field = t.choice_field(
-            [("random", tr("pokemon.dex_random", "Random")),
-             ("male", tr("pokemon.dex_male", "Male")),
-             ("female", tr("pokemon.dex_female", "Female"))],
-            state["gender"], self._option("gender"))
-        if state["gender_diff"]:
-            self.gender_field.disabled = True
-        self.shiny_field = t.choice_field(
-            [("no", tr("pokemon.dex_no", "No")),
-             ("yes", tr("pokemon.dex_yes", "Yes"))],
-            "yes" if state["shiny"] else "no", self._shiny_changed)
-        self.gender_diff_field = _Toggle(state["gender_diff"], self._gender_diff_changed)
-        self.multi_form_field = _Toggle(state["multi_form"], self._multi_form_changed)
+        self.size_control = self.size_choice_slot
+        # 与其他字段一样撑满网格单元；不要固定宽度，否则三段按钮比旁边控件窄一截。
+        self.gender_choice_slot = ft.Container()
+        self._render_gender_choice()
         ball_options = [("random", tr("pokemon.dex_random", "Random"))] + [
             (str(n["id"]), n["name"]) for n in self.ball_names
         ]
@@ -264,40 +312,37 @@ class ItemQueue:
         self._ball_icons = icon_choices(getattr(self, "app", None), self.ball_field,
                                         self.ball_names)
         cells = [
-            t.labeled_control(tr("pokemon.dex_gender", "Gender"), self.gender_field, expand=True),
+            t.labeled_control(tr("pokemon.dex_gender", "Gender"), self.gender_choice_slot, expand=True),
             t.labeled_control(tr("pokemon.ball_ae5859", "Ball"), self.ball_field, expand=True),
             t.labeled_control(tr("pokemon.dex_level_toggle", "Level"), self.level_field, expand=True),
             t.labeled_control(tr("pokemon.dex_alpha", "Alpha"), self.alpha_field, expand=True),
             t.labeled_control(tr("pokemon.dex_six", "6V"), self.six_field, expand=True),
-            t.labeled_control(tr("pokemon.dex_shiny", "Shiny"), self.shiny_field, expand=True),
+            t.labeled_control(tr("pokemon.dex_size", "Size (0-255)"), self.size_field, expand=True),
         ]
         self.options = ft.Column([
             t.field_grid(cells, 150, max_columns=3),
             self.size_control,
             self.marks_control,
         ], spacing=10)
-        self.gender_diff_label = t.text("", 12, t.MUTED)
-        self.gender_diff_control = ft.Row([
-            self.gender_diff_label,
-            self.gender_diff_field,
-        ], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
-        self.multi_form_label = t.text("", 12, t.MUTED)
-        self.multi_form_control = ft.Row([
-            self.multi_form_label,
-            self.multi_form_field,
-        ], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
-        self.switch_controls = ft.Row([
-            self.gender_diff_control,
-            self.multi_form_control,
-        ], spacing=16, run_spacing=6, wrap=True,
-           vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        top_row = ft.Row([self.gender_diff_control, self.shiny_control,
+                          self.single_loop_control],
+                         spacing=6, wrap=True,
+                         vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        top_row.controls = [c for c in top_row.controls if c is not None]
         self.control = ft.Column([
-            self.picker.control,
-            self.target_text,
-            ft.Row([self.number_field, self.apply_button, self.lock_control],
-                   spacing=10, run_spacing=6, wrap=True,
-                   vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            self.switch_controls,
+            *([] if self.picker is None else [self.picker.control]),
+            self.target_box,
+            ft.Row([
+                ft.Column([
+                    self.dex_field,
+                    ft.Row([self.dex_minus, self.dex_plus], spacing=6, width=120),
+                ], spacing=6),
+                ft.Column([
+                    self.variant_field,
+                    ft.Row([self.variant_minus, self.variant_plus], spacing=6, width=120),
+                ], spacing=6),
+            ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.START),
+            top_row,
             self.note,
             self.options,
         ], spacing=8)
@@ -414,23 +459,9 @@ class ItemQueue:
         self._paint_marks()
         self.on_change(self.state)
 
-    def _shiny_changed(self, value: str) -> None:
-        self.state["shiny"] = value == "yes"
+    def _shiny_changed(self, ev) -> None:
+        self.state["shiny"] = bool(self.shiny_field.value)
         self.on_change(self.state)
-
-    def _gender_diff_changed(self, ev) -> None:
-        self.state["gender_diff"] = bool(self.gender_diff_field.value)
-        self.gender_field.disabled = self.state["gender_diff"]
-        self.gender_field.update()
-        self.on_change(self.state)
-        self._refresh_lock_state()
-        self._render()
-
-    def _multi_form_changed(self, ev) -> None:
-        self.state["multi_form"] = bool(self.multi_form_field.value)
-        self.on_change(self.state)
-        self._refresh_lock_state()
-        self._render()
 
     def _ball_changed(self, ev) -> None:
         try:
@@ -442,48 +473,140 @@ class ItemQueue:
             self._ball_icons(str(self.state["ball"]) if self.state["ball"] > 0 else "")
         self.on_change(self.state)
 
-    def _units_for(self, data, gender_diff, multi_form, gender_choice):
+    def _gender_ratio_for(self, species, form) -> int:
+        try:
+            return int(SERVICE.gender_ratio(self.game, int(species or 0),
+                                            int(form or 0)))
+        except Exception:
+            return 255
+
+    def _render_gender_choice(self, unit=None) -> None:
+        gender = str(self.state.get("gender") or "male")
+        disabled = False
+        if unit is not None:
+            ratio = self._gender_ratio_for(unit.get("species"), unit.get("form"))
+            if ratio == 0:
+                gender, disabled = "male", True
+            elif ratio == 254:
+                gender, disabled = "female", True
+            elif ratio == 255:
+                gender, disabled = "random", True
+        self.gender_choice_slot.content = t.choice_field(
+            [("random", tr("pokemon.dex_random", "Random")),
+             ("male", tr("pokemon.dex_male", "Male")),
+             ("female", tr("pokemon.dex_female", "Female"))],
+            gender, self._gender_choice_changed,
+            disabled=disabled)
+        self.gender_choice_slot.opacity = 0.45 if disabled else 1.0
+        try:
+            self.gender_choice_slot.update()
+        except Exception:
+            pass
+
+    def _gender_choice_changed(self, value) -> None:
+        self.state["gender"] = value
+        self.on_change(self.state)
+        self._render()
+
+    def _units_for(self, data, gender_choice):
         traded_key = tuple(str(value) for value in (data.get("traded") or []))
-        key = (bool(gender_diff), bool(multi_form), str(gender_choice), traded_key)
+        gender_diff = False if self.is_pla else bool(self.state.get("gender_diff"))
+        key = (self.game, str(gender_choice), traded_key, gender_diff)
         if key not in self._units_cache:
             try:
                 trainer = self.app.settings.trainer(self.game)
             except Exception:
                 trainer = {"ot": "POKELDN", "tid": 0, "sid": 0,
                            "language": 2, "gender": 0}
-            self._units_cache[key] = target_units(
+            self._units_cache[key] = self._annotate(target_units(
                 self.entries, SERVICE, trainer, traded_key,
-                gender_diff=bool(gender_diff), multi_form=bool(multi_form),
+                game=self.game, gender_diff=gender_diff, multi_form=True,
                 gender_choice=str(gender_choice),
-                form_cache=self._form_cache, ratio_cache=self._ratio_cache)
+                form_cache=self._form_cache, ratio_cache=self._ratio_cache))
         return self._units_cache[key]
+
+    def _annotate(self, units):
+        by_dex = {}
+        for unit in units:
+            by_dex.setdefault(int(unit["dex"]), []).append(unit)
+        out = []
+        for unit in units:
+            dex = int(unit["dex"])
+            same = by_dex[dex]
+            ordered = sorted(
+                same,
+                key=lambda u: (0 if not u.get("supplement") else
+                               (1 if u.get("supplement") == "gender" else 2)))
+            if not unit.get("supplement"):
+                variant = 0
+            elif unit.get("supplement") == "multi":
+                variant = 1 + sum(1 for u in ordered[:ordered.index(unit)]
+                                  if u.get("supplement") == "multi")
+            else:
+                variant = 0
+            out.append({**unit, "variant": variant, "kind": unit.get("supplement")})
+        return out
+
+    def _variant_units(self, units, dex):
+        return [u for u in units
+                if int(u["dex"]) == int(dex) and int(u.get("variant", 0)) > 0]
+
+    def _find_unit(self, units, dex, variant):
+        for index, unit in enumerate(units, 1):
+            if int(unit["dex"]) == int(dex) and int(unit.get("variant", 0)) == int(variant):
+                return index, unit
+        return None, None
+
+    def _refresh_variant(self, units, dex):
+        count = len(self._variant_units(units, dex))
+        has = count > 0
+        self.variant_field.disabled = not has
+        self.variant_minus.disabled = not has
+        self.variant_plus.disabled = not has
+        if has:
+            pattern = (f"^[1-{count}]?$" if count <= 9
+                       else r"^(?:[1-9][0-9]?)?$")
+            self.variant_field.input_filter = ft.InputFilter(pattern)
+        else:
+            self.variant_field.input_filter = ft.InputFilter("^$")
+        if (not has or self._variant_number(self.variant_field.value) > count) and self.variant_field.value:
+            self.variant_field.value = ""
+        try:
+            self.variant_field.update()
+            self.variant_minus.update()
+            self.variant_plus.update()
+        except Exception:
+            pass
+        return has
 
     def _progress(self):
         try:
-            data = json.loads(Path(DEX_PROGRESS).read_text(encoding="utf-8"))
+            data = json.loads(self.progress_path.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 data = {}
         except Exception:
             data = {}
-        flags = (bool(self.state.get("gender_diff")),
-                 bool(self.state.get("multi_form")),
-                 str(self.state.get("gender") or "male"))
-        units = self._units_for(data, flags[0], flags[1], flags[2])
+        gender = str(self.state.get("gender") or "male")
+        single = bool(self.state.get("single"))
+        units = self._units_for(data, gender)
         total = len(units) or self.total
         completed = sum(1 for unit in units if unit.get("complete"))
-        done = bool(units) and completed >= total
+        done = bool(units) and completed >= total and not single
         next_unit = None
-        if not done and units:
+        if units and not done:
             try:
                 cursor = int(data.get("next") or self.state.get("next") or 1)
             except (TypeError, ValueError):
                 cursor = 1
             cursor = max(1, min(total, cursor))
-            candidates = [u for index, u in enumerate(units, 1)
-                          if index >= cursor and not u.get("complete")]
-            if not candidates:
-                candidates = [u for u in units if not u.get("complete")]
-            next_unit = candidates[0] if candidates else units[0]
+            if single:
+                next_unit = units[cursor - 1]
+            else:
+                candidates = [u for index, u in enumerate(units, 1)
+                              if index >= cursor and not u.get("complete")]
+                if not candidates:
+                    candidates = [u for u in units if not u.get("complete")]
+                next_unit = candidates[0] if candidates else units[0]
         return data, units, next_unit, completed, total, done
 
     def _dex_name(self, n: int) -> str:
@@ -493,72 +616,165 @@ class ItemQueue:
                 return translate(name)
         return tr("pokemon.dex_unknown", "Pokemon #{n}", n=n)
 
-    def _target_text(self, unit, completed: int, total: int, done: bool) -> str:
-        if done:
-            return tr("pokemon.dex_complete", "Pokedex exchange complete ({total}/{total})",
-                      total=total)
-        if unit is None:
-            return ""
-        n = int(unit["dex"])
-        text = tr("pokemon.dex_change_target", "Next: No.{n:03d} {name}",
-                  n=n, name=self._dex_name(n))
-        if unit.get("supplement"):
-            if unit.get("supplement") == "gender":
-                detail = tr("pokemon.dex_gender_diffs", "Gender difference supplement")
+    def _form_name(self, species, form) -> str:
+        key = (int(species or 0) << 8) | int(form or 0)
+        name = str(self.form_names.get(key) or "").strip()
+        return _FORM_NAMES_ZH.get(name, name)
+
+    def _form_text(self, species, form) -> str:
+        form = int(form or 0)
+        name = self._form_name(species, form)
+        return f"{form}.{name}" if name else str(form)
+
+    def _short_form_name(self, species, form) -> str:
+        name = self._form_name(species, form)
+        if name.endswith("的样子"):
+            name = name[:-3]
+        return name
+
+    def _variant_text(self, unit) -> str:
+        variant = int(unit.get("variant", 0))
+        return str(variant) if variant > 0 else ""
+
+    @staticmethod
+    def _variant_number(text) -> int:
+        digits = ""
+        for ch in str(text or "").strip():
+            if ch.isdigit():
+                digits += ch
             else:
-                detail = tr("pokemon.dex_multi_form", "Multi-form supplement")
-            text = f"{text} · {detail} · form {unit.get('form', 0)}"
-            if unit.get("gender") == 0:
-                text += f" · {tr('pokemon.dex_female', 'Female')}"
-            elif unit.get("gender") == 1:
-                text += f" · {tr('pokemon.dex_male', 'Male')}"
-        return f"{text} ({completed}/{total})"
+                break
+        return int(digits) if digits else 0
+
+    def _gender_code(self, unit) -> int:
+        if int(unit.get("species") or 0) not in GENDER_DIFF_SPECIES:
+            return 0
+        return {"male": 1, "female": 2}.get(str(self.state.get("gender") or "male"), 0)
+
+    def _gender_label(self, unit) -> str:
+        species = int(unit.get("species") or 0)
+        form = int(unit.get("form") or 0)
+        ratio = self._gender_ratio_for(species, form)
+        if ratio == 255:
+            return tr("pokemon.dex_genderless", "无性别")
+        if ratio == 0:
+            return tr("pokemon.dex_male", "Male")
+        if ratio == 254:
+            return tr("pokemon.dex_female", "Female")
+        gender = unit.get("gender")
+        if gender == 0:
+            return tr("pokemon.dex_male", "Male")
+        if gender == 1:
+            return tr("pokemon.dex_female", "Female")
+        choice = str(self.state.get("gender") or "male")
+        if choice == "male":
+            return tr("pokemon.dex_male", "Male")
+        if choice == "female":
+            return tr("pokemon.dex_female", "Female")
+        return tr("pokemon.dex_random", "Random")
+
+    def _counts(self, units) -> dict:
+        counts = {"base": [0, 0], "gender": [0, 0], "multi": [0, 0]}
+        for unit in units:
+            kind = str(unit.get("supplement") or "base")
+            if kind not in counts:
+                kind = "base"
+            counts[kind][1] += 1
+            if unit.get("complete"):
+                counts[kind][0] += 1
+        return {k: (v[0], v[1]) for k, v in counts.items()}
+
+    def _target_lines(self, unit, completed: int, total: int, done: bool, counts=None):
+        counts = counts or {}
+        b = counts.get("base", (0, 0))
+        g = counts.get("gender", (0, 0))
+        m = counts.get("multi", (0, 0))
+        counters = tr("pokemon.dex_counters", "本体 {b}/{B} · 雌雄差异 {g}/{G} · 多形态 {m}/{M}",
+                      b=b[0], B=b[1], g=g[0], G=g[1], m=m[0], M=m[1])
+        if done:
+            return (tr("pokemon.dex_complete", "Pokedex exchange complete ({total}/{total})",
+                       total=total), counters)
+        if unit is None:
+            return ("", counters)
+        n = int(unit["dex"])
+        name = self._dex_name(n)
+        form = int(unit.get("form") or 0)
+        if form:
+            short = self._short_form_name(unit.get("species"), form)
+            if short:
+                name += f"·{short}"
+        gender_label = self._gender_label(unit)
+        if gender_label:
+            name += f"·{gender_label}"
+        text = tr("pokemon.dex_change_target", "Next: No.{n:03d} {name}",
+                  n=n, name=name)
+        return (text, counters)
+
+    def _target_text(self, unit, completed: int, total: int, done: bool, counts=None) -> str:
+        return self._target_lines(unit, completed, total, done, counts)[0]
 
     def _render(self) -> None:
-        data, _units, unit, completed, total, done = self._progress()
-        next_ordinal = next((index for index, item in enumerate(_units, 1) if item is unit), None)
-        self.target_text.value = self._target_text(unit, completed, total, done)
-        gender_units = [item for item in self._units_for(data, True, False, "male")
-                        if item.get("supplement") == "gender"]
-        gender_done = sum(1 for item in gender_units if item.get("complete"))
-        multi_units = [
-            item for item in self._units_for(
-                data, False, True, str(self.state.get("gender") or "male"))
-            if item.get("supplement") == "multi"
-        ]
-        multi_done = sum(1 for item in multi_units if item.get("complete"))
-        self.gender_diff_label.value = (
-            f"{tr('pokemon.dex_gender_diffs', '启用雌雄差异补充')}"
-            f" ({gender_done}/{len(gender_units) or 0})")
-        self.multi_form_label.value = (
-            f"{tr('pokemon.dex_multi_form', '启用多形态补充')}"
-            f" ({multi_done}/{len(multi_units) or 0})")
+        data, units, unit, completed, total, done = self._progress()
+        counts = self._counts(units)
+        self.target_text.value, self.counts_text.value = self._target_lines(
+            unit, completed, total, done, counts)
+        self._render_gender_choice(unit)
         if unit is not None:
-            self.number_field.value = str(next_ordinal or unit["dex"])
+            dex = int(unit["dex"])
+            variant = int(unit.get("variant", 0))
+            self.dex_field.value = str(dex)
+            self.variant_field.value = self._variant_text(unit) if variant else ""
+            self._refresh_variant(units, dex)
         elif done:
-            self.number_field.value = str(total)
+            self.dex_field.value = ""
+            self.variant_field.value = ""
+            self._refresh_variant(units, 0)
         try:
             self.control.update()
         except Exception:
             pass
 
     def _typed(self, ev) -> None:
-        if self.locked:
-            return
+        _data, units, _unit, completed, total, _done = self._progress()
+        counts = self._counts(units)
         try:
-            n = int(self.number_field.value or 0)
+            dex = int(self.dex_field.value or 0)
         except (TypeError, ValueError):
-            n = 0
-        _data, _units, _unit, completed, total, _done = self._progress()
-        if 1 <= n <= total:
-            unit = _units[n - 1] if n <= len(_units) else None
-            self.target_text.value = self._target_text(unit, completed, total, False)
-            self.note.value = ""
+            dex = 0
+        has = self._refresh_variant(units, dex)
+        variant = self._variant_number(self.variant_field.value) if has else 0
+        if not 1 <= dex <= len(self.entries):
+            self.target_text.value = tr(
+                "pokemon.dex_change_invalid_dex", "请输入 1 到 {n} 的图鉴号。",
+                n=len(self.entries))
+            self.counts_text.value = self._target_lines(
+                None, completed, total, False, counts)[1]
+            self._render_gender_choice(None)
         else:
-            self.target_text.value = tr("pokemon.dex_change_invalid",
-                                        "Enter a number from 1 to {total}.", total=total)
-        self.target_text.update()
-        self.note.update()
+            _ordinal, unit = self._find_unit(units, dex, variant)
+            self._render_gender_choice(unit)
+            if unit is None:
+                self.target_text.value = tr(
+                    "pokemon.dex_change_invalid_variant", "请输入 1 到 {n} 的形态序号，留空表示本体。",
+                    n=len(self._variant_units(units, dex)))
+                self.counts_text.value = self._target_lines(
+                    None, completed, total, False, counts)[1]
+            else:
+                self.target_text.value, self.counts_text.value = self._target_lines(
+                    unit, completed, total, False, counts)
+        self.note.value = ""
+        try:
+            self.target_text.update()
+        except Exception:
+            pass
+        try:
+            self.counts_text.update()
+        except Exception:
+            pass
+        try:
+            self.note.update()
+        except Exception:
+            pass
 
     def _picked(self, item) -> None:
         self.note.value = ""
@@ -574,7 +790,7 @@ class ItemQueue:
 
     def _write_progress(self, nxt: int) -> None:
         try:
-            data = json.loads(Path(DEX_PROGRESS).read_text(encoding="utf-8"))
+            data = json.loads(self.progress_path.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 data = {}
         except Exception:
@@ -582,62 +798,93 @@ class ItemQueue:
         data = dict(data)
         data.update({"next": int(nxt), "done": False,
                      "item": int(self.state.get("item") or 0), "total": self.total})
-        tmp = str(DEX_PROGRESS) + ".tmp"
+        tmp = str(self.progress_path) + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(data, fh, ensure_ascii=False)
-        os.replace(tmp, DEX_PROGRESS)
+        os.replace(tmp, self.progress_path)
 
     def _apply(self, ev=None) -> None:
-        if self.locked:
-            return
+        _data, units, _unit, _completed, _total, _done = self._progress()
         try:
-            n = int(self.number_field.value or 0)
+            dex = int(self.dex_field.value or 0)
         except (TypeError, ValueError):
-            n = 0
-        _data, _units, _unit, _completed, total, _done = self._progress()
-        if not 1 <= n <= total:
-            self.note.value = tr("pokemon.dex_change_invalid",
-                                 "Enter a number from 1 to {total}.", total=total)
+            dex = 0
+        if not 1 <= dex <= len(self.entries):
+            self.note.value = tr(
+                "pokemon.dex_change_invalid_dex", "请输入 1 到 {n} 的图鉴号。",
+                n=len(self.entries))
+            self.note.update()
+            return
+        variants = self._variant_units(units, dex)
+        variant = self._variant_number(self.variant_field.value) if variants else 0
+        ordinal, unit = self._find_unit(units, dex, variant)
+        if ordinal is None:
+            self.note.value = tr(
+                "pokemon.dex_change_invalid_variant", "请输入 1 到 {n} 的形态序号，留空表示本体。", n=len(variants))
             self.note.update()
             return
         try:
-            self._write_progress(n)
+            self._write_progress(ordinal)
         except Exception as exc:
             self.note.value = str(exc)
             self.note.update()
             return
-        self.state["next"] = n
+        self.state["next"] = ordinal
         self.note.value = ""
         self.on_change(self.state)
-        self._set_locked(True)
         self._render()
 
-    def _set_locked(self, locked: bool) -> None:
-        self.locked = bool(locked)
-        self.number_field.disabled = self.locked
-        self.apply_button.disabled = self.locked
-        self.lock_field.value = self.locked
+    def _step_dex(self, delta) -> None:
         try:
-            self.number_field.update()
-            self.apply_button.update()
-            self.lock_field.update()
-        except Exception:
-            pass
+            dex = int(self.dex_field.value or 0)
+        except (TypeError, ValueError):
+            dex = 0
+        dex = max(1, min(len(self.entries), dex + delta))
+        self.dex_field.value = str(dex)
+        self.variant_field.value = ""
+        self._apply(None)
 
-    def _lock_changed(self, ev) -> None:
-        self._set_locked(bool(self.lock_field.value))
-        if self.locked:
-            self._render()
-        else:
+    def _step_variant(self, delta) -> None:
+        _data, units, _unit, _c, _t, _d = self._progress()
+        try:
+            dex = int(self.dex_field.value or 0)
+        except (TypeError, ValueError):
+            dex = 0
+        variants = self._variant_units(units, dex)
+        if not variants:
+            return
+        variant = self._variant_number(self.variant_field.value)
+        variant = (variant + (1 if delta > 0 else -1)) % (len(variants) + 1)
+        self.variant_field.value = "" if variant == 0 else str(variant)
+        self._apply(None)
+
+    def _single_changed(self, ev) -> None:
+        enabled = bool(self.single_field.value)
+        self.state["single"] = enabled
+        if enabled:
             try:
-                self.number_field.focus()
+                _data, units, _unit, _c, _t, _d = self._progress()
+                try:
+                    dex = int(self.dex_field.value or 0)
+                except (TypeError, ValueError):
+                    dex = 0
+                variants = self._variant_units(units, dex)
+                variant = self._variant_number(self.variant_field.value) if variants else 0
+                ordinal, _u = self._find_unit(units, dex, variant)
+                if ordinal is not None:
+                    self._write_progress(ordinal)
+                    self.state["next"] = ordinal
             except Exception:
                 pass
+        self.on_change(self.state)
+        self._render()
 
-    def _refresh_lock_state(self) -> None:
-        self.lock_field.set_disabled(False)
-        self.lock_control.opacity = 1.0
-        try:
-            self.lock_control.update()
-        except Exception:
-            pass
+    def _single_count_changed(self, ev) -> None:
+        raw = (ev.control.value or "").strip()
+        self.state["single_count"] = raw
+        self.on_change(self.state)
+
+    def _gender_diff_changed(self, ev) -> None:
+        self.state["gender_diff"] = bool(self.gender_diff_field.value)
+        self.on_change(self.state)
+        self._render()
