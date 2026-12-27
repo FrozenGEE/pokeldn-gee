@@ -963,6 +963,34 @@ def _with_npc_trades(game: Game) -> Game:
 EGG_GAMES = ("frlg", "lgpe", "swsh", "bdsp", "sv")
 
 
+DEX_PREVIEW_GAMES = ("lgpe", "swsh", "bdsp", "sv")
+
+
+def _with_dex_preview(game: Game) -> Game:
+    """Add the Pokedex Trade page (UI preview) to the Switch games that do not have the full tool yet."""
+    if game.key not in DEX_PREVIEW_GAMES:
+        return game
+    if game.key == "bdsp":
+        code_field = Field("--code", tr('catalog.room_password_158a0a', 'Room password'), "code",
+                           default="", help=tr('catalog.eight_digits_empty_for_the_plain_room_235b0d',
+                                               'Eight digits. Empty for the plain room.'))
+    else:
+        code_field = Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code",
+                           default="", help=CODE_HELP)
+    tool = Tool(f"{game.key}-item-host", tr('catalog.item_trade_host', 'Pokedex Trade (Host)'),
+                "bin/dex_preview.py",
+                tr('catalog.item_trade_preview_summary',
+                   'Pokedex Trade page preview for this game (trading is not implemented yet).'),
+                (tr('catalog.item_trade_preview_steps',
+                    'UI preview only: the Pokedex Trade page is shown, but trading is not implemented yet.'),),
+                (Field("--trade-offer", tr('catalog.items_to_offer', 'Held item'), "itemqueue", required=False,
+                       help=tr('catalog.item_trade_help',
+                               'Choose the held item for every Z-A Pokedex Pokemon (optional).')),
+                 code_field, host_seconds("900")),
+                fixed=("--trainer-name", "{ot}"), doc="", activity="item-trade", variant=())
+    return replace(game, tools=game.tools + (tool,))
+
+
 def _with_egg(game: Game) -> Game:
     """Add the Pokemon Egg entry to the games that can breed eggs."""
     if game.key not in EGG_GAMES:
@@ -977,7 +1005,7 @@ def _with_egg(game: Game) -> Game:
     return replace(game, tools=game.tools + (tool,))
 
 
-GAMES = tuple(_with_npc_trades(_with_egg(game)) for game in GAMES)
+GAMES = tuple(_with_npc_trades(_with_egg(_with_dex_preview(game))) for game in GAMES)
 
 
 if preview.enabled():

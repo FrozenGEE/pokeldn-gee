@@ -22,7 +22,7 @@ SAVE_ROOT = Path(__file__).resolve().parents[2] / "saves"
 STAT_KEYS = ("hp", "atk", "def", "spa", "spd", "spe")
 MARK_GLYPHS = ("●", "▲", "■", "♥", "★", "◆")
 GAMES_LIST = ("frlg", "rse", "lgpe", "swsh", "bdsp", "pla", "sv", "za")
-GRID_PAGE_SIZE = 50
+GRID_PAGE_SIZE = 60
 # Master Ball and Cherish Ball must not appear as egg options: they cannot be inherited from parents.
 EGG_BALL_BLACKLIST = frozenset({1, 16})
 

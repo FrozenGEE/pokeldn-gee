@@ -13,7 +13,7 @@ import flet as ft
 from gui import drop, theme as t
 from gui.views.pokemon import NamePicker, pokemon_header
 from gui.views.mods import ModsPanel
-from gui.views.saves import SavePanel
+from gui.views.saves import ACTIONS, SavePanel
 from gui.views.sprites import MINI, SIZE, Icon, Sprite
 from gui.views.widgets import PathField, skeleton
 from gui.localization import SERVICE, error_message, gift_description, translate
@@ -114,8 +114,12 @@ class GiftBuilder:
         self.previews = []
         self.forms = None
         mode = self.value["mode"]
-        modes = t.segmented([(key, translate(label), icon) for key, label, icon in gift_builder.modes(self.game)],
-                            mode, self._mode, wrap=True)
+        offered = gift_builder.modes(self.game, self.tool.key)
+        tabs = [(key, translate(label), icon) for key, label, icon in offered]
+        selected = self.value["save"]["action"] if mode == "save" else mode
+        if self.tool.key == "frlg-save":
+            tabs = [*ACTIONS, *(tab for tab in tabs if tab[0] != "save")]
+        modes = t.segmented(tabs, selected, self._mode, wrap=True)
         if mode == "mod":
             return ModsPanel(self).cards(modes)
         body = {"preset": self.presets, "event": self.events, "build": self.editor, "file": self.file,
@@ -123,16 +127,26 @@ class GiftBuilder:
         self.show_summary()
         if mode == "save":
             summary = ft.Column([self.when, self.effects, self.status], spacing=10)
-            return [*self.note(), t.card(tr('gifts.gift_1a596a', 'Gift'), ft.Column([modes, body], spacing=14)), t.card(tr('gifts.before_you_start_74e492', 'Before you start'), summary), *self.signature()]
-        actions = [self.save_button]
+            title = (tr('catalog.activity_save', 'Your save') if self.tool.key == "frlg-save"
+                     else tr('gifts.gift_1a596a', 'Gift'))
+            return [*self.note(), t.card(title, ft.Column([modes, body], spacing=14)), t.card(tr('gifts.before_you_start_74e492', 'Before you start'), summary), *self.signature()]
+        actions = []
+        if mode in ("preset", "event", "build") and self.tool.key != "frlg-save":
+            actions.append(self.save_button)
         if (mode == "preset" and self.module.PRESET[self.value["preset"]].state is not None
-                and any(m[0] == "build" for m in gift_builder.modes(self.game))):
+                and any(m[0] == "build" for m in gift_builder.modes(self.game, self.tool.key))):
             actions.insert(0, t.secondary_button(tr('gifts.customize_c5276e', 'Customize'), self._customize, "sliders-horizontal"))
         summary = ft.Column([self.when, self.effects, self.status,
                              ft.Row(actions, alignment=ft.MainAxisAlignment.END)], spacing=10)
         head = ft.Column([modes], spacing=14)
-        gift = drop.target(t.card(tr('gifts.gift_1a596a', 'Gift'), ft.Column([head, body], spacing=14)), self._dropped)
-        return [*self.note(), gift, t.card(tr('gifts.before_you_send_c1a8a2', 'Before you send'), summary), *self.signature()]
+        title = (tr('catalog.activity_save', 'Your save') if self.tool.key == "frlg-save"
+                 else tr('gifts.gift_1a596a', 'Gift'))
+        gift = t.card(title, ft.Column([head, body], spacing=14))
+        if self.tool.key.endswith("-gift"):
+            gift = drop.target(gift, self._dropped)
+        summary_title = (tr('gifts.before_you_start_74e492', 'Before you start') if self.tool.key == "frlg-save"
+                         else tr('gifts.before_you_send_c1a8a2', 'Before you send'))
+        return [*self.note(), gift, t.card(summary_title, summary), *self.signature()]
 
     def note(self) -> list[ft.Control]:
         """The wonder card limit sits above the card, before anything is picked."""
@@ -172,13 +186,15 @@ class GiftBuilder:
             self.commit(rebuild=True)
 
     def _mode(self, key) -> None:
+        if key in gift_builder.SAVE_ACTIONS:
+            self.value["save"]["action"], key = key, "save"
         self.value["mode"] = key
         self.commit(rebuild=True)
 
     def presets(self) -> ft.Control:
         """The presets, grouped, with a row of capsules that narrows the list to one group."""
         self._groups: dict[str, list] = {}
-        for preset in self.module.PRESETS:
+        for preset in gift_builder.presets(self.tool.key):
             self._groups.setdefault(preset.group, []).append(preset)
         self._groups = {group: self._groups[group] for group in
                         sorted(self._groups, key=lambda group: GROUP_ORDER.index(group)
@@ -191,7 +207,8 @@ class GiftBuilder:
         self._fill_presets(chosen)
         groups = _chips([("", tr('gifts.all_a52ace', 'All'))] + [(group, group) for group in self._groups],
                         chosen, self._pick_group)
-        return ft.Column([self.item_row(), groups, self._preset_body], spacing=10)
+        head = [self.item_row()] if self.tool.key.endswith("-gift") else []
+        return ft.Column([*head, groups, self._preset_body], spacing=10)
 
     def item_row(self) -> ft.Control:
         """The item every gift hands out, in place of the one its card carries: the same shape as the

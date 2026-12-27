@@ -56,6 +56,8 @@ MARKING_GLYPHS = ("●", "▲", "■", "♥", "★", "◆")   # the game's own m
 
 WIDE = 560   # a picker this wide fits Level, Shiny, Nickname and Build on one row beside the sprite
 
+SPECIES_GRID_PAGE_SIZE = 60   # the species grid shows 60 Pokemon per page
+
 ROW_GAP = SPRITE_SIZE + 2 * EDGE - 2 * t.CONTROL_HEIGHT   # the species and nickname boxes and the gap match the tile
 
 
@@ -121,6 +123,16 @@ class PokemonPicker:
                                  hint=tr('pokemon.loading_species_ef998d', 'Loading species...'), disabled=True)
 
         self.species.trailing_icon = PixelActivity(tr('pokemon.loading_species_90a6a5', 'Loading species'))
+
+        self.species_grid_items: list[tuple[str, str]] = []
+
+        self.species_grid_button = t.icon_button(
+
+            "package", self._open_species_grid,
+
+            tooltip=tr('pokemon.species_grid_choose', 'Choose from a grid'),
+
+            disabled=True)
 
         self.level = t.field(value=str(self.value.get("level") or ""), hint=tr("pokemon.level_auto", "auto"), mono=True, width=90,
 
@@ -188,7 +200,15 @@ class PokemonPicker:
 
             self._show_result()
 
-        species = t.labeled_control(tr('pokemon.species_56205e', 'Species'), self.species.control, expand=True)
+        species_row = ft.Row([
+
+            ft.Container(self.species.control, expand=True),
+
+            self.species_grid_button,
+
+        ], spacing=6, vertical_alignment=ft.CrossAxisAlignment.START)
+
+        species = t.labeled_control(tr('pokemon.species_56205e', 'Species'), species_row, expand=True)
 
         self.egg_row = t.labeled_control(tr('pokemon.egg_born', 'Egg'), ft.Container(
 
@@ -834,11 +854,255 @@ class PokemonPicker:
 
                 self.species.disabled = self.build_button.disabled = False
 
+                self.species_grid_items = sorted(
+
+                    ((str(s["id"]), str(s["name"])) for s in species),
+
+                    key=lambda row: int(row[0]))
+
+                self.species_grid_button.disabled = False
+
                 self.load_variants()
 
             self.control.update()
 
         self.app.ui(show)
+
+    # ------------------------------------------------------------------ species grid dialog
+
+    def _open_species_grid(self, _e=None) -> None:
+
+        if not self.species_grid_items:
+
+            return
+
+        self._grid_query = ""
+
+        self._grid_page = 0
+
+        self._grid_search = t.field(
+
+            hint=tr("egg.search_species", "搜索宝可梦"),
+
+            on_change=self._grid_search_changed,
+
+            expand=True,
+
+        )
+
+        self._grid_info = t.text("", 11, t.MUTED)
+
+        self._grid = ft.GridView(
+
+            expand=True,
+
+            runs_count=3 if t.compact else 6,
+
+            spacing=8,
+
+            run_spacing=8,
+
+            child_aspect_ratio=1.25,
+
+            padding=ft.Padding(2, 2, 2, 6),
+
+        )
+
+        self._grid_page_label = t.text("1/1", 12, t.MUTED)
+
+        self._grid_prev = ft.IconButton(
+
+            icon=ft.Icons.CHEVRON_LEFT,
+
+            icon_color=t.MUTED,
+
+            tooltip="上一页",
+
+            width=36,
+
+            height=36,
+
+            on_click=lambda e: self._grid_move_page(-1),
+
+        )
+
+        self._grid_next = ft.IconButton(
+
+            icon=ft.Icons.CHEVRON_RIGHT,
+
+            icon_color=t.MUTED,
+
+            tooltip="下一页",
+
+            width=36,
+
+            height=36,
+
+            on_click=lambda e: self._grid_move_page(1),
+
+        )
+
+        self._render_grid_page(update=False)
+
+        content = ft.Container(
+
+            ft.Column([
+
+                ft.Row([self._grid_search], spacing=6),
+
+                self._grid_info,
+
+                ft.Row(
+
+                    [self._grid_prev, self._grid_page_label, self._grid_next],
+
+                    alignment=ft.MainAxisAlignment.CENTER,
+
+                    spacing=10,
+
+                ),
+
+                ft.Container(self._grid, expand=True),
+
+            ], spacing=8, tight=True, expand=True),
+
+            width=620,
+
+            height=420 if t.compact else 600,
+
+        )
+
+        self.app.page.show_dialog(t.dialog(
+
+            title=t.text(tr("egg.choose_species", "选择一只宝可梦"), 18),
+
+            content=content,
+
+            actions=[t.button(tr('pokemon.close_dialog', 'Close'), lambda e: self.app.page.pop_dialog(), filled=False)],
+
+        ))
+
+    def _grid_filtered(self) -> list[tuple[str, str]]:
+
+        query = (self._grid_query or "").strip().casefold()
+
+        if not query:
+
+            return self.species_grid_items
+
+        return [
+
+            item for item in self.species_grid_items
+
+            if query in item[0] or query in item[1].casefold()
+
+        ]
+
+    def _grid_tile(self, item: tuple[str, str]) -> ft.Control:
+
+        sid, name = item
+
+        selected = int(self.value.get("species") or 0) == int(sid)
+
+        return ft.Container(
+
+            ft.Column([
+
+                Sprite(self.app, int(sid), False, size=MINI).control,
+
+                t.text(name, 11, t.SOFT, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
+
+                       text_align=ft.TextAlign.CENTER),
+
+            ], spacing=3, tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+
+                alignment=ft.MainAxisAlignment.CENTER),
+
+            padding=6,
+
+            border_radius=12,
+
+            alignment=ft.Alignment.CENTER,
+
+            bgcolor=ft.Colors.with_opacity(0.16, t.BLUE) if selected else t.FIELD,
+
+            border=ft.Border.all(1, t.BLUE if selected else t.BORDER),
+
+            on_click=lambda e, s=sid: self._pick_from_grid(s),
+
+            tooltip=name,
+
+        )
+
+    def _render_grid_page(self, update: bool = True) -> None:
+
+        items = self._grid_filtered()
+
+        pages = max(1, (len(items) + SPECIES_GRID_PAGE_SIZE - 1) // SPECIES_GRID_PAGE_SIZE)
+
+        self._grid_page = max(0, min(self._grid_page, pages - 1))
+
+        start = self._grid_page * SPECIES_GRID_PAGE_SIZE
+
+        page_items = items[start:start + SPECIES_GRID_PAGE_SIZE]
+
+        if page_items:
+
+            self._grid.controls = [self._grid_tile(item) for item in page_items]
+
+        else:
+
+            self._grid.controls = [ft.Container(
+
+                t.text(tr("pokemon.species_grid_none", "没有匹配的宝可梦"), 12, t.MUTED),
+
+                padding=12,
+
+                alignment=ft.Alignment.CENTER,
+
+            )]
+
+        self._grid_info.value = tr("pokemon.species_grid_count", "共 {n} 只宝可梦", n=len(items))
+
+        self._grid_page_label.value = f"{self._grid_page + 1}/{pages}"
+
+        self._grid_prev.disabled = self._grid_page <= 0
+
+        self._grid_next.disabled = self._grid_page >= pages - 1
+
+        if update:
+
+            for control in (self._grid, self._grid_info, self._grid_page_label,
+
+                            self._grid_prev, self._grid_next):
+
+                try:
+
+                    control.update()
+
+                except RuntimeError:
+
+                    pass
+
+    def _grid_search_changed(self, e) -> None:
+
+        self._grid_query = e.control.value or ""
+
+        self._grid_page = 0
+
+        self._render_grid_page()
+
+    def _grid_move_page(self, delta: int) -> None:
+
+        self._grid_page += delta
+
+        self._render_grid_page()
+
+    def _pick_from_grid(self, sid: str) -> None:
+
+        self.app.page.pop_dialog()
+
+        self.species.pick(sid)
 
 
 
@@ -2372,6 +2636,14 @@ class RibbonPanel:
 
             return [r for r in ribbons if not r.get("random_mark")]
 
+        if SERVICE.allow_illegal:
+
+            # With non-legal builds enabled every innate mark can be picked at once; PKHeX's one-of check is
+
+            # skipped for these builds by the panel, so keep the whole set reachable.
+
+            return ribbons
+
         chosen = next((r for r in random if self._on(r, built, picks)), None)
 
         if chosen is None:
@@ -2476,9 +2748,19 @@ class RibbonPanel:
 
         # are not put on wholesale, or the record turns illegal with no way back.
 
-        self._apply({r["id"]: r["legal"] for r in self.shown
+        if SERVICE.allow_illegal and not egg:
 
-                     if r["legal"] and not r.get("fixed") and not r.get("random_mark")})
+            # Allow non-legal builds: include every innate (random) mark the list offers too.
+
+            self._apply({r["id"]: (r["legal"] or r["top"]) for r in self.shown
+
+                         if not r.get("fixed") and (r["legal"] or r.get("random_mark"))})
+
+        else:
+
+            self._apply({r["id"]: r["legal"] for r in self.shown
+
+                         if r["legal"] and not r.get("fixed") and not r.get("random_mark")})
 
 
 
@@ -3369,7 +3651,9 @@ class OfferOptions:
         ball_choice = self._choice("ball", found["balls"], any_label=tr('pokemon.default', 'Default'))
         if fixed_ball is not None:
             ball_choice.disabled = True
-        second = [t.labeled_control(tr('pokemon.ball_ae5859', 'Ball'), ball_choice, expand=True)]
+        frlg_pair = getattr(self.picker, "game", "") == "frlg" and not raid
+        ball_cell = t.labeled_control(tr('pokemon.ball_ae5859', 'Ball'), ball_choice, expand=True)
+        second = [] if frlg_pair else [ball_cell]
 
         # Friendship keeps a row of its own: its label and the Min/Max pills do not fit a half-width cell on
 
@@ -3466,21 +3750,33 @@ class OfferOptions:
 
             first_row = [cell for cell in (alpha_cell, size_cell) if cell is not None]
 
-            second_row = [cell for cell in (weight_cell, friendship_cell) if cell is not None]
+            if frlg_pair:
+
+                pair_row = [ball_cell, friendship_cell]
+
+                second_row = [cell for cell in (weight_cell,) if cell is not None]
+
+            else:
+
+                pair_row = []
+
+                second_row = [cell for cell in (weight_cell, friendship_cell) if cell is not None]
 
             grids = [t.field_grid(first + second, 150, max_columns=3)]
 
             if t.compact:      # a phone's width: Alpha, Size, Weight and Friendship take a row each
 
-                grids += [t.field_grid([cell], 150, max_columns=1) for cell in first_row + second_row]
+                grids += [t.field_grid([cell], 150, max_columns=1) for cell in first_row + pair_row + second_row]
 
-            elif first_row or second_row:
+            else:
 
-                # Two a row on a desktop: Alpha beside Size, then Weight beside Friendship (a game with
+                if pair_row:
 
-                # no Weight pairs Size with Friendship). A phone keeps one a row.
+                    grids.append(t.field_grid(pair_row, 260, max_columns=2))
 
-                grids.append(t.field_grid(first_row + second_row, 260, max_columns=2))
+                if first_row or second_row:
+
+                    grids.append(t.field_grid(first_row + second_row, 260, max_columns=2))
 
         self.moves_box = self._moves(found["move_names"])
 

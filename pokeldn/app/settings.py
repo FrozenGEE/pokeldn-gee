@@ -79,8 +79,8 @@ class Settings:
     # "empty" or "made": what the bank and the builder put in a HOME tracker HOME never issued (docs/gui.md,
     # The bank); pokeldn.pokemon.Service sends it with every request.
     home_tracker: str = "empty"
-    allow_illegal: bool = True    # PKHeX-flagged Pokemon may be built, kept and traded, never put on the GTS
-    bank_illegal: bool = True     # an import keeps a PKHeX-flagged Pokemon in the bank (docs/gui.md, Non-legal Pokemon)
+    allow_illegal: bool = False   # PKHeX-flagged Pokemon may be built, kept and traded, never put on the GTS
+    bank_illegal: bool = False    # an import keeps a PKHeX-flagged Pokemon in the bank (docs/gui.md, Non-legal Pokemon)
     # An illegal build is remade under this trainer instead of the player's own: POKELDN, IDs of all
     # fives (GBA 55555/55555, the Switch titles 055555), English so the name fits, markings all red.
     # Trainer used for generated encounters.

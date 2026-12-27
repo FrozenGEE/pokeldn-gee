@@ -7,6 +7,7 @@ import flet as ft
 from gui import theme as t
 from gui.localization import SERVICE, translate
 from gui.views.pokemon import MARKING_GLYPHS, NamePicker, icon_choices
+from gui.views.sprites import MINI, Sprite
 from pokeldn.app.dex_items import (
     DEFAULT_DEX_HELD_ITEM,
     DEX_HELD_ITEM_IDS,
@@ -21,6 +22,7 @@ from pokeldn.app.i18n import t as tr
 from pokeldn.app.paths import DATA
 
 DEX_PROGRESS = DATA / "za-dex-progress.json"
+DEX_GRID_PAGE_SIZE = 60
 
 # PKHeX 的形态名在未加载中文语言包时是英文；这里给全图鉴涉及的形态一个中文兜底。
 _FORM_NAMES_ZH = {
@@ -100,6 +102,7 @@ class ItemQueue:
     def __init__(self, app, game: str, value, on_change):
         self.app, self.game, self.on_change = app, game, on_change
         self.is_pla = game == "pla"
+        self.is_preview = game not in ("za", "pla")
         self.progress_path = DATA / f"{game}-dex-progress.json"
         if isinstance(value, dict):
             def number_text(key):
@@ -165,12 +168,25 @@ class ItemQueue:
         self.state = state
         self.value = state
         self.entries = []
-        try:
-            self.entries = pla_dex_entries(SERVICE) if self.is_pla else (SERVICE.dex(game) or [])
-            self.total = len(self.entries) or (242 if self.is_pla else 364)
-        except Exception:
-            self.entries = []
-            self.total = 242 if self.is_pla else 364
+        if self.is_preview:
+            try:
+                rows = sorted(SERVICE.species(game), key=lambda row: int(row.get("id") or 0))
+                self.entries = [
+                    {"dex": index, "species": int(row.get("id") or 0), "form": 0,
+                     "name": str(row.get("name") or "")}
+                    for index, row in enumerate(rows, 1)
+                ]
+                self.total = len(self.entries) or 1
+            except Exception:
+                self.entries = []
+                self.total = 1
+        else:
+            try:
+                self.entries = pla_dex_entries(SERVICE) if self.is_pla else (SERVICE.dex(game) or [])
+                self.total = len(self.entries) or (242 if self.is_pla else 364)
+            except Exception:
+                self.entries = []
+                self.total = 242 if self.is_pla else 364
         self._units_cache = {}
         self._form_cache = {}
         self._ratio_cache = {}
@@ -228,6 +244,9 @@ class ItemQueue:
         self.variant_field.on_submit = self._apply
         self.variant_minus = t.button("◀", lambda e: self._step_variant(-1), expand=True)
         self.variant_plus = t.button("▶", lambda e: self._step_variant(1), expand=True)
+        self.variant_grid_button = t.icon_button(
+            "package", self._open_species_grid,
+            tooltip=tr("pokemon.species_grid_choose", "Choose from a grid"))
         self.single_field = _Toggle(bool(state.get("single")), self._single_changed)
         self.single_control = ft.Row([
             t.text(tr("pokemon.dex_single", "单体循环交换"), 11, t.MUTED),
@@ -338,7 +357,10 @@ class ItemQueue:
                     ft.Row([self.dex_minus, self.dex_plus], spacing=6, width=120),
                 ], spacing=6),
                 ft.Column([
-                    self.variant_field,
+                    ft.Row([
+                        self.variant_field,
+                        self.variant_grid_button,
+                    ], spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER),
                     ft.Row([self.variant_minus, self.variant_plus], spacing=6, width=120),
                 ], spacing=6),
             ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.START),
@@ -580,12 +602,15 @@ class ItemQueue:
         return has
 
     def _progress(self):
-        try:
-            data = json.loads(self.progress_path.read_text(encoding="utf-8"))
-            if not isinstance(data, dict):
-                data = {}
-        except Exception:
+        if self.is_preview:
             data = {}
+        else:
+            try:
+                data = json.loads(self.progress_path.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    data = {}
+            except Exception:
+                data = {}
         gender = str(self.state.get("gender") or "male")
         single = bool(self.state.get("single"))
         units = self._units_for(data, gender)
@@ -789,6 +814,8 @@ class ItemQueue:
         self._render()
 
     def _write_progress(self, nxt: int) -> None:
+        if self.is_preview:
+            return
         try:
             data = json.loads(self.progress_path.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
@@ -856,6 +883,176 @@ class ItemQueue:
         variant = self._variant_number(self.variant_field.value)
         variant = (variant + (1 if delta > 0 else -1)) % (len(variants) + 1)
         self.variant_field.value = "" if variant == 0 else str(variant)
+        self._apply(None)
+
+    # ---------------------------------------------------------------- species grid dialog
+
+    def _grid_units(self):
+        _data, units, next_unit, _completed, _total, _done = self._progress()
+        items = []
+        for unit in units:
+            if str(unit.get("supplement") or "") == "gender":
+                continue
+            dex = int(unit.get("dex") or 0)
+            variant = int(unit.get("variant") or 0)
+            species = int(unit.get("species") or 0)
+            form = int(unit.get("form") or 0)
+            name = self._dex_name(dex)
+            if form:
+                short = self._short_form_name(species, form)
+                if short:
+                    name = f"{name}·{short}"
+            items.append({
+                "key": f"{dex}:{variant}",
+                "dex": dex,
+                "variant": variant,
+                "species": species,
+                "form": form,
+                "name": name,
+            })
+        selected = None
+        if next_unit is not None and str(next_unit.get("supplement") or "") != "gender":
+            key = f"{int(next_unit.get('dex') or 0)}:{int(next_unit.get('variant') or 0)}"
+            if any(item["key"] == key for item in items):
+                selected = key
+        return items, selected
+
+    def _open_species_grid(self, _e=None) -> None:
+        self._grid_items, self._grid_selected = self._grid_units()
+        self._grid_query = ""
+        self._grid_page = 0
+        self._grid_search = t.field(
+            hint=tr("egg.search_species", "搜索宝可梦"),
+            on_change=self._grid_search_changed,
+            expand=True,
+        )
+        self._grid_info = t.text("", 11, t.MUTED)
+        self._grid = ft.GridView(
+            expand=True,
+            runs_count=3 if t.compact else 6,
+            spacing=8,
+            run_spacing=8,
+            child_aspect_ratio=1.25,
+            padding=ft.Padding(2, 2, 2, 6),
+        )
+        self._grid_page_label = t.text("1/1", 12, t.MUTED)
+        self._grid_prev = ft.IconButton(
+            icon=ft.Icons.CHEVRON_LEFT,
+            icon_color=t.MUTED,
+            tooltip="上一页",
+            width=36,
+            height=36,
+            on_click=lambda e: self._grid_move_page(-1),
+        )
+        self._grid_next = ft.IconButton(
+            icon=ft.Icons.CHEVRON_RIGHT,
+            icon_color=t.MUTED,
+            tooltip="下一页",
+            width=36,
+            height=36,
+            on_click=lambda e: self._grid_move_page(1),
+        )
+        self._render_grid_page(update=False)
+        content = ft.Container(
+            ft.Column([
+                ft.Row([self._grid_search], spacing=6),
+                self._grid_info,
+                ft.Row(
+                    [self._grid_prev, self._grid_page_label, self._grid_next],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    spacing=10,
+                ),
+                ft.Container(self._grid, expand=True),
+            ], spacing=8, tight=True, expand=True),
+            width=620,
+            height=420 if t.compact else 600,
+        )
+        self.app.page.show_dialog(t.dialog(
+            title=t.text(tr("egg.choose_species", "选择一只宝可梦"), 18),
+            content=content,
+            actions=[
+                t.secondary_button(tr("pokemon.close_dialog", "Close"),
+                                   lambda e: self.app.page.pop_dialog()),
+                t.button(tr("pokemon.dex_grid_apply", "Apply"), self._grid_confirm),
+            ],
+        ))
+
+    def _grid_filtered(self):
+        query = (self._grid_query or "").strip().casefold()
+        if not query:
+            return self._grid_items
+        out = []
+        for item in self._grid_items:
+            hay = f"{item['dex']} {item['name']} {item['variant']}".casefold()
+            if query in hay:
+                out.append(item)
+        return out
+
+    def _grid_tile(self, item):
+        selected = self._grid_selected == item["key"]
+        return ft.Container(
+            ft.Column([
+                Sprite(self.app, int(item["species"]), False, size=MINI,
+                       form=int(item["form"])).control,
+                t.text(item["name"], 11, t.SOFT, max_lines=1,
+                       overflow=ft.TextOverflow.ELLIPSIS, text_align=ft.TextAlign.CENTER),
+            ], spacing=3, tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                alignment=ft.MainAxisAlignment.CENTER),
+            padding=6,
+            border_radius=12,
+            alignment=ft.Alignment.CENTER,
+            bgcolor=ft.Colors.with_opacity(0.16, t.BLUE) if selected else t.FIELD,
+            border=ft.Border.all(1, t.BLUE if selected else t.BORDER),
+            on_click=lambda e, key=item["key"]: self._grid_select(key),
+            tooltip=f"No.{item['dex']:03d} {item['name']}",
+        )
+
+    def _render_grid_page(self, update: bool = True) -> None:
+        items = self._grid_filtered()
+        pages = max(1, (len(items) + DEX_GRID_PAGE_SIZE - 1) // DEX_GRID_PAGE_SIZE)
+        self._grid_page = max(0, min(self._grid_page, pages - 1))
+        start = self._grid_page * DEX_GRID_PAGE_SIZE
+        page_items = items[start:start + DEX_GRID_PAGE_SIZE]
+        if page_items:
+            self._grid.controls = [self._grid_tile(item) for item in page_items]
+        else:
+            self._grid.controls = [ft.Container(
+                t.text(tr("pokemon.species_grid_none", "没有匹配的宝可梦"), 12, t.MUTED),
+                padding=12,
+                alignment=ft.Alignment.CENTER,
+            )]
+        self._grid_info.value = tr("pokemon.species_grid_count", "共 {n} 只宝可梦", n=len(items))
+        self._grid_page_label.value = f"{self._grid_page + 1}/{pages}"
+        self._grid_prev.disabled = self._grid_page <= 0
+        self._grid_next.disabled = self._grid_page >= pages - 1
+        if update:
+            for control in (self._grid, self._grid_info, self._grid_page_label,
+                            self._grid_prev, self._grid_next):
+                try:
+                    control.update()
+                except RuntimeError:
+                    pass
+
+    def _grid_search_changed(self, e) -> None:
+        self._grid_query = e.control.value or ""
+        self._grid_page = 0
+        self._render_grid_page()
+
+    def _grid_move_page(self, delta: int) -> None:
+        self._grid_page += delta
+        self._render_grid_page()
+
+    def _grid_select(self, key: str) -> None:
+        self._grid_selected = key
+        self._render_grid_page()
+
+    def _grid_confirm(self, _e=None) -> None:
+        if not self._grid_selected:
+            return
+        dex_text, _, variant_text = self._grid_selected.partition(":")
+        self.app.page.pop_dialog()
+        self.dex_field.value = dex_text
+        self.variant_field.value = variant_text if int(variant_text or 0) > 0 else ""
         self._apply(None)
 
     def _single_changed(self, ev) -> None:

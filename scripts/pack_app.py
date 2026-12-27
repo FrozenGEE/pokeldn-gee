@@ -5,6 +5,7 @@ import os
 import importlib.util
 import platform
 import plistlib
+import re
 import shutil
 import tempfile
 import subprocess
@@ -211,7 +212,8 @@ def main() -> int:
         args = [sys.executable, str(ROOT / "scripts/pack_flet.py"), "pack", str(ROOT / "gui" / "main.py"),
                 "--name", "pokeldn", "-y",
                 "--distpath", str(ROOT / "dist"), "--product-name", "pokeldn",
-                "--product-version", __version__, "--file-version", f"{__version__}.0",
+                "--product-version", __version__, "--file-version",
+                f"{re.sub(r'[^0-9.]', '', __version__)}.0",
                 "--bundle-id", APP_ID, "--add-data",
                 *[f"{src}{os.pathsep}{dest}" for src, dest in data]]
         if sys.platform in ("darwin", "win32"):
