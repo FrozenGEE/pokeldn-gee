@@ -742,9 +742,9 @@ class Kanto3DHostApplication(MysteryGiftHostApplication):
         from pokeldn.frlg.gift import kanto3d_transfer
         return kanto3d_transfer.Kanto3DTransferServer
 
-    def __init__(self, config, *, payload, **kwargs):
+    def __init__(self, config, *, payload, options=(), **kwargs):
         super().__init__(config, **kwargs)
-        self.payload = payload
+        self.payload, self.mod_options = payload, options
 
     def _build_plan(self):
         return None
@@ -755,7 +755,7 @@ class Kanto3DHostApplication(MysteryGiftHostApplication):
 
     def _build_engine(self, link_player, timing):
         server = self._server_class()(
-            self.payload, progress=self._progress, log=self.log,
+            self.payload, **({"options": self.mod_options} if self.mod_options else {}), progress=self._progress, log=self.log,
             expect_console=getattr(self.config, "expect_console", None))
         return HostMysteryGiftEngine(server=server, link_player=link_player,
                                      trust_pia=self.config.trust_pia, timing=timing, log=self.log)
@@ -821,18 +821,18 @@ class ModHostApplication(Kanto3DHostApplication):
 
     def __init__(self, config, *, mod, options=None, **kwargs):
         super().__init__(config, payload=mod.program, **kwargs)
-        self.options = options or {}
+        self.mod_options = options or {}
         self.mod, self.NAME, self.place = mod, mod.manifest.name, mod.manifest.place
         self.READY = f"{self.NAME} is on! Talk to MOM in Pallet Town to turn it off or on again."
 
     def _server_class(self):
         from pokeldn.frlg.mods import transfer
-        return lambda _, **kwargs: transfer.server(self.mod, **({"options": self.options} if self.options else {}), **kwargs)
+        return lambda _, **kwargs: transfer.server(self.mod, **kwargs)
 
     def _log_identity(self, link_player):
         self.info(f"{self.NAME} {self.mod.manifest.version}: {len(self.payload)} bytes; trigger: {self.place}.")
-        if changed := [f"{o.label}: {o.show(o.read(self.options[o.key]))}" for o in self.mod.manifest.options
-                       if o.key in self.options]:
+        if changed := [f"{o.label}: {o.show(o.read(self.mod_options[o.key]))}" for o in self.mod.manifest.options
+                       if o.key in self.mod_options]:
             self.info("Options: " + ", ".join(changed) + ".")
         _log_advertised_activity(self)
 
@@ -844,7 +844,7 @@ class RomModHostApplication(DoomHostApplication):
 
     def __init__(self, config, *, mod, **kwargs):
         super().__init__(config, image=mod.program, **kwargs)
-        self.options = {}
+        self.mod_options = {}
         self.mod, self.NAME, self.place = mod, mod.manifest.name, mod.manifest.place
         self.READY = f"{self.NAME} is loaded! Talk to MOM in Pallet Town to start it."
 

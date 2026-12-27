@@ -125,8 +125,8 @@ def build_parser(file_config=None, *, shared_path=None, local_path=None):
     payload_group.add_argument(
         "--mod", metavar="MOD",
         help=("send a mod: a .pokemod file, or one of the bundled doom, linux, kanto-3d, roaming-pokemon, "
-              "minecraft, bad-apple, quality-of-life, nuzlocke, randomizer, kanto-night and "
-              "pocket-nurse. A small mod goes beside those the console already holds [docs/frlg_mods.md]"))
+              "minecraft, bad-apple, quality-of-life, nuzlocke, randomizer, kanto-night, "
+              "pocket-nurse and survivors. A small mod goes beside those the console already holds [docs/frlg_mods.md]"))
     parser.add_argument(
         "--mod-options", metavar="KEY=VALUE,...", default="",
         help="what a --mod is set to, over its defaults, as in rate=x2,run=off")
@@ -1075,13 +1075,14 @@ def _mod(args):
     from pokeldn.frlg.mods import library, manifest
     mod = library.find(args.mod)
     options = manifest.options_of(args.mod_options)
-    manifest.choose(mod.manifest.options, options)
+    chosen = manifest.choose(mod.manifest.options, options)
     if mod.manifest.kind == manifest.RESIDENT:
         return ModHostApplication, {"mod": mod, "options": options}
     if mod.manifest.kind == manifest.ROM:
         return RomModHostApplication, {"mod": mod}
     args.bad_apple, args.kanto3d = "hq", "default"
-    return PROGRAMS[mod.manifest.program.replace("-", "_")](args)
+    application, what = PROGRAMS[mod.manifest.program.replace("-", "_")](args)
+    return application, {**what, "options": chosen} if chosen else what
 
 
 # The flags that send a program instead of a gift: each gives the application and what it is made with.

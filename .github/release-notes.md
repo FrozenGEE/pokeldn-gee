@@ -5,17 +5,12 @@ through an ESP32 radio connected by USB. Nothing is installed on the console.
 
 ## What is new
 
-- **Safer plugins**: a running plugin can no longer change another plugin, add files that start with your
-  computer, or replace pokeldn's settings or update. The install screen spots more hidden code and names
-  the sign-in and autostart files a plugin mentions.
-- **Plugin sources**: a plugin from the built-in source installs only if its author's key signed it.
-- **Safer mods**: a FireRed/LeafGreen mod that seems to write to the save memory itself shows a red warning, and an
-  update by another author says so.
-- **Mods page**: the list is more compact.
-- **Poke Ball icons** are redrawn for FireRed/LeafGreen, Ruby/Sapphire/Emerald, Sword/Shield, Brilliant
-  Diamond/Shining Pearl and Scarlet/Violet.
+- **Shiny chain**, an option of the Roaming Pokemon and Quality of Life mods: beat or catch the same species again and
+  again to meet it shiny more often, up to 1 time in 64. L shows the chain.
+- **No wild Pokemon**, an option of the Kanto 3D and Minecraft mods: nothing attacks while you look around or build.
+- **Roaming Pokemon and Kanto 3D** no longer switch off the small mods sent before them, such as Nuzlocke or Randomizer.
 
-These checks are not a sandbox. Install only plugins and mods you trust.
+The new options are off until you turn them on, on the Mods page. Back up your save (Your save) before you send a mod.
 
 The radio firmware stays at 1.16.0 and the controller firmware at 1.3.0.
 

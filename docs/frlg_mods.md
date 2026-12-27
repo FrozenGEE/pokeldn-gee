@@ -8,7 +8,7 @@ nav_order: 3
 A mod is a program that runs inside FireRed or LeafGreen on the Switch. The app's **Mods** page sends
 the ones that come with it (DOOM, Linux, Kanto 3D, [Roaming Pokemon](frlg_gift.md#roaming-pokemon),
 [Minecraft](frlg_gift.md#minecraft), Bad Apple!!, [Quality of Life](#quality-of-life), [Nuzlocke](#nuzlocke),
-[Randomizer](#randomizer), Kanto by Night, Pocket Nurse) and any `.pokemod` file. Plugins extend the app ([Plugins](plugins.md)); mods run in the game.
+[Randomizer](#randomizer), [Survivors](#survivors), Kanto by Night, Pocket Nurse) and any `.pokemod` file. Plugins extend the app ([Plugins](plugins.md)); mods run in the game.
 
 ## Use a mod
 
@@ -35,8 +35,17 @@ Eight small mods can be on the console at once. Some larger ones share the same 
 |---|---|---|---|---|---|---|---|
 | ROM blocks | `0x718` to `0x7F7` | `0x800` to `0x9D9` | `0x9DA` to `0xBFF` | `0xF40` to `0xF6F` | `0xF80` to `0xF81` | `0xF90` to `0xFFF` | from `0xF40` |
 
-Kanto 3D, Roaming Pokemon and Minecraft each start from the V-blank, one at a time: the last one sent works. Minecraft keeps
-its world in the small mods' memory (`0x0203F780`): close the game between Minecraft and a small mod.
+Kanto 3D, Roaming Pokemon and Minecraft each start from the V-blank, one at a time: the last one sent works. The first two
+go with the small mods, in any order. Minecraft keeps its world in the small mods' memory (`0x0203F780`): close the game
+between Minecraft and a small mod.
+
+A tweak or a boost takes the place of Kanto 3D, Roaming Pokemon or Minecraft. What pairs with them is an option of the mod,
+off by default:
+
+| Mod | Option |
+|---|---|
+| Roaming Pokemon | [Shiny chain](frlg_gift.md#roaming-pokemon) |
+| Kanto 3D, Minecraft | No wild Pokemon |
 
 A homebrew ROM takes `0x718` to `0xBFF`, so it goes with neither small mods, Linux nor DOOM. A Wonder Card whose menu
 keeps its script at `0x0203F768` uses the small mods' memory and cannot be used with them. A boost sent after a small
@@ -54,6 +63,7 @@ Each change has its own switch.
 | Poison stops at 1 HP | on the map |
 | PC boxes anywhere | R or L on the map |
 | Instant text | |
+| Shiny chain | off by default. A win adds 1, a catch 2; another species starts again, one that flees ends it. That species is then shiny 1 time in 1024 to 1 in 64 (chain of 30). L shows the chain, or R when L opens the PC. Not Unown |
 | Show how effective a move is | beside its type; it leaves out abilities |
 | Stat changes and weather | SELECT in the battle menu, once for each Pokémon and once for the weather |
 | EXP for catching | what a win would give |
@@ -107,6 +117,55 @@ moves; its stats follow the new numbers when they are next worked out.
 
 Turning the mod off at Mom puts the game's own tables back.
 
+## Survivors
+
+A game of its own inside FireRed and LeafGreen, after Vampire Survivors: the first Pokémon of the party against waves of
+wild ones, for ten minutes, then a boss. L and R together on the map open it (an option: L and SELECT, or no buttons), and so
+does the answer YES to its question. The Pokémon's level, stats and type set how it starts and its first move; nothing
+happens to it or to the party.
+
+| | |
+|---|---|
+| D-Pad | move; the moves fire by themselves |
+| A or B | dash through the foes |
+| START | pause, the build, give up |
+| SELECT | other cards at a level up |
+
+- **Level up**: three or four cards, a new move, a held item or a better level of one. Rarer ones give more. Four moves and
+  four items at most.
+- **Evolve**: a move at level 8 evolves in the next ball opened, if its item is held.
+- **On the ground**: Poké Balls (the first is free, each costs more coins), shrines (stand in one for a bonus, call strong
+  foes, or trade tougher foes for more coins), berries, magnets that call every gem. An arrow points to the nearest.
+- **Bosses**: at 2:30, 5:00 and 7:30, and the last at 10:00. Once it is beaten, stop there or go on against tougher and
+  tougher foes.
+
+| move | evolves with | into |
+|---|---|---|
+| EMBER | CHARCOAL | FIRE BLAST |
+| RAZOR LEAF | QUICK CLAW | PETAL DANCE |
+| BUBBLE | MYSTIC WATER | SURF |
+| THUNDERSHOCK | MAGNET | THUNDER |
+| ROLLOUT | HARD STONE | ANCIENTPOWER |
+| SMOG | LEFTOVERS | TOXIC |
+| BONEMERANG | CARBOS | BONE RUSH |
+| PSYWAVE | SCOPE LENS | SHADOW BALL |
+
+Clearing a place opens the next and gives an item once:
+
+| place | last boss | item |
+|---|---|---|
+| Route 1 | SNORLAX | RARE CANDY |
+| Mt. Moon | ONIX | MOON STONE |
+| Pokémon Tower | GENGAR | LEFTOVERS |
+| Seafoam Islands | ARTICUNO | PP MAX |
+| Cerulean Cave | MEWTWO | MASTER BALL |
+
+A run also pays up to $5000. The option **Items and money for your game** turns the items and the money off. The coins of a
+run buy upgrades for good, and SELECT gives them all back.
+
+Coins, upgrades, best times and cleared places are in the save: 40 bytes at `0x3AAC` of SaveBlock1, which the game never
+uses. They are kept once the player saves in the game. The pictures and the music are the cartridge's own.
+
 ## Make a mod
 
 **Make a mod** writes a folder in `Mods/Projects` with a mod that works: `mod.toml`, `mod.c` and `pokeldn.h`. Change
@@ -123,7 +182,7 @@ Building needs the GNU Arm tools ([Console code](gifts.md#desktop-app)) and eith
 An assistant connected to the app can write and build a mod too ([AI assistants](ai_assistants.md)).
 
 `examples/mods` holds the sources of the small mods that come with the app: `nurse` is the shortest, `night` changes
-colours, `qol`, `nuzlocke` and `randomizer` use options and hooks. A mod of your own needs another `id`: the ones that come with the app are taken.
+colours, `qol`, `nuzlocke` and `randomizer` use options and hooks, `survivors` takes the whole screen for a game of its own. A mod of your own needs another `id`: the ones that come with the app are taken.
 
 ### mod.c
 
@@ -147,6 +206,8 @@ void mod_frame(void) {                  /* every frame */
 
 - `mod_frame` runs in the game's V-blank interrupt, after the game's own work. Keep it to a few thousand instructions.
 - `mod_talk(u32 yes)` is optional: it runs once the player has answered the mod's question.
+- A mod that draws many sprites puts those that matter first in OAM: a line of the screen has room for about 1210 pixels of
+  them, and the last ones vanish on it ([the rule](frlg_rom.md)).
 - `game->` holds the game's functions and addresses for the cartridge the mod is sent to. One build serves all twelve.
 - No global variable can change. `STATE(struct ...)` gives 100 bytes, zeroed when the game starts, and 128 more for each
   further 112 KiB of code. The save moves in memory: read `*game->save1` again each time.

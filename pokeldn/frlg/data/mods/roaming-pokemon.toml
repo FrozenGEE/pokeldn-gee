@@ -8,6 +8,7 @@ description = "In the grass, caves and water, each with the species, level and n
 icon = "leaf"
 color = "teal"
 minutes = 2
+screenshots = ["roaming-pokemon-1.png", "roaming-pokemon-2.png", "roaming-pokemon-3.png"]
 controls = [
     { press = "Walk into one", does = "Battle it" },
     { press = "A", does = "Battle the one in front of you" },
@@ -16,3 +17,9 @@ controls = [
 [program]
 kind = "builtin"
 file = "roamers"
+
+[[options]]
+key = "chain"
+label = "Shiny chain"
+help = "Beat or catch the same species again and again to see it shiny more often. L shows the chain"
+default = false

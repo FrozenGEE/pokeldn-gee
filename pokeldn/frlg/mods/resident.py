@@ -22,6 +22,8 @@ MAGIC = b"PKMD"
 GAME_OFFSET, OPTIONS_OFFSET, OFF_OFFSET, HOOK_OFFSET, CODE_OFFSET = 0x20, 0x240, 0x27C, 0x280, 0x400
 HOOK_DEST = 0x03002980                  # IWRAM past the game's IntrMain, before the other hooks' place
 HOOK_ROOM = 0x03002B00 - HOOK_DEST
+HOOK_ENTRY = HOOK_DEST + STUBS["mod-hook"][2]["hook"] | 1
+HOOK_ORIGINAL = HOOK_DEST + STUBS["mod-hook"][2]["p_original"]
 FILE_MAGIC = b"PKMOD\x02\0\0"
 FILE_HEADER = "<8s5I"                   # magic, code bytes, mod_frame, mod_talk, the list of hooks (0: none), relocations
 
@@ -43,6 +45,8 @@ GAME_VARIABLES = (
     "species_info", "learnsets", "evolutions", "battle_moves", "exp_tables", "type_chart", "trades", "trainers",
     "species_names", "battle_busy", "shared_exp", "battle_controllers", "battle_outcome", "bag_again",
 )
+
+GAME_PICTURES = ("front_pics", "mon_palettes", "item_icons", "effect_pics", "effect_palettes")
 
 
 def slot_block(slot):
@@ -86,14 +90,16 @@ def game_table(build):
         ("cartridge", int.from_bytes(build.game_code.encode(), "little")),
         ("rom_write", hooks.rom_write_address()), *((name, ADDRESSES[build.game_code][name] | 1) for name in GAME_FUNCTIONS),
         *((name, ADDRESSES[build.game_code][name]) for name in GAME_VARIABLES), ("wild_headers", more["wild_headers"]),
+        ("mon_icon", build.get_mon_icon | 1), ("icon_palettes", build.mon_icon_palettes),
+        ("icon_palette_of", build.mon_icon_pal_indices),
+        *((name, ADDRESSES[build.game_code][name]) for name in GAME_PICTURES),
     )
 
 
 def hook(build):
     """asm/field/mod-hook.s for `build`."""
-    symbols = STUBS["mod-hook"][2]
     blob = native_script.stub(
-        "mod-hook", table=build.intr_vblank, entry=HOOK_DEST + symbols["hook"] | 1, dest=HOOK_DEST,
+        "mod-hook", table=build.intr_vblank, entry=HOOK_ENTRY, dest=HOOK_DEST,
         length=len(STUBS["mod-hook"][0]), original=build.vblank_intr | 1, gmain=build.gmain,
         var_get=build.callable_function("VarGet") | 1, first=slot_base(0), stride=SLOT_BLOCKS * BLOCK,
         rom_write=hooks.rom_write_address())
