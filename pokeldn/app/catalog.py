@@ -977,6 +977,116 @@ def _with_dex_preview(game: Game) -> Game:
     else:
         code_field = Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code",
                            default="", help=CODE_HELP)
+    if game.key == "sv":
+        host = next(t for t in game.tools if t.key == "sv-host")
+        base = [x for x in host.fixed if x not in ("--seconds", "900",
+                                                    "--offer-out", "{received}/sv-{stamp}.pk9")]
+        fixed = tuple(base) + ("--trade-dex", "--dex-ot", "{ot}", "--dex-tid", "{tid}",
+                               "--dex-sid", "{sid}", "--dex-language", "{language}",
+                               "--dex-gender", "{gender}",
+                               "--dex-progress", "{data}/sv-dex-progress.json",
+                               "--offer-out", "{received}/sv-dex-{stamp}.pk9")
+        tool = Tool("sv-item-host", tr('catalog.item_trade_host', 'Pokedex Trade (Host)'),
+                    "bin/sv_host.py",
+                    tr('catalog.sv_item_trade_host_help',
+                       'Trade one legal Paldea Pokedex Pokemon per trade, in national order. '
+                       'Progress is remembered.'),
+                    (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'), SV_SEARCH,
+                     tr('catalog.sv_item_trade_repeat',
+                        'Offer and confirm; the host continues through the Pokedex and stops after '
+                        'the last Dex number.')),
+                    (Field("--trade-offer", tr('catalog.items_to_offer', 'Held item'), "itemqueue",
+                           required=False,
+                           help=tr('catalog.sv_item_trade_help',
+                                   'Choose the held item for every Paldea Pokedex Pokemon (optional).')),
+                     Field("--code", tr('catalog.link_code_cc04a1', 'Link Code'), "code",
+                           help=tr('catalog.empty_hosts_a_search_with_no_code_6d9fdd',
+                                   'Empty hosts a search with no code.'),
+                           unset=("--game-data",
+                                  "000000000000000000000000000000000000000000000000000000000000000000648cf400000000")),
+                     host_seconds("900")),
+                    fixed=fixed, doc="sv.md", activity="item-trade", variant=())
+        return replace(game, tools=game.tools + (tool,))
+    if game.key == "swsh":
+        host = next(t for t in game.tools if t.key == "swsh-host")
+        fixed = tuple(host.fixed) + ("--trade-dex", "--dex-ot", "{ot}", "--dex-tid", "{tid}",
+                                     "--dex-sid", "{sid}", "--dex-language", "{language}",
+                                     "--dex-gender", "{gender}",
+                                     "--dex-progress", "{data}/swsh-dex-progress.json")
+        tool = Tool("swsh-item-host", tr('catalog.item_trade_host', 'Pokedex Trade (Host)'),
+                    "bin/swsh_host.py",
+                    tr('catalog.swsh_item_trade_host_help',
+                       'Trade one legal Galar Pokedex Pokemon per trade, in national order. '
+                       'Progress is remembered.'),
+                    (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'),
+                     tr('catalog.y_comm_link_trade_local_communication_press_a_on_both_m_19fa15',
+                        'Y-Comm, Link Trade, local communication; press A on both messages, '
+                        'then wait in the overworld.'),
+                     tr('catalog.swsh_item_trade_repeat',
+                        'Choose a Pokemon and confirm; the host continues through the Pokedex and '
+                        'stops after the last Dex number.')),
+                    (Field("--trade-offer", tr('catalog.items_to_offer', 'Held item'), "itemqueue",
+                           required=False,
+                           help=tr('catalog.swsh_item_trade_help',
+                                   'Choose the held item for every Galar Pokedex Pokemon (optional).')),
+                     Field("--code", tr('catalog.link_code_cc04a1', 'Link Code'), "code",
+                           help=tr('catalog.eight_digits_empty_for_a_plain_trade_adde63',
+                                   'Eight digits. Empty for a plain trade.')),
+                     host_seconds("900")),
+                    fixed=fixed, doc="swsh_trade.md", activity="item-trade", variant=())
+        return replace(game, tools=game.tools + (tool,))
+    if game.key == "bdsp":
+        host = next(t for t in game.tools if t.key == "bdsp-host")
+        fixed = tuple(host.fixed) + ("--trade-dex", "--dex-ot", "{ot}", "--dex-tid", "{tid}",
+                                     "--dex-sid", "{sid}", "--dex-language", "{language}",
+                                     "--dex-gender", "{gender}",
+                                     "--dex-progress", "{data}/bdsp-dex-progress.json")
+        tool = Tool("bdsp-item-host", tr('catalog.item_trade_host', 'Pokedex Trade (Host)'),
+                    "bin/bdsp_host.py",
+                    tr('catalog.bdsp_item_trade_host_help',
+                       'Trade one legal Sinnoh Pokedex Pokemon per trade, in national order. '
+                       'Progress is remembered.'),
+                    (tr('catalog.start_the_host_before_the_player_enters_the_room_c8c655',
+                        'Press Start before the player enters the room.'),
+                     tr('catalog.our_character_appears_4daa86', '{value0} Our character appears.',
+                        value0=BDSP_ROOM),
+                     tr('catalog.bdsp_item_trade_repeat',
+                        'Y, Communicate, Trade Pokemon; accept the greeting, then choose and confirm; '
+                        'the host continues through the Pokedex and stops after the last Dex number.')),
+                    (Field("--trade-offer", tr('catalog.items_to_offer', 'Held item'), "itemqueue",
+                           required=False,
+                           help=tr('catalog.bdsp_item_trade_help',
+                                   'Choose the held item for every Sinnoh Pokedex Pokemon (optional).')),
+                     Field("--password", tr('catalog.room_password_158a0a', 'Room password'), "code",
+                           default="", help=tr('catalog.eight_digits_empty_for_the_plain_room_235b0d',
+                                               'Eight digits. Empty for the plain room.')),
+                     host_seconds("1500")),
+                    fixed=fixed, doc="bdsp_trade.md", activity="item-trade", variant=())
+        return replace(game, tools=game.tools + (tool,))
+    if game.key == "lgpe":
+        host = next(t for t in game.tools if t.key == "lgpe-host")
+        fixed = tuple(host.fixed) + ("--trade-dex", "--dex-ot", "{ot}", "--dex-tid", "{tid}",
+                                     "--dex-sid", "{sid}", "--dex-language", "{language}",
+                                     "--dex-gender", "{gender}",
+                                     "--dex-progress", "{data}/lgpe-dex-progress.json")
+        tool = Tool("lgpe-item-host", tr('catalog.item_trade_host', 'Pokedex Trade (Host)'),
+                    "bin/lgpe_host.py",
+                    tr('catalog.lgpe_item_trade_host_help',
+                       'Trade one legal Kanto Pokedex Pokemon per trade, in national order. '
+                       'Progress is remembered.'),
+                    (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'), LGPE_STEPS,
+                     tr('catalog.lgpe_item_trade_repeat',
+                        'Choose a Pokemon and confirm; the host continues through the Pokedex and '
+                        'stops after the last Dex number.')),
+                    (Field("--trade-offer", tr('catalog.items_to_offer', 'Held item'), "itemqueue",
+                           required=False,
+                           help=tr('catalog.lgpe_item_trade_help',
+                                   'Choose the ball for every Kanto Pokedex Pokemon (optional).')),
+                     Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "linkcode",
+                           required=True),
+                     host_seconds("1500")),
+                    fixed=fixed, doc="lgpe.md", activity="item-trade", variant=())
+        return replace(game, tools=game.tools + (tool,))
     tool = Tool(f"{game.key}-item-host", tr('catalog.item_trade_host', 'Pokedex Trade (Host)'),
                 "bin/dex_preview.py",
                 tr('catalog.item_trade_preview_summary',

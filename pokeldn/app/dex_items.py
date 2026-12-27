@@ -23,6 +23,20 @@ DEX_HELD_ITEM_IDS = HYPER_BERRY_IDS | frozenset({
 DEFAULT_DEX_HELD_ITEM = 2681   # Hyper Babiri Berry (异次元扁樱果)
 RANDOM_DEX_HELD_ITEM = -1
 
+# Size buttons used by the Z-A exchange UI.  The labels match the seven size
+# classes shown for Scarlet/Violet and the midpoints of their ranges give a
+# concrete scale value for each button (M is 128).
+SIZE_TIER_BUTTONS = (
+    ("xxs", "XXS", 12),
+    ("xs", "XS", 42),
+    ("s", "S", 80),
+    ("m", "M", 128),
+    ("l", "L", 176),
+    ("xl", "XL", 213),
+    ("xxl", "XXL", 243),
+)
+SIZE_TIER_VALUES = {key: value for key, _label, value in SIZE_TIER_BUTTONS}
+
 # Dropdown order: Hyper Berries first, ordered by how useful their Sweet and
 # Sour flavors are (Shiny/Alpha/Humungo/Teensy prefer Sweet; berry/item
 # farming prefers Sour), then the Apricorn balls and Master Ball, then the
@@ -71,6 +85,56 @@ DEX_HYPER_BERRY_ORDER = (
     2682,  # Hyper Chilan
 )
 DEX_HELD_ITEM_ORDER = DEX_HYPER_BERRY_ORDER + DEX_BALL_ITEM_IDS + DEX_SPECIAL_ITEM_IDS
+
+# Species that evolve by trading (with or without a held item).  When the
+# Pokedex exchange hands one out, it must hold an Everstone so it stays
+# unevolved on the receiving console.  National dex ids.
+TRADE_EVOLUTION_SPECIES = frozenset({
+    61,    # Poliwhirl (King's Rock)
+    64,    # Kadabra
+    67,    # Machoke
+    75,    # Graveler
+    79,    # Slowpoke (King's Rock)
+    93,    # Haunter
+    95,    # Onix (Metal Coat)
+    112,   # Rhydon (Protector)
+    117,   # Seadra (Dragon Scale)
+    123,   # Scyther (Metal Coat)
+    125,   # Electabuzz (Electirizer)
+    126,   # Magmar (Magmarizer)
+    137,   # Porygon (Upgrade)
+    233,   # Porygon2 (Dubious Disc)
+    349,   # Feebas (Prism Scale)
+    356,   # Dusclops (Reaper Cloth)
+    366,   # Clamperl (Deep Sea Tooth / Deep Sea Scale)
+    525,   # Boldore
+    533,   # Gurdurr
+    588,   # Karrablast (trade for Shelmet)
+    616,   # Shelmet (trade for Karrablast)
+    682,   # Spritzee (Sachet)
+    684,   # Swirlix (Whipped Dream)
+    708,   # Phantump
+    710,   # Pumpkaboo
+})
+
+# Everstone item id per game.  Games not listed (LGPE, Legends: Arceus,
+# Legends: Z-A) have no Everstone and cannot prevent trade evolutions.
+EVERSTONE_ITEM_ID = {
+    "frlg": 195,
+    "rse": 195,
+    "swsh": 229,
+    "bdsp": 229,
+    "sv": 229,
+}
+
+
+def force_everstone(game: str, species: int, item: int) -> int:
+    """Return the held item for `species`, forcing an Everstone when the
+    species evolves by trading and `game` has one (otherwise leave `item`)."""
+    if game in EVERSTONE_ITEM_ID and species in TRADE_EVOLUTION_SPECIES:
+        return EVERSTONE_ITEM_ID[game]
+    return item
+
 
 # Z-A species whose male and female look different (PokeAPI
 # has_gender_differences), restricted to the Z-A Pokedex.

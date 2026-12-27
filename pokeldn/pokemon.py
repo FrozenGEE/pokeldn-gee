@@ -237,6 +237,38 @@ class Service:
                                                       "version": version})["possible"])
         return self.species_cache[key]
 
+    def legal_forms(self, game: str, species: int, trainer: dict, version: str = "") -> list[int]:
+        """The forms of `species` PKHeX can build legally in `game`, regardless of the
+        allow-illegal setting: a form obtainable only by cross-game transfer (Scarlet/Violet's
+        Vivillon patterns or Pikachu caps) is left out. The exchange's form filter hides it."""
+        key = f"{game}:legal_forms:{species}:{version}"
+        if key not in self.species_cache:
+            try:
+                reply = self._ask({"cmd": "form_legal", "game": game, "species": species,
+                                   "trainer": trainer, "version": version})
+                self.species_cache[key] = [int(x) for x in reply.get("forms") or []]
+            except BuilderError:
+                # A PKHeX older than the form_legal command: probe each form with make.
+                forms = [int(f.get("id") or 0)
+                         for f in (self.options(game, species, trainer, version).get("forms") or [])]
+                legal: list[int] = []
+                saved = self.allow_illegal
+                self.allow_illegal = False
+                try:
+                    for form in forms:
+                        try:
+                            reply = self.make(game, species, trainer, level=0, shiny=False,
+                                              nickname="", version=version,
+                                              options={"form": form}, wear_ribbons=False)
+                        except Exception:
+                            continue
+                        if reply.get("legal"):
+                            legal.append(form)
+                finally:
+                    self.allow_illegal = saved
+                self.species_cache[key] = legal
+        return self.species_cache[key]
+
     def gender_ratio(self, game: str, species: int, form: int = 0) -> int:
         """The species' personal gender byte: 0 male only, 254 female only, 255 genderless."""
         return self._ask({"cmd": "gender_ratio", "game": game, "species": species, "form": form})["ratio"]

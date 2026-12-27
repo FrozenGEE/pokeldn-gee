@@ -36,13 +36,23 @@ def form_ids(service, game, species, trainer, cache):
             # Therian/Altered/Sky forms have no legal PLA build.
             if (species, value) in PLA_EXCLUDED_FORMS:
                 continue
-        else:
+        elif game == "za":
             label = f"{item.get('name', '')} {item.get('name_en', '')}".lower()
             if any(word in label for word in (
                     "mega", "primal", "超级", "超級", "原始", "メガ", "ゲンシ", "메가", "원시")):
                 continue
         if value not in ids:
             ids.append(value)
+    if game not in ("za", "pla") and len(ids) > 1:
+        # The other games (Sword/Shield, Brilliant Diamond/Shining Pearl,
+        # Scarlet/Violet, Let's Go) list every HOME form; keep only those PKHeX
+        # can build legally there, so cross-game-only forms (Vivillon patterns,
+        # Pikachu caps, ...) are hidden rather than offered as a target.
+        try:
+            legal = set(service.legal_forms(game, species, trainer))
+            ids = [value for value in ids if value in legal]
+        except Exception:
+            pass
     if not ids:
         ids = [0]
     cache[species] = ids
@@ -74,6 +84,29 @@ def pla_dex_entries(service):
     return entries
 
 
+def dex_entries(service, game):
+    """One Pokedex entry per Dex number for `game`.
+
+    Z-A and Legends: Arceus have their own fixed order.  The other games
+    (Sword/Shield, Brilliant Diamond/Shining Pearl, Scarlet/Violet, Let's Go)
+    use national order: every species PKHeX can build in that game, sorted by
+    national species ID, with Dex number 1..N.
+    """
+    if game == "za":
+        return service.dex("za")
+    if game == "pla":
+        return pla_dex_entries(service)
+    entries = []
+    for dex, item in enumerate(sorted(service.species(game), key=lambda s: int(s["id"])), 1):
+        entries.append({
+            "dex": dex,
+            "species": int(item["id"]),
+            "form": 0,
+            "name": item.get("name", ""),
+        })
+    return entries
+
+
 def target_units(entries, service, trainer, traded, game="za", gender_diff=False,
                  multi_form=False, gender_choice="male", form_cache=None,
                  ratio_cache=None, form_traded=None):
@@ -82,7 +115,14 @@ def target_units(entries, service, trainer, traded, game="za", gender_diff=False
     Each target is a dict with ``dex``, ``species``, ``form``, ``gender``,
     ``key`` and ``complete``.  ``traded`` is the shared traded-record list.
     """
-    multi_species = PLA_MULTI_FORM_SPECIES if game == "pla" else MULTI_FORM_SPECIES
+    if game == "pla":
+        multi_species = PLA_MULTI_FORM_SPECIES
+    elif game == "za":
+        multi_species = MULTI_FORM_SPECIES
+    else:
+        # Every species is a form candidate: form_ids prunes single-form
+        # species to [0] and multi-form species to their legal forms only.
+        multi_species = None
     traded_set = {str(value) for value in (traded or [])}
     form_cache = {} if form_cache is None else form_cache
     ratio_cache = {} if ratio_cache is None else ratio_cache
@@ -137,7 +177,7 @@ def target_units(entries, service, trainer, traded, game="za", gender_diff=False
                     "supplement": "gender",
                 })
 
-        if multi_form and species in multi_species:
+        if multi_form and (multi_species is None or species in multi_species):
             base_form = form
             forms = form_ids(service, game, species, trainer, form_cache)
             for extra_form in forms:

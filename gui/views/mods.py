@@ -143,7 +143,7 @@ class ModsPanel:
         return ft.Container(ft.Row([
             ft.Column([cartridge(m.icon, m.color, 1.5)], alignment=ft.MainAxisAlignment.CENTER),
             ft.Column([ft.Column([
-                t.text(m.name, 14, weight=ft.FontWeight.W_600, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                t.text(translate(m.name), 14, weight=ft.FontWeight.W_600, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
                 t.text(translate(m.summary), 12, t.MUTED, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS,
                        style=ft.TextStyle(height=1.25, font_family_fallback=t.FALLBACK_FONTS))], spacing=2),
                 t.text(duration(mod), 11, t.FAINT)], spacing=2, expand=True, alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
@@ -165,7 +165,7 @@ class ModsPanel:
             actions.insert(0, t.icon_button("external-link", lambda e: self.page.run_task(self.app.open_url, m.homepage),
                                             tr('mods.homepage', 'Visit its page')))
         head = ft.Row([cartridge(m.icon, m.color, 3),
-                       ft.Column([t.text(m.name, 20, weight=ft.FontWeight.W_600), t.text(meta, 12, t.MUTED)], spacing=2, expand=True),
+                       ft.Column([t.text(translate(m.name), 20, weight=ft.FontWeight.W_600), t.text(meta, 12, t.MUTED)], spacing=2, expand=True),
                        ft.Row(actions, spacing=0)], spacing=16)
         lines: list[ft.Control] = [head]
         if shots := mod.screenshots:
@@ -189,10 +189,10 @@ class ModsPanel:
         if len(m.cartridges) < 12:
             notes.append(t.badge(tr('mods.only_on', 'Only for {value0}.', value0=m.cartridges_text), t.AMBER, "warning-diamond"))
         if clash := library.clashes(mod, every):
-            names = tr("presentation.list_separator", ", ").join(c.manifest.name for c in clash)
+            names = tr("presentation.list_separator", ", ").join(translate(c.manifest.name) for c in clash)
             notes.append(_warning(tr('mods.clash', 'Takes the same room as {value0}: only the last one sent works.', value0=names)))
         if clash := library.memory_clashes(mod, every):
-            names = tr("presentation.list_separator", ", ").join(c.manifest.name for c in clash)
+            names = tr("presentation.list_separator", ", ").join(translate(c.manifest.name) for c in clash)
             notes.append(_warning(tr('mods.memory_clash', 'Uses the same memory as {value0}: close the game between the two.', value0=names)))
         if mine:
             notes.append(ft.Row([t.badge(tr('mods.backup_first', 'Back up your save before you send a mod you do not know.'),

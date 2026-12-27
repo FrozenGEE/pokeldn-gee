@@ -22,8 +22,8 @@ from pokeldn import pokemon as builder
 
 from pokeldn.app.command import offers
 
+from pokeldn.app.dex_items import SIZE_TIER_BUTTONS
 from pokeldn.app.settings import GEN3
-
 from pokeldn.app.sprite_forms import display_form
 
 from pokeldn.lgpe.session import CODE_PICKER, code_picks
@@ -3651,7 +3651,8 @@ class OfferOptions:
         ball_choice = self._choice("ball", found["balls"], any_label=tr('pokemon.default', 'Default'))
         if fixed_ball is not None:
             ball_choice.disabled = True
-        frlg_pair = getattr(self.picker, "game", "") == "frlg" and not raid
+        game_key = getattr(self.picker, "game", "")
+        frlg_pair = game_key in ("frlg", "za") and not raid
         ball_cell = t.labeled_control(tr('pokemon.ball_ae5859', 'Ball'), ball_choice, expand=True)
         second = [] if frlg_pair else [ball_cell]
 
@@ -3764,9 +3765,10 @@ class OfferOptions:
 
             grids = [t.field_grid(first + second, 150, max_columns=3)]
 
-            if t.compact:      # a phone's width: Alpha, Size, Weight and Friendship take a row each
+            za_layout = game_key == "za"
 
-                grids += [t.field_grid([cell], 150, max_columns=1) for cell in first_row + pair_row + second_row]
+            if t.compact:      # a phone's width: keep the same order as on a desktop
+                grids += [t.field_grid([cell], 150, max_columns=1) for cell in pair_row + first_row + second_row]
 
             else:
 
@@ -3774,7 +3776,14 @@ class OfferOptions:
 
                     grids.append(t.field_grid(pair_row, 260, max_columns=2))
 
-                if first_row or second_row:
+                if za_layout:
+                    # Seven size pills need the full width; Alpha and Size keep their order.
+                    for cell in first_row:
+
+                        grids.append(t.field_grid([cell], 260, max_columns=1))
+                    if second_row:
+                        grids.append(t.field_grid(second_row, 260, max_columns=2))
+                elif first_row or second_row:
 
                     grids.append(t.field_grid(first_row + second_row, 260, max_columns=2))
 
@@ -4260,15 +4269,23 @@ class OfferOptions:
 
         box.expand = True      # the box fills its cell, as Friendship's does
 
-        pills = ft.Row([t.pill_button(tr('pokemon.random_pill', 'Random'), lambda e, k=key: self._scale(k, random.randint(0, 255)),
-
-                                      tr('pokemon.weight_random_tip', "The encounter's own roll")),
-
-                        t.pill_button(tr('pokemon.mid_pill', 'Mid'), lambda e, k=key: self._scale(k, 128),
-
-                                      tr('pokemon.weight_mid_tip', 'Half the scale, 128')),
-
-                        self._min_pill(key), self._max_pill(key)], spacing=4, wrap=True, run_spacing=4)
+        if key == "size" and getattr(self.picker, "game", "") == "za":
+            pill_controls = [
+                t.pill_button(tr('pokemon.random_pill', 'Random'),
+                              lambda e, k=key: self._scale(k, random.randint(0, 255)),
+                              tr('pokemon.weight_random_tip', "The encounter's own roll")),
+            ]
+            pill_controls += [
+                t.pill_button(label, lambda e, k=key, v=value: self._scale(k, v))
+                for _tier, label, value in SIZE_TIER_BUTTONS
+            ]
+            pills = ft.Row(pill_controls, spacing=4, wrap=True, run_spacing=4)
+        else:
+            pills = ft.Row([t.pill_button(tr('pokemon.random_pill', 'Random'), lambda e, k=key: self._scale(k, random.randint(0, 255)),
+                                          tr('pokemon.weight_random_tip', "The encounter's own roll")),
+                            t.pill_button(tr('pokemon.mid_pill', 'Mid'), lambda e, k=key: self._scale(k, 128),
+                                          tr('pokemon.weight_mid_tip', 'Half the scale, 128')),
+                            self._min_pill(key), self._max_pill(key)], spacing=4, wrap=True, run_spacing=4)
 
         if locked:
 

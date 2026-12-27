@@ -156,6 +156,8 @@ static partial class Program
 
                     "can_six" => CanSix(game, request),
 
+                    "form_legal" => FormLegal(game, request),
+
                     "gender_ratio" => GenderRatio(game, request),
 
                     "make" => (bool?)request["as_egg"] ?? false ? MakeEgg(game, request) : Make(game, request),
@@ -1237,6 +1239,50 @@ static partial class Program
 
         }
 
+
+        // A form is legal when a Pokemon of the species builds in that form with non-legal records closed.
+        // The Python client uses this to drop forms a species cannot obtain in the selected game, in one call.
+
+        JsonObject FormLegal(Game game, JsonObject request)
+        {
+            var species = checked((ushort)(int)request["species"]!);
+            var legal = new JsonArray();
+            var saved = allowIllegal;
+            allowIllegal = false;
+            try
+            {
+            var options = new JsonObject();
+            var probe = new JsonObject
+            {
+                ["cmd"] = "make",
+                ["game"] = request["game"]?.DeepClone() ?? "",
+                ["species"] = (int)species,
+                ["trainer"] = request["trainer"]?.DeepClone() ?? new JsonObject(),
+                ["version"] = request["version"]?.DeepClone() ?? "",
+                ["level"] = 0, ["shiny"] = false, ["nickname"] = "",
+                ["options"] = options,
+            };
+            for (byte f = 0; f < game.FormCount(species); f++)
+            {
+                if (!game.Present(species, f))
+                    continue;
+                options["form"] = (int)f;
+                try
+                {
+                    if ((bool?)Make(game, probe)["legal"] ?? false)
+                        legal.Add((JsonNode?)f);
+                }
+                catch (Exception)
+                {
+                }
+            }
+            }
+            finally
+            {
+                allowIllegal = saved;
+            }
+            return new JsonObject { ["forms"] = legal };
+        }
 
 
         JsonObject CanEgg(Game game, JsonObject request)
@@ -6928,7 +6974,7 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
 
             scaled.HeightScalar = size;
 
-            if (pk is PA9)
+            if (pk is not PA8)
 
                 scaled.WeightScalar = size;
 

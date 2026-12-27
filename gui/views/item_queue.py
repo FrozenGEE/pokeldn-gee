@@ -16,8 +16,10 @@ from pokeldn.app.dex_items import (
     GENDER_DIFF_SPECIES,
     PLA_BALL_IDS,
     RANDOM_DEX_HELD_ITEM,
+    SIZE_TIER_BUTTONS,
+    SIZE_TIER_VALUES,
 )
-from pokeldn.app.dex_progress import pla_dex_entries, target_units
+from pokeldn.app.dex_progress import dex_entries, pla_dex_entries, target_units
 from pokeldn.app.i18n import t as tr
 from pokeldn.app.paths import DATA
 
@@ -102,7 +104,8 @@ class ItemQueue:
     def __init__(self, app, game: str, value, on_change):
         self.app, self.game, self.on_change = app, game, on_change
         self.is_pla = game == "pla"
-        self.is_preview = game not in ("za", "pla")
+        self.is_preview = game not in ("za", "pla", "sv", "swsh", "bdsp", "lgpe")
+        self._has_alpha = self.game in ("za", "pla")
         self.progress_path = DATA / f"{game}-dex-progress.json"
         if isinstance(value, dict):
             def number_text(key):
@@ -145,13 +148,16 @@ class ItemQueue:
                 "single_count": "1",
                 "gender_diff": False,
             }
-        if state["alpha"] not in ("yes", "no"):
+        if state["alpha"] not in ("yes", "no") or not self._has_alpha:
             state["alpha"] = "no"
+        size_keys = ("random",) + tuple(key for key, _label, _value in SIZE_TIER_BUTTONS)
         if state["alpha"] == "yes":
             state["size"] = "255"
-            state["size_mode"] = "max"
-        elif state.get("size_mode") not in ("random", "min", "mid", "max"):
-            state["size_mode"] = {"0": "min", "128": "mid", "255": "max"}.get(
+            state["size_mode"] = "xxl"
+        elif state.get("size_mode") in ("min", "mid", "max"):
+            state["size_mode"] = {"min": "xxs", "mid": "m", "max": "xxl"}[state["size_mode"]]
+        elif state.get("size_mode") not in size_keys:
+            state["size_mode"] = {"0": "xxs", "128": "m", "255": "xxl"}.get(
                 str(state.get("size") or ""), "random")
         if state["size_mode"] == "random" and not str(state.get("size") or "").strip():
             state["size"] = str(random.randint(0, 255))
@@ -168,25 +174,17 @@ class ItemQueue:
         self.state = state
         self.value = state
         self.entries = []
-        if self.is_preview:
-            try:
-                rows = sorted(SERVICE.species(game), key=lambda row: int(row.get("id") or 0))
-                self.entries = [
-                    {"dex": index, "species": int(row.get("id") or 0), "form": 0,
-                     "name": str(row.get("name") or "")}
-                    for index, row in enumerate(rows, 1)
-                ]
-                self.total = len(self.entries) or 1
-            except Exception:
-                self.entries = []
-                self.total = 1
-        else:
-            try:
-                self.entries = pla_dex_entries(SERVICE) if self.is_pla else (SERVICE.dex(game) or [])
-                self.total = len(self.entries) or (242 if self.is_pla else 364)
-            except Exception:
-                self.entries = []
-                self.total = 242 if self.is_pla else 364
+        try:
+            if self.is_pla:
+                self.entries = pla_dex_entries(SERVICE)
+            elif self.game == "za":
+                self.entries = SERVICE.dex("za") or []
+            else:
+                self.entries = dex_entries(SERVICE, self.game)
+            self.total = len(self.entries) or (242 if self.is_pla else 364)
+        except Exception:
+            self.entries = []
+            self.total = 242 if self.is_pla else 364
         self._units_cache = {}
         self._form_cache = {}
         self._ratio_cache = {}
@@ -312,9 +310,7 @@ class ItemQueue:
         ], spacing=6)
         self.size_options = [
             ("random", tr("pokemon.random_pill", "Random")),
-            ("min", tr("pokemon.min_pill", "Min")),
-            ("mid", tr("pokemon.mid_pill", "Mid")),
-            ("max", tr("pokemon.max_pill", "Max")),
+            *[(key, label) for key, label, _value in SIZE_TIER_BUTTONS],
         ]
         self.size_choice_slot = ft.Container(expand=True)
         self._render_size_choice()
@@ -334,7 +330,8 @@ class ItemQueue:
             t.labeled_control(tr("pokemon.dex_gender", "Gender"), self.gender_choice_slot, expand=True),
             t.labeled_control(tr("pokemon.ball_ae5859", "Ball"), self.ball_field, expand=True),
             t.labeled_control(tr("pokemon.dex_level_toggle", "Level"), self.level_field, expand=True),
-            t.labeled_control(tr("pokemon.dex_alpha", "Alpha"), self.alpha_field, expand=True),
+            *([t.labeled_control(tr("pokemon.dex_alpha", "Alpha"), self.alpha_field, expand=True)]
+              if self._has_alpha else []),
             t.labeled_control(tr("pokemon.dex_six", "6V"), self.six_field, expand=True),
             t.labeled_control(tr("pokemon.dex_size", "Size (0-255)"), self.size_field, expand=True),
         ]
@@ -400,7 +397,7 @@ class ItemQueue:
         if key == "random":
             value = str(random.randint(0, 255))
         else:
-            value = {"min": "0", "mid": "128", "max": "255"}.get(key, "")
+            value = str(SIZE_TIER_VALUES.get(key, ""))
         self.state["size_mode"] = key
         self.state["size"] = value
         self.size_field.value = value
@@ -413,7 +410,7 @@ class ItemQueue:
             if previous != "yes":
                 self._size_before_alpha = (str(self.state.get("size_mode") or "random"),
                                            str(self.state.get("size") or ""))
-            self.state["size_mode"] = "max"
+            self.state["size_mode"] = "xxl"
             self.state["size"] = "255"
             self.size_field.value = "255"
             self.size_field.disabled = True

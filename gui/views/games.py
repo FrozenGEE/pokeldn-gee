@@ -640,41 +640,101 @@ class GamesView:
             out.insert(0, self.plugin_cards.control())
         if self.library_card:
             out.append(self.library_card.control())
-        if self.tool.key == "za-item-host":
+        if self.tool.key.endswith("-item-host"):
             out.append(t.card(
-                tr('catalog.za_dex_notes_title', 'Notes'),
-                ft.Column([
-                    t.text(tr(
-                        'catalog.za_dex_notes_shiny',
-                        '01. When Shiny is checked, a shiny is tried first. If the species has no legal shiny source in this game, the exchange continues with a non-shiny Pokemon.'), 12, t.MUTED, selectable=True),
-                    t.text(tr(
-                        'catalog.za_dex_notes_items',
-                        '02. Only rare obtainable held items are included, such as Hyper Berries, Apricorn Balls, Master Balls and Bottle Caps.'), 12, t.MUTED, selectable=True),
-                    t.text(tr(
-                        'catalog.za_dex_notes_min',
-                        '03. "Lowest" tries the Pokemon\'s Z-A encounter levels from lowest to highest and uses the first legal one. If a form has no direct Z-A encounter and comes from another game, that source\'s fixed level is used.'), 12, t.MUTED, selectable=True),
-                    t.text(tr(
-                        'catalog.za_dex_notes_legal',
-                        '04. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon.'), 12, t.MUTED, selectable=True),
-                ], spacing=6)))
-        elif self.tool.key == "pla-item-host":
-            out.append(t.card(
-                tr('catalog.pla_dex_notes_title', 'Notes'),
-                ft.Column([
-                    t.text(tr(
-                        'catalog.pla_dex_notes_release',
-                        '01. Pokemon here do not hold items. In Legends: Arceus, releasing Pokemon from the pastures yields random resources such as Grit Dust, Grit Gravel, Grit Pebble and Grit Rock; Alpha Pokemon give more.'), 12, t.MUTED, selectable=True),
-                    t.text(tr(
-                        'catalog.pla_dex_notes_min',
-                        '02. Each species/form has its own lowest legal level (for example, Growlithe 26, Bidoof 2). "Random" picks a random legal level; "Lowest" picks the lowest legal level.'), 12, t.MUTED, selectable=True),
-                    t.text(tr(
-                        'catalog.pla_dex_notes_shiny',
-                        '03. If a chosen Shiny, Alpha or gender has no legal source in this game, it is generated from a legal source and traded.'), 12, t.MUTED, selectable=True),
-                    t.text(tr(
-                        'catalog.pla_dex_notes_legal',
-                        '04. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon.'), 12, t.MUTED, selectable=True),
-                ], spacing=6)))
+                tr('catalog.dex_notes_title', 'Notes'),
+                ft.Column([t.text(tr(key, default), 12, t.MUTED, selectable=True)
+                           for key, default in self.dex_notes()], spacing=6)))
         return out
+
+    def dex_notes(self) -> list[tuple[str, str]]:
+        """The Notes card lines for the Pokedex exchange pages, per game."""
+        g = self.game.key
+        if g == "za":
+            return [
+                ("catalog.za_dex_notes_shiny",
+                 "01. When Shiny is checked, a shiny is tried first. If the species or form has no legal shiny source in this game, the exchange continues with a non-shiny Pokemon."),
+                ("catalog.za_dex_notes_items",
+                 "02. Only rare obtainable held items are included, such as Hyper Berries, Apricorn Balls, Master Balls, Gold and Silver Bottle Caps and Big Nugget."),
+                ("catalog.za_dex_notes_min",
+                 "03. \"Lowest\" uses the Pokemon's lowest legal level. For example, Chikorita is met at level 5, and Meganium's lowest legal level is 32."),
+                ("catalog.za_dex_notes_forms",
+                 "04. Mega and Primal forms are not exchanged as separate forms: the base form is traded and mega-evolves with its own Mega Stone."),
+                ("catalog.za_dex_notes_legal",
+                 "05. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+            ]
+        if g == "pla":
+            return [
+                ("catalog.pla_dex_notes_release",
+                 "01. Pokemon here do not hold items. In Legends: Arceus, releasing Pokemon from the pastures yields random resources such as Grit Dust, Grit Gravel, Grit Pebble and Grit Rock; Alpha Pokemon give more."),
+                ("catalog.pla_dex_notes_min",
+                 "02. Each species/form has its own lowest legal level (for example, Growlithe 26, Bidoof 2). \"Random\" picks a random legal level; \"Lowest\" picks the lowest legal level."),
+                ("catalog.pla_dex_notes_shiny",
+                 "03. If a chosen Shiny, Alpha or gender has no legal source in this game, it is generated from a legal source and traded."),
+                ("catalog.pla_dex_notes_forms",
+                 "04. Forms that cannot be legally obtained in this game are hidden from the exchange."),
+                ("catalog.pla_dex_notes_legal",
+                 "05. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+            ]
+        if g == "lgpe":
+            return [
+                ("catalog.lgpe_dex_notes_items",
+                 "01. In Let's Go, traded Pokemon do not hold items."),
+                ("catalog.lgpe_dex_notes_source",
+                 "02. If a chosen Shiny, gender or form has no legal source in this game, it is generated from a legal source and traded."),
+                ("catalog.lgpe_dex_notes_min",
+                 "03. \"Lowest\" uses the Pokemon's lowest legal level."),
+                ("catalog.lgpe_dex_notes_forms",
+                 "04. Forms that cannot be legally obtained in this game are hidden from the exchange."),
+                ("catalog.lgpe_dex_notes_legal",
+                 "05. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+            ]
+        if g == "swsh":
+            return [
+                ("catalog.swsh_dex_notes_everstone",
+                 "01. Pokemon that evolve by trading are sent holding an Everstone, so they stay unevolved."),
+                ("catalog.swsh_dex_notes_items",
+                 "02. Only rare obtainable held items are included, such as the three Max items, Apricorn Balls, Master Balls, Gold and Silver Bottle Caps, Big Nugget and Ability Patch."),
+                ("catalog.swsh_dex_notes_source",
+                 "03. If a chosen Shiny, gender or form has no legal source in this game, it is generated from a legal source and traded."),
+                ("catalog.swsh_dex_notes_min",
+                 "04. \"Lowest\" uses the Pokemon's lowest legal level."),
+                ("catalog.swsh_dex_notes_forms",
+                 "05. Forms that cannot be legally obtained in this game are hidden from the exchange."),
+                ("catalog.swsh_dex_notes_legal",
+                 "06. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+            ]
+        if g == "bdsp":
+            return [
+                ("catalog.bdsp_dex_notes_everstone",
+                 "01. Pokemon that evolve by trading are sent holding an Everstone, so they stay unevolved."),
+                ("catalog.bdsp_dex_notes_items",
+                 "02. Only rare obtainable held items are included, such as Apricorn Balls, Master Balls, Big Nugget, Ability Patch and Gold and Silver Bottle Caps."),
+                ("catalog.bdsp_dex_notes_source",
+                 "03. If a chosen Shiny, gender or form has no legal source in this game, it is generated from a legal source and traded."),
+                ("catalog.bdsp_dex_notes_min",
+                 "04. \"Lowest\" uses the Pokemon's lowest legal level."),
+                ("catalog.bdsp_dex_notes_forms",
+                 "05. Forms that cannot be legally obtained in this game are hidden from the exchange."),
+                ("catalog.bdsp_dex_notes_legal",
+                 "06. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+            ]
+        if g == "sv":
+            return [
+                ("catalog.sv_dex_notes_everstone",
+                 "01. Pokemon that evolve by trading are sent holding an Everstone, so they stay unevolved."),
+                ("catalog.sv_dex_notes_items",
+                 "02. Only rare obtainable held items are included, such as Big Nugget, Apricorn Balls, Master Balls and Bottle Caps."),
+                ("catalog.sv_dex_notes_source",
+                 "03. If a chosen Shiny, gender or form has no legal source in this game, it is generated from a legal source and traded."),
+                ("catalog.sv_dex_notes_min",
+                 "04. \"Lowest\" uses the Pokemon's lowest legal level."),
+                ("catalog.sv_dex_notes_forms",
+                 "05. Pokemon and forms that cannot be legally obtained in Scarlet/Violet are hidden, such as the Fancy and Poké Ball Pattern Vivillon, or some of Pikachu's cap forms."),
+                ("catalog.sv_dex_notes_legal",
+                 "06. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+            ]
+        return []
 
     def plugin_changed(self, plugin_id: str) -> None:
         """A run's `[panel]` line changed what plugin `plugin_id` shows; redraws it if it is on the page."""
