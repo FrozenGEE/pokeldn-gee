@@ -651,6 +651,16 @@ def test_a_chosen_size_stays_legal_where_absolutes_follow_it(service, game):
         assert service.make(game, 25, TRAINER, options={"size": size})["legal"]
 
 
+def test_a_chosen_weight_lands_in_legends_arceus_weight_scalar(service):
+    """The Weight box is PA8's weight scalar; the absolute weight follows from both scalars."""
+    built = service.make("pla", 25, TRAINER, options={"size": 128, "weight": 64})
+    f = pa8.read(pa8.load(base64.b64decode(built["data"])))
+    pct = lambda scalar: (scalar / 255) * 0.40000004 + 0.8
+    assert built["legal"] and (f["height_scalar"], f["weight_scalar"]) == (128, 64)
+    assert f["height_absolute"] == pytest.approx(40 * pct(128), rel=1e-6)
+    assert f["weight_absolute"] == pytest.approx(60 * pct(128) * pct(64), rel=1e-6)
+
+
 @pytest.mark.parametrize("game, species, handled", [
     ("swsh", 447, 0),      # Riolu, evolved at friendship 160 on level-up
     ("sv", 447, 0),

@@ -6992,9 +6992,11 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
 
             case PA8 pa8:
 
-                // Legends Arceus keeps height and weight as absolutes of their own [PA8]; 255 is an Alpha.
+                // Legends Arceus keeps height and weight as absolutes of their own [PA8], calculated from the scalars.
 
-                pa8.HeightAbsolute = size;
+                pa8.ResetHeight();
+
+                pa8.ResetWeight();
 
                 break;
 
@@ -7147,8 +7149,15 @@ record Wish(Nature? Nature, int? Ability, Gender? Gender, int[] IVs, int[] Effor
             ApplySize(pk, size);
 
         if (Weight is { } weight && pk is PA8 weighed)
+        {
 
-            weighed.WeightAbsolute = weight;
+            // The Weight box is PA8's weight scalar (0-255); its absolute weight follows height and weight together.
+
+            weighed.WeightScalar = weight;
+
+            weighed.ResetWeight();
+
+        }
 
         if (Markings is { Length: > 0 } markings)
 
