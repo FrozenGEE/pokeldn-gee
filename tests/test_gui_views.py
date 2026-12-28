@@ -3527,7 +3527,7 @@ def test_za_trade_draws_alpha_and_size_like_the_pokedex_trade_page(monkeypatch):
 
 def test_sv_trade_draws_size_like_the_pokedex_trade_page_and_swaps_it_with_friendship(monkeypatch):
     """Scarlet/Violet's exchange options use the Pokedex Trade page's size classes too: Friendship
-    takes Size's place beside Weight, and Size (0-255) moves under it over the segmented size row."""
+    and Size (0-255) share one row, over the full-width segmented row of size classes."""
     monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
     picker = SimpleNamespace(value={"species": 4, "options": {}}, game="sv",
                              ribbons=SimpleNamespace(redraw=lambda: None))
@@ -3557,7 +3557,7 @@ def test_sv_trade_draws_size_like_the_pokedex_trade_page_and_swaps_it_with_frien
     options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
                    "size": True, "weight": True, "held": [], "balls": [], "forms": []})
     assert [row for row in rows if "Friendship" in row or "Size (0-255)" in row or row == ["(size classes)"]] == [
-        ["Friendship", "Weight"], ["Size (0-255)"], ["(size classes)"]]
+        ["Friendship", "Size (0-255)"], ["(size classes)"]]
     assert "size" not in options.chosen                     # unset until a click
     tier = lambda: options._za_size_tier.content.content.controls
     assert [c.content.value for c in tier()] == ["Random", "XXS", "XS", "S", "M", "L", "XL", "XXL"]

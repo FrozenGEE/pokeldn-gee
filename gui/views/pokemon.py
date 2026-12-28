@@ -3860,13 +3860,14 @@ class OfferOptions:
 
             if t.compact:      # a phone's width: keep the same order as on a desktop
                 if sv_layout:
-                    # Friendship takes Size's place; Size (0-255) and its classes move below Weight.
-                    for cell in (friendship_cell, weight_cell):
+                    # A phone gives Friendship, Size (0-255) and its classes a row each.
+                    for cell in (friendship_cell, size_cell):
                         if cell is not None:
                             grids.append(t.field_grid([cell], 150, max_columns=1))
-                    grids.append(t.field_grid([size_cell], 150, max_columns=1))
                     if za_tier is not None:
                         grids.append(t.field_grid([za_tier], 260, max_columns=1))
+                    for cell in (weight_cell,) if weight_cell is not None else ():
+                        grids.append(t.field_grid([cell], 150, max_columns=1))
                 else:
                     for cell in pair_row + first_row:
                         grids.append(t.field_grid([cell], 150, max_columns=1))
@@ -3881,15 +3882,15 @@ class OfferOptions:
                     grids.append(t.field_grid(pair_row, 260, max_columns=2))
 
                 if sv_layout:
-                    # The Pokedex Trade page's look without an Alpha: Friendship takes Size's place
-                    # beside Weight, and Size (0-255) sits over the eight size classes as one
-                    # full-width segmented row.
-                    pair = [cell for cell in (friendship_cell, weight_cell) if cell is not None]
-                    if pair:
-                        grids.append(t.field_grid(pair, 150, max_columns=2))
-                    grids.append(t.field_grid([size_cell], 150, max_columns=2))
+                    # The Pokedex Trade page's look without an Alpha: Friendship and Size (0-255) share
+                    # one row, over the eight size classes as one full-width segmented row.
+                    row = [cell for cell in (friendship_cell, size_cell) if cell is not None]
+                    if row:
+                        grids.append(t.field_grid(row, 150, max_columns=2))
                     if za_tier is not None:
                         grids.append(t.field_grid([za_tier], 260, max_columns=1))
+                    if weight_cell is not None:
+                        grids.append(t.field_grid([weight_cell], 150, max_columns=2))
                 elif za_layout:
                     # The Pokedex Trade page's look: Alpha and Size (0-255) side by side, then the eight
                     # size classes as one full-width segmented row under them.
