@@ -3525,11 +3525,12 @@ def test_za_trade_draws_alpha_and_size_like_the_pokedex_trade_page(monkeypatch):
     assert [c.content.value for c in tier() if c.bgcolor] == ["S"]
 
 
-def test_sv_trade_draws_size_like_the_pokedex_trade_page_and_swaps_it_with_friendship(monkeypatch):
-    """Scarlet/Violet's exchange options use the Pokedex Trade page's size classes too: Friendship
+@pytest.mark.parametrize("game", ["sv", "bdsp"])
+def test_sv_and_bdsp_trade_draw_size_like_the_pokedex_trade_page_and_swap_it_with_friendship(monkeypatch, game):
+    """Scarlet/Violet and BDSP exchange options use the Pokedex Trade page's size classes too: Friendship
     and Size (0-255) share one row, over the full-width segmented row of size classes."""
     monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
-    picker = SimpleNamespace(value={"species": 4, "options": {}}, game="sv",
+    picker = SimpleNamespace(value={"species": 4, "options": {}}, game=game,
                              ribbons=SimpleNamespace(redraw=lambda: None))
     options = OfferOptions(picker)
     options.control = SimpleNamespace(update=lambda: None)
