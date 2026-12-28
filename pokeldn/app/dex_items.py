@@ -28,7 +28,9 @@ DEFAULT_DEX_HELD_ITEM = 2681   # Hyper Babiri Berry (异次元扁樱果)
 RANDOM_DEX_HELD_ITEM = -1
 
 # Official size classes for the games that label a scale, from PKHeX 26.12.2:
-# PokeSizeDetailed (Scarlet/Violet 1.2+) and PokeSize (Z-A's five classes).
+# PokeSizeDetailed (Scarlet/Violet 1.2+) and PokeSize (Z-A's five classes). The games
+# with none of their own (BDSP, Sword/Shield, Let's Go) hand their height scalar to
+# Scarlet/Violet as Scale through HOME, so the build shows them these nine too.
 # Each entry: key, label, lowest scale, highest scale, the middle of the band as
 # a concrete scale to write (M is 128).
 SV_SIZE_CLASSES = (
@@ -52,8 +54,9 @@ ZA_SIZE_CLASSES = (
 
 
 def size_classes(game: str):
-    """The size classes a game labels its scale with: Z-A has five, Scarlet/Violet nine. BDSP shows no
-    class itself; its height scalar becomes the Scale Scarlet/Violet sees through HOME, so it uses those nine."""
+    """The size classes a game labels its scale with: Z-A has five, Scarlet/Violet nine. BDSP,
+    Sword/Shield and Let's Go show no class themselves; their height scalar becomes the Scale
+    Scarlet/Violet sees through HOME, so they use those nine."""
     return ZA_SIZE_CLASSES if game == "za" else SV_SIZE_CLASSES
 
 

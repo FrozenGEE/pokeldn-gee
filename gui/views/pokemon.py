@@ -3800,7 +3800,7 @@ class OfferOptions:
         self._za_size_locked = False
 
         size_cell = (self._scale_cell("size",
-                                      tr('pokemon.dex_size', 'Size (0-255)') if game_key in ("za", "sv", "bdsp")
+                                      tr('pokemon.dex_size', 'Size (0-255)') if game_key in ("za", "sv", "bdsp", "swsh", "lgpe")
 
                                          else tr('pokemon.size', 'Size'),
 
@@ -3850,13 +3850,14 @@ class OfferOptions:
 
             za_layout = game_key == "za"
 
-            sv_layout = game_key in ("sv", "bdsp") and size_cell is not None
+            sv_layout = game_key in ("sv", "bdsp", "swsh", "lgpe") and size_cell is not None
 
-            za_tier = getattr(self, "_za_size_tier", None) if game_key in ("za", "sv", "bdsp") else None
+            za_tier = getattr(self, "_za_size_tier", None) if game_key in ("za", "sv", "bdsp", "swsh", "lgpe") else None
 
             if t.compact:      # a phone's width: keep the same order as on a desktop
                 if sv_layout:
-                    # A phone gives Friendship, Size (0-255) and its classes a row each (SV and BDSP).
+                                # A phone gives Friendship, Size (0-255) and its classes a row each (SV, BDSP,
+                    # Sword/Shield, Let's Go).
                     for cell in (friendship_cell, size_cell):
                         if cell is not None:
                             grids.append(t.field_grid([cell], 150, max_columns=1))
@@ -3878,8 +3879,9 @@ class OfferOptions:
                     grids.append(t.field_grid(pair_row, 260, max_columns=2))
 
                 if sv_layout:
-                    # The Pokedex Trade page's look without an Alpha (Scarlet/Violet, BDSP): Friendship and
-                    # Size (0-255) share one row, over the eight size classes as one full-width row.
+                    # The Pokedex Trade page's look without an Alpha (Scarlet/Violet, BDSP, Sword/Shield,
+                    # Let's Go): Friendship and Size (0-255) share one row, over the size classes as one
+                    # full-width row.
                     row = [cell for cell in (friendship_cell, size_cell) if cell is not None]
                     if row:
                         grids.append(t.field_grid(row, 150, max_columns=2))
@@ -4376,15 +4378,17 @@ class OfferOptions:
 
         """Size or Weight: the box with Random (the encounter's own roll), Mid (128), Min and Max. A
 
-        locked scale (a legendary's 128) shows the value and takes no edit. Z-A's, Scarlet/Violet's and
+        locked scale (a legendary's 128) shows the value and takes no edit. Z-A's, Scarlet/Violet's,
 
-        BDSP's Size follow the Pokedex Trade page: the box alone, then the size classes as a segmented row."""
+        BDSP's, Sword/Shield's and Let's Go's Size follow the Pokedex Trade page: the box alone, then the
+
+        size classes as a segmented row."""
 
         box = self._number(key, 255, hint="0-255")
 
         box.expand = True      # the box fills its cell, as Friendship's does
 
-        za_size = key == "size" and getattr(self.picker, "game", "") in ("za", "sv", "bdsp")
+        za_size = key == "size" and getattr(self.picker, "game", "") in ("za", "sv", "bdsp", "swsh", "lgpe")
 
         if za_size:
 
@@ -4435,11 +4439,13 @@ class OfferOptions:
 
     def _za_size_tier_row(self, locked: bool) -> ft.Control:
 
-        """Z-A's, Scarlet/Violet's and BDSP's Size classes as one segmented row, the way the Pokedex Trade
+        """Z-A's, Scarlet/Violet's, BDSP's, Sword/Shield's and Let's Go's Size classes as one segmented
 
-        page draws them: Z-A's five (XS ... XL) or Scarlet/Violet's nine (XXXS ... XXXL), from PKHeX's
+        row, the way the Pokedex Trade page draws them: Z-A's five (XS ... XL) or Scarlet/Violet's nine
 
-        official thresholds. Each class fills the middle of its band; Random rolls any scale. The row
+        (XXXS ... XXXL), from PKHeX's official thresholds. Each class fills the middle of its
+
+        band; Random rolls any scale. The row
 
         takes no press while a legendary is fixed at 128 or an Alpha forces 255."""
 

@@ -643,14 +643,24 @@ def test_size_lands_in_the_scalar_the_game_shows(service, game, species, offsets
     assert built["legal"] and [plain[o] for o in offsets] == [255] * len(offsets)
 
 
-def test_a_bdsp_height_scalar_becomes_the_sv_scale_home_hands_over(service):
-    """BDSP labels no size class; HOME passes its height scalar on as Scarlet/Violet's Scale, so the
-    class the player sees in Scarlet/Violet is the one the nine size classes name (pokeldn.app.dex_items)."""
-    built = service.make("bdsp", 25, TRAINER, options={"size": 213})       # the middle of XL, 196-230
-    moved = service.import_file("sv", built["file"], receiver=dict(TRAINER, language=2))
-    plain = gen9.load(Path(pokemon.prepare_file("sv", moved["file"])).read_bytes())
-    assert moved["legal"] and moved["converted_from"] == "PB8"
-    assert (plain[0x48], plain[0x49], plain[0x4A]) == (213, 213, 213)       # PK9 HeightScalar, WeightScalar, Scale
+@pytest.mark.parametrize("source", ["lgpe", "swsh", "bdsp"])
+@pytest.mark.parametrize("target", ["pla", "sv", "za"])
+def test_a_chosen_size_arrives_as_the_same_scalar_and_scale_after_home(service, source, target):
+    """Let's Go, Sword/Shield and BDSP label no size class themselves: the nine Scarlet/Violet classes
+    the build offers there (XL is 213, the middle of 196-230) travel through HOME unchanged, into the
+    height, weight and Scale bytes of the later game (pokeldn.app.dex_items)."""
+    built = service.make(source, 25, TRAINER, options={"size": 213})
+    moved = service.move(source, target, Path(built["file"]).read_bytes(), 12345678901234567,
+                         dict(TRAINER, language=2))
+    chk = service.check_bytes(target, base64.b64decode(moved["data"]))
+    data = base64.b64decode(chk["data"])
+    if target == "pla":
+        f = pa8.read(pa8.load(data))
+        size = (f["height_scalar"], f["weight_scalar"], f["scale"])
+    else:
+        plain = gen9.load(data)                    # PK9 and PA9 keep the scalars at 0x48..0x4A
+        size = (plain[0x48], plain[0x49], plain[0x4A])
+    assert moved["legal"] and chk["legal"] and size == (213, 213, 213)
 
 
 @pytest.mark.parametrize("game", ["lgpe", "pla", "za"])
@@ -1526,3 +1536,4 @@ def test_frlg_shown_party_announces_its_eggs_without_saving_anything(service, tm
     shown_party(str(folder))(party)
     assert sorted(path.name for path in folder.iterdir()) == sorted(
         f"frlg-{mon.pid:08x}.pk3" for mon in (egg, other))
+

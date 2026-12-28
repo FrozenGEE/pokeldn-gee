@@ -3525,9 +3525,10 @@ def test_za_trade_draws_alpha_and_size_like_the_pokedex_trade_page(monkeypatch):
     assert [c.content.value for c in tier() if c.bgcolor] == ["S"]
 
 
-@pytest.mark.parametrize("game", ["sv", "bdsp"])
-def test_sv_and_bdsp_trade_draw_size_like_the_pokedex_trade_page_and_swap_it_with_friendship(monkeypatch, game):
-    """Scarlet/Violet and BDSP exchange options use the Pokedex Trade page's nine size classes too:
+@pytest.mark.parametrize("game", ["sv", "bdsp", "swsh", "lgpe"])
+def test_sv_bdsp_swsh_and_lgpe_trade_draw_size_like_the_pokedex_trade_page(monkeypatch, game):
+    """Scarlet/Violet, BDSP, Sword/Shield and Let's Go exchange options use the Pokedex Trade page's
+    nine size classes too (their height scalar becomes Scarlet/Violet's Scale through HOME):
     Friendship and Size (0-255) share one row, over the full-width segmented row of size classes."""
     monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
     picker = SimpleNamespace(value={"species": 4, "options": {}}, game=game,
@@ -3569,28 +3570,31 @@ def test_sv_and_bdsp_trade_draw_size_like_the_pokedex_trade_page_and_swap_it_wit
 
 
 def test_size_classes_follow_the_official_thresholds():
-    """PKHeX's PokeSizeDetailed thresholds for Scarlet/Violet (and BDSP through HOME's Scale copy)
-    and PokeSize's five for Z-A; every band's representative value stays inside its own band."""
+    """PKHeX's PokeSizeDetailed thresholds for Scarlet/Violet (and BDSP, Sword/Shield and Let's Go
+    through HOME's Scale copy) and PokeSize's five for Z-A; every band's representative value stays
+    inside its own band."""
     from pokeldn.app.dex_items import size_class_of, size_classes
     sv = {value: size_class_of("sv", value) for value in
           (0, 1, 24, 25, 59, 60, 99, 100, 155, 156, 195, 196, 230, 231, 254, 255)}
     assert sv == {0: "xxxs", 1: "xxs", 24: "xxs", 25: "xs", 59: "xs", 60: "s", 99: "s",
                   100: "m", 155: "m", 156: "l", 195: "l", 196: "xl", 230: "xl",
                   231: "xxl", 254: "xxl", 255: "xxxl"}
-    assert size_class_of("bdsp", 0) == "xxxs" and size_class_of("bdsp", 255) == "xxxl"
+    for game in ("bdsp", "swsh", "lgpe"):        # no class of their own: their scalar is Scarlet/Violet's Scale
+        assert (size_class_of(game, 0), size_class_of(game, 196), size_class_of(game, 255)) == ("xxxs", "xl", "xxxl")
     za = {value: size_class_of("za", value) for value in (0, 15, 16, 47, 48, 207, 208, 239, 240, 255)}
     assert za == {0: "xs", 15: "xs", 16: "s", 47: "s", 48: "m", 207: "m", 208: "l", 239: "l",
                   240: "xl", 255: "xl"}
-    for game in ("sv", "bdsp", "za"):
+    for game in ("sv", "bdsp", "swsh", "lgpe", "za"):
         for key, _label, low, high, value in size_classes(game):
             assert low <= value <= high and size_class_of(game, value) == key
 
 
-def test_a_size_locked_species_shows_128_locked_instead_of_hiding_the_size_box(monkeypatch):
+@pytest.mark.parametrize("game, species", [("sv", 150), ("swsh", 150), ("bdsp", 488)])
+def test_a_size_locked_species_shows_128_locked_instead_of_hiding_the_size_box(monkeypatch, game, species):
     """A species PKHeX catches only at the middle of the scale keeps its Size control on screen: it is
     switched to 128 and disabled instead of hidden, and the build carries that 128."""
     monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
-    picker = SimpleNamespace(value={"species": 150, "options": {"size": 0}}, game="sv",
+    picker = SimpleNamespace(value={"species": species, "options": {"size": 0}}, game=game,
                              ribbons=SimpleNamespace(redraw=lambda: None))
     options = OfferOptions(picker)
     options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
@@ -3611,11 +3615,12 @@ def test_a_size_mark_cannot_move_a_locked_species_off_128(monkeypatch):
     assert picker.value["options"]["size"] == 128
 
 
-def test_a_size_locked_species_shows_128_locked_instead_of_hiding_the_size_box(monkeypatch):
+@pytest.mark.parametrize("game, species", [("sv", 150), ("swsh", 150), ("bdsp", 488)])
+def test_a_size_locked_species_shows_128_locked_instead_of_hiding_the_size_box(monkeypatch, game, species):
     """A species PKHeX catches only at the middle of the scale keeps its Size control on screen: it is
     switched to 128 and disabled instead of hidden, and the build carries that 128."""
     monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
-    picker = SimpleNamespace(value={"species": 150, "options": {"size": 0}}, game="sv",
+    picker = SimpleNamespace(value={"species": species, "options": {"size": 0}}, game=game,
                              ribbons=SimpleNamespace(redraw=lambda: None))
     options = OfferOptions(picker)
     options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
