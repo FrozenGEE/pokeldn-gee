@@ -139,15 +139,7 @@ class PokemonPicker:
                              digits=True, limit=3,
 
                              on_change=self._level)
-
-        species_id = int(self.value.get("species") or 0)
-
-        form_id = int(self.value.get("options", {}).get("form") or 0)
-
-        self.sprite = Sprite(app, species_id, bool(self.value.get("shiny")),
-
-                             form=display_form(self.game, species_id, form_id, self.version))
-
+        self.sprite = Sprite(app)
         self.shiny = t.switch(bool(self.value.get("shiny")), self._shiny)
 
         # An egg-born build: the only believable way to have all-31 IVs. A game without eggs hides it.
