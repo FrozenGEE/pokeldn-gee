@@ -95,16 +95,22 @@ def received_paths(mons, output_path, output_format, trades):
     return paths
 
 
-def shown_party(folder):
+def shown_party(folder=None):
     """--save-shown: a callback writing each Pokemon of the console's party, traded or not, as a
-    decrypted 100-byte PK3 named by its PID; the trade menu shows the whole party."""
-    folder = os.path.expanduser(folder)
+    decrypted 100-byte PK3 named by its PID; the trade menu shows the whole party. An egg is announced
+    to the app (pokeldn.app.egg_watch) whether or not a folder is given."""
+    folder = os.path.expanduser(folder) if folder else None
 
     def save(party):
-        os.makedirs(folder, exist_ok=True)
+        from pokeldn.app import egg_watch
+        if folder:
+            os.makedirs(folder, exist_ok=True)
         for i in range(len(party) // monmod.PARTY_MON_SIZE):
             pokemon = monmod.Mon(party[i * monmod.PARTY_MON_SIZE:(i + 1) * monmod.PARTY_MON_SIZE])
             if pokemon.is_empty or not pokemon.checksum_ok:
+                continue
+            egg_watch.announce("frlg", monmod.to_decrypted(pokemon.raw))
+            if not folder:
                 continue
             path = os.path.join(folder, f"frlg-{pokemon.pid:08x}.pk3")
             pokemon.save_pk3(path)

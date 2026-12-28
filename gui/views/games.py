@@ -11,7 +11,7 @@ import flet as ft
 from gui.app import keys_problem
 from pokeldn import console_trainer, panel, progress
 
-from pokeldn.app import bank, command, created, failure, panels, events_gallery, gift_builder, online, received, runner
+from pokeldn.app import bank, command, created, egg_watch, failure, panels, events_gallery, gift_builder, online, received, runner
 from pokeldn.ldn import LINK_PREFIX, ldnd, ldnd_daemon
 
 from pokeldn.swsh import raid_event as swsh_raid_event
@@ -50,6 +50,7 @@ from pokeldn.app.i18n import help_text, t as tr
 EMPTY = "-"   # a dropdown option cannot carry an empty key
 WAIT_HINT = 60   # seconds of waiting for the console before the panel asks whether it is on the right screen
 RETRY_DELAY, RETRIES = 15, 3   # Settings, Retry failed trades: the wait before each retry, and how many in a row
+SHOWN_EGGS_KEPT = 12           # eggs the egg page's check tab keeps, newest first
 # The Tera Raid host's event fields (pokeldn/app/catalog.py) and the context fields an event narrows.
 RAID_EVENT, RAID_DEN, RAID_CATCH = "--raid-event", "--raid-event-group", "--raid-catch-normal"
 SETTLE_S = 0.25   # a pause in typing that saves the settings and redraws the session panel
@@ -1127,6 +1128,8 @@ class SessionPanel:
         self.set_status(tr('games.ready_5fa7aa', 'Ready'), t.MUTED)
         self.board_screen.show(app.settings.board_screen)
         app.board_listeners.append(lambda: self.refresh() if games.visible else None)
+        if hasattr(app, "egg_listeners"):
+            app.egg_listeners.append(self._shown_eggs_changed)
         if hasattr(app, "ldnd_listeners"):
             app.ldnd_listeners.append(lambda: self.refresh() if games.visible and app.settings.radio == "ldnd" else None)
 
@@ -1395,6 +1398,26 @@ class SessionPanel:
             self.run_cards[card["id"]] = card
         self.games.show_run_cards()
 
+    def take_shown_egg(self, game: str, data: bytes) -> None:
+        """An egg the console showed on its trade screen (egg_watch): kept for the egg page's check
+        tab, newest first, an egg shown again not repeated."""
+        eggs = self.app.shown_eggs
+        if any(egg["game"] == game and egg["data"] == data for egg in eggs):
+            return
+        eggs.insert(0, {"game": game, "data": data, "at": time.time()})
+        del eggs[SHOWN_EGGS_KEPT:]
+        for listener in list(self.app.egg_listeners):
+            listener()
+
+    def _shown_eggs_changed(self) -> None:
+        """A new egg was shown in trade: the egg page's check tab, when it is the page on screen,
+        draws it (games.py, GamesView.basic_cards)."""
+        picker = getattr(self.games, "egg_picker", None)
+        tools = self.games.tool
+        if (picker is not None and self.games.visible and tools is not None
+                and tools.key == f"{self.games.game.key}-egg"):
+            picker.refresh_eggs()
+
     def show_partner(self, partner) -> None:
         """Who the online trade meets, what they offer and whether they confirmed."""
         self.partner_state = partner
@@ -1617,6 +1640,11 @@ class SessionPanel:
             self.app.ui(self.render_notice)
             return
         if self.board_screen.take(line):
+            return
+        egg = egg_watch.read(line)
+        if egg is not None:
+            game, data = egg
+            self.app.ui(lambda: self.take_shown_egg(game, data))
             return
         if moved := progress.read(line):
             self.app.ui(lambda: self.show_progress(*moved))

@@ -47,8 +47,9 @@ def make_engine(run_config, lg, *, default_anim_delay=None):
         offered_slots=plan.offered_slots,
         refuse_partner_deoxys_mew=options.refuse_illegit,
         trust_pia=plan.trust_pia, log=elog, owned=plan.owned)
-    if plan.shown_path:
-        eng.on_party = runtime.shown_party(plan.shown_path)
+    # Always: an egg in the console's party is announced to the egg page's check tab, with or
+    # without --save-shown (shown_party).
+    eng.on_party = runtime.shown_party(plan.shown_path)
     lg(f"  seat=RIGHT (Follower / mpId={eng.mpid}); trades={eng.trades}, "
        f"offered_slots={eng.offered_slots}")
     return eng

@@ -3634,3 +3634,48 @@ def test_a_size_mark_cannot_move_a_locked_species_off_128(monkeypatch):
     options._fill_fields = lambda: None
     options.set_size(255)
     assert picker.value["options"]["size"] == 128
+
+
+def test_the_egg_page_check_tab_reads_an_egg_the_console_showed(monkeypatch):
+    """The egg page's segmented switch opens the check tab: with no egg shown it says what the tab is
+    for; an egg the trade showed (egg_watch) is read and shows what is inside it."""
+    import time
+    from gui.views import egg_picker
+    monkeypatch.setattr(egg_picker, "Sprite", lambda app, species, shiny=False, size=0, form=0: SimpleNamespace(
+        control=ft.Container(), show=lambda *a, **k: None))
+    monkeypatch.setattr(egg_picker.EggPicker, "_load_async", lambda self: None)
+    monkeypatch.setattr(egg_picker, "translate", lambda name: name)
+    monkeypatch.setattr(ft.Control, "update", lambda self: None, raising=False)
+    asked = []
+
+    def check_bytes(game, data):
+        asked.append((game, data))
+        return {"species_id": 133, "species": "Eevee", "form": "", "form_id": 0, "shiny": True, "gender": 1,
+                "nature": "Quiet", "ability": "Anticipation", "ball": "Poke Ball", "held_item": "",
+                "moves": ["Tackle", "Tail Whip"], "legal": True, "problems": "",
+                "battle": {"ivs": [31, 5, 19, 31, 31, 14]}}
+    monkeypatch.setattr(egg_picker.SERVICE, "check_bytes", check_bytes)
+    monkeypatch.setattr(egg_picker, "threading", SimpleNamespace(
+        Thread=lambda target, daemon=None, args=None: SimpleNamespace(start=lambda: target(*args))))
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False), shown_eggs=[], ui=lambda fn: fn())
+    picker = egg_picker.EggPicker(app, "swsh", lambda value: None)
+    texts = lambda: [c.value for c in walk(picker.control) if isinstance(c, ft.Text)]
+    assert {"生成宝可梦蛋", "检验宝可梦蛋"} <= set(texts())
+    tab = next(c for c in walk(picker.control) if isinstance(c, ft.Container) and c.on_click
+               and any(x.value == "检验宝可梦蛋" for x in walk(c) if isinstance(x, ft.Text)))
+    tab.on_click(None)
+    assert picker.tab == "check" and asked == []
+    assert any("交换时在游戏里选中一枚蛋" in value for value in texts())
+    egg = b"shown-egg-record"
+    app.shown_eggs.insert(0, {"game": "swsh", "data": egg, "at": time.time()})
+    picker.refresh_eggs()
+    assert asked == [("swsh", egg)]
+    shown = texts()
+    assert "蛋里是 Eevee · 异色 ✦ ♀" in shown and "合法" in shown
+    assert "异色: Yes · 性别: 雌性 · 性格: Quiet · 特性: Anticipation · 精灵球: Poke Ball" in shown
+    assert "个体值: HP 31 · Atk 5 · Def 19 · SpA 31 · SpD 31 · Spe 14" in shown
+    assert "招式: Tackle · Tail Whip" in shown
+    # An egg from another game is not listed on this game's page, and is not read again.
+    app.shown_eggs.insert(0, {"game": "sv", "data": b"other", "at": time.time()})
+    picker.refresh_eggs()
+    assert asked == [("swsh", egg)] and len(picker._egg_cards) == 1

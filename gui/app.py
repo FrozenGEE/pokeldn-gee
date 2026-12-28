@@ -65,6 +65,10 @@ class App:
         self.identities: dict[str, board.Identity | str] = {}   # device -> identity, or why none answered
         self.chips: dict[str, str] = {}                         # device -> chip the last flash detected
         self.board_listeners: list = []                         # called on the UI loop after a check
+        # Eggs the console showed on its trade screen (pokeldn.app.egg_watch): newest first, each
+        # {"game", "data", "at"}; the egg page's check tab draws them, egg_listeners on the UI loop.
+        self.shown_eggs: list = []
+        self.egg_listeners: list = []
         self.hidden_bridges: list[str] = []                     # Windows: bridges with no driver, polled
         self.update: update.Release | None = None               # a newer release GitHub offered
         self.update_state = ""                                  # checking, current, available, offline

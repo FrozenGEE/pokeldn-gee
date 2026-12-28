@@ -1478,3 +1478,41 @@ def test_the_mount_koraidon_is_not_an_exchange_encounter(service):
     assert any("|1007|0|124|" in key for key in keys)
     info = service.make("sv", 1007, TRAINER, wear_ribbons=False)
     assert info["legal"] and "Area Zero" in info["encounter_place"]
+
+
+EGG_SPECIES = {"frlg": 1, "swsh": 133, "bdsp": 133, "sv": 133}
+
+
+@pytest.mark.parametrize("game, species", sorted(EGG_SPECIES.items()))
+def test_the_egg_page_check_tab_hears_an_egg_the_console_showed(service, capsys, game, species):
+    """save_shown announces an egg to the app (egg_watch) with or without the Shown folder: the egg
+    page's check tab then reads it with PKHeX to show the Pokemon inside, its IVs, shine and gender."""
+    from pokeldn.app import egg_watch
+    egg = base64.b64decode(service.make(game, species, TRAINER, as_egg=True)["data"])
+    ordinary = base64.b64decode(service.make(game, species, TRAINER, as_egg=False)["data"])
+    assert egg_watch.is_egg(game, egg) and not egg_watch.is_egg(game, ordinary)
+    pokemon.save_shown(game, None, ordinary)
+    assert capsys.readouterr().out == ""                   # not an egg: announced not at all
+    assert pokemon.save_shown(game, None, egg) is None     # no folder: the announcement only
+    out = capsys.readouterr().out.strip().splitlines()
+    assert len(out) == 1 and egg_watch.read(out[0]) == (game, egg)
+    inside = service.check_bytes(game, egg)
+    assert inside["legal"] and inside["species_id"] == species and len(inside["battle"]["ivs"]) == 6
+
+
+def test_frlg_shown_party_announces_its_eggs_without_saving_anything(service, tmp_path, capsys):
+    from pokeldn.app import egg_watch
+    from pokeldn.frlg.link.trade_runtime import shown_party
+    from pokeldn.frlg.save import mon as monmod
+    egg = monmod.Mon.from_pk3(base64.b64decode(service.make("frlg", 1, TRAINER, as_egg=True)["data"]))
+    other = monmod.Mon.from_pk3(base64.b64decode(service.make("frlg", 1, TRAINER, as_egg=False)["data"]))
+    party = egg.raw + other.raw + bytes(4 * monmod.PARTY_MON_SIZE)
+    shown_party(None)(party)
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith(egg_watch.PREFIX)]
+    assert len(lines) == 1
+    game, data = egg_watch.read(lines[0])
+    assert game == "frlg" and service.check_bytes("frlg", data)["species_id"] == 1
+    folder = tmp_path / "Shown"
+    shown_party(str(folder))(party)
+    assert sorted(path.name for path in folder.iterdir()) == sorted(
+        f"frlg-{mon.pid:08x}.pk3" for mon in (egg, other))

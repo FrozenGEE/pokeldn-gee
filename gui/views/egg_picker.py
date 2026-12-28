@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import threading
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -63,6 +64,8 @@ class EggPicker:
             "marks": [0] * 6,
         }
         self._sprite = Sprite(app, 0, size=MINI)
+        self.tab = "make"                      # make (generate an egg) or check (an egg shown in trade)
+        self._egg_cards: dict[bytes, dict] = {}   # shown egg record -> {"pending"} / {"info"} / {"error"}
         self._loaded: list[dict] = []
         self._result: ft.Control | None = None
         self._marks_buttons: list[ft.Container] = []
@@ -280,6 +283,24 @@ class EggPicker:
         self._root = ft.Column(spacing=10, tight=True)
 
     def _show_root(self) -> None:
+        tabs = t.segmented(
+            [("make", tr("egg.tab_make", "生成宝可梦蛋"), "egg"),
+             ("check", tr("egg.tab_check", "检验宝可梦蛋"), "eye")],
+            self.tab, self._tab_changed)
+        body = self._make_root() if self.tab == "make" else self._check_root()
+        self._root.controls = [ft.Row([tabs], alignment=ft.MainAxisAlignment.CENTER), *body]
+        try:
+            self.control.update()
+        except RuntimeError:
+            pass
+
+    def _tab_changed(self, key: str) -> None:
+        if key not in ("make", "check") or key == self.tab:
+            return
+        self.tab = key
+        self._show_root()
+
+    def _make_root(self) -> list[ft.Control]:
         children: list[ft.Control] = [
             t.card(
                 tr("egg.source", "宝可梦蛋"),
@@ -300,11 +321,114 @@ class EggPicker:
             children.append(self._error_text)
         if self._result_holder.controls:
             children.append(self._result_holder)
-        self._root.controls = children
+        return children
+
+    # ------------------------------------------------------------------ egg check
+    def _shown_eggs(self) -> list[dict]:
+        """Eggs the console showed on its trade screen for this game, newest first (egg_watch)."""
+        return [egg for egg in getattr(self.app, "shown_eggs", []) if egg.get("game") == self.game]
+
+    def refresh_eggs(self) -> None:
+        """A shown egg arrived: redraw the check tab, which starts reading a new egg."""
+        if self.tab == "check":
+            self._show_root()
+
+    def _check_root(self) -> list[ft.Control]:
+        eggs = self._shown_eggs()
+        if not eggs:
+            return [t.card(tr("egg.check_title", "检验宝可梦蛋"), t.text(
+                tr("egg.check_hint", "交换时在游戏里选中一枚蛋、还没有确认交换，pokeldn 读到它后就会在这里显示"
+                                     "蛋里是什么宝可梦，以及个体值、异色、性别等。"), 13, t.MUTED))]
+        return [self._egg_card(egg) for egg in eggs]
+
+    def _egg_card(self, egg: dict) -> ft.Control:
+        data = egg["data"]
+        state = self._egg_cards.get(data)
+        if state is None:
+            self._egg_cards[data] = {"pending": True}
+            threading.Thread(target=self._decode_egg, args=(data,), daemon=True).start()
+            state = self._egg_cards[data]     # read again: a quick answer may already be in
+        if state.get("pending"):
+            return ft.Container(
+                t.text(tr("egg.check_reading", "正在读取蛋…"), 13, t.MUTED),
+                padding=14, border_radius=10, bgcolor=t.PANEL, border=ft.Border.all(1, t.BORDER))
+        if state.get("error"):
+            return ft.Container(
+                ft.Column([
+                    ft.Text(tr("egg.check_unreadable", "读不出这枚蛋"), size=14, weight=ft.FontWeight.BOLD),
+                    t.text(str(state["error"]), 12, t.RED, selectable=True),
+                ], spacing=4, tight=True),
+                padding=14, border_radius=10, bgcolor=t.PANEL, border=ft.Border.all(1, t.RED))
+        info = state["info"]
+        sid = int(info.get("species_id") or 0)
+        form = int(info.get("form_id") or 0)
+        shiny = bool(info.get("shiny"))
+        name = translate(str(info.get("species") or sid))
+        form_name = translate(str(info.get("form") or ""))
+        if form_name and form_name.lower().startswith("form "):
+            form_name = ""
+        gender = info.get("gender")
+        gender_symbol = {0: " ♂", 1: " ♀", 2: " " + tr("egg.genderless", "无性别")}.get(gender, "")
+        inside = name + (f" · {form_name}" if form_name else "") + (f" · {tr('egg.shiny', '异色')} ✦" if shiny else "") + gender_symbol
+        title = tr("egg.check_inside", "蛋里是 {value0}", value0=inside)
+        legal = bool(info.get("legal"))
+        status = tr("egg.legal", "合法") if legal else tr("egg.illegal", "非法")
+        status_color = t.GREEN if legal else t.RED
+        lines: list[ft.Control] = []
+        gender_word = {0: tr("egg.male", "雄性"), 1: tr("egg.female", "雌性"), 2: tr("egg.genderless", "无性别")}.get(gender)
+        pairs = [(tr("egg.shiny", "异色"), tr("pokemon.yes_85a39a", "Yes") if shiny else tr("pokemon.no_1ea442", "No"))]
+        if gender_word:
+            pairs.append((tr("egg.gender", "性别"), gender_word))
+        for key, label in (("nature", tr("egg.nature", "性格")), ("ability", tr("egg.ability", "特性")),
+                           ("ball", tr("egg.ball", "精灵球")), ("held_item", tr("egg.item", "携带物"))):
+            value = translate(str(info.get(key) or ""))
+            if value:
+                pairs.append((label, value))
+        details = [f"{label}: {value}" for label, value in pairs]
+        if details:
+            lines.append(t.text(" · ".join(details), 12, t.MUTED, selectable=True))
+        ivs = (info.get("battle") or {}).get("ivs") or []
+        if len(ivs) == 6:
+            labels = (tr("pokemon.hp_9449a7", "HP"), tr("pokemon.atk_f231c4", "Atk"),
+                      tr("pokemon.def_fcc0fc", "Def"), tr("pokemon.spa_099d09", "SpA"),
+                      tr("pokemon.spd_08fc8c", "SpD"), tr("pokemon.spe_80f7bc", "Spe"))
+            lines.append(t.text(f"{tr('egg.iv', '个体值')}: " + " · ".join(
+                f"{label} {value}" for label, value in zip(labels, ivs)), 12, t.SOFT, selectable=True))
+        moves = info.get("moves") or []
+        if moves:
+            lines.append(t.text(f"{tr('egg.moves', '招式')}: " + " · ".join(
+                translate(str(move)) for move in moves), 12, t.SOFT, selectable=True))
+        if not legal and info.get("problems"):
+            lines.append(t.text(str(info["problems"]), 11, t.RED, selectable=True))
+        when = time.strftime("%H:%M:%S", time.localtime(egg.get("at") or time.time()))
+        lines.append(t.text(tr("egg.check_found", "交换中检测到 · {value0}", value0=when), 11, t.MUTED))
+        sprite = Sprite(self.app, sid, shiny, size=MINI, form=display_form(self.game, sid, form))
+        return ft.Container(
+            ft.Column([
+                ft.Row([
+                    sprite.control,
+                    ft.Container(ft.Text(title, size=14, weight=ft.FontWeight.BOLD, selectable=True), expand=True),
+                    t.text(status, 12, status_color, weight=ft.FontWeight.BOLD),
+                ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                *lines,
+            ], spacing=6, tight=True),
+            padding=14, border_radius=10, bgcolor=t.PANEL, border=ft.Border.all(1, status_color))
+
+    def _decode_egg(self, data: bytes) -> None:
+        """Reads a shown egg record with PKHeX for the check tab: what species, IVs, shine, gender."""
         try:
-            self.control.update()
-        except RuntimeError:
-            pass
+            state = {"info": SERVICE.check_bytes(self.game, data)}
+        except Exception as exc:  # noqa: BLE001
+            state = {"error": error_message(exc)}
+
+        def apply() -> None:
+            if data not in self._egg_cards:
+                return
+            self._egg_cards[data] = state
+            if self.tab == "check":
+                self._show_root()
+
+        self.app.ui(apply)
 
     def _show_loading(self) -> None:
         self._error_text.value = tr("egg.loading", "正在加载...")

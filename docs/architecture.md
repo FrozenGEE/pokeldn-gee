@@ -45,6 +45,12 @@ Shield traded Kubfu for Onix, received Kubfu back for the Onix and then left on 
 Save the Pokemon the console shows (`--save-shown FOLDER`) writes shown records before trade
 confirmation. The app keeps those files in `Shown`, separate from received trades and the Bank.
 
+An egg the console shows on its trade screen is also announced to the app, with or without
+`--save-shown`: the launchers call `pokeldn.app.egg_watch.announce` inside `save_shown` (and
+`shown_party` for FireRed/LeafGreen), which prints one `[egg-shown]` line the session panel reads.
+The egg page's check tab (检验宝可梦蛋) lists those eggs newest first and has PKHeX describe each one:
+the species, form, shininess, gender, nature, ability, ball, held item, IVs, moves and legality.
+
 ### Ending a run
 
 A host normally stops after the console leaves following a trade. FireRed and LeafGreen hosts also

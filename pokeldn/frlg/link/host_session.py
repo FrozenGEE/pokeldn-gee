@@ -62,7 +62,9 @@ class HostSession:
                 union_room_battle=union_room_battle, battle_forfeit=battle_forfeit,
                 battle_move_slot=battle_move_slot, colosseum=colosseum,
                 log=log, partner=partner, owned=plan.owned if plan is not None else ())
-            if plan is not None and plan.shown_path:
+            if plan is not None:
+                # Always: an egg in the console's party is announced to the egg page's check tab,
+                # with or without --save-shown (shown_party).
                 from pokeldn.frlg.link.trade_runtime import shown_party
                 self.activity.on_party = shown_party(plan.shown_path)
         else:

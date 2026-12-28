@@ -43,6 +43,8 @@ def decode_mon(mon):
     # ribbon word. Mew/Deoxys obedience and tradability; an unhatched mon also needs met location
     # 0xFF [src/pokemon_summary_screen.c:2665].
     ribbon_word = int.from_bytes(misc[8:12], "little")
+    # PK3.IsEgg: bit 30 of IV32 [PKHeX.Core/PKM/PK3.cs]; an egg is still the species it will hatch into.
+    is_egg = bool((int.from_bytes(misc[4:8], "little") >> 30) & 1)
     return {
         "pid": pid, "otid": otid,
         "nickname": gba_str(mon[8:18], mon[18]),
@@ -51,6 +53,7 @@ def decode_mon(mon):
         "checksum_ok": calc == stored,
         "stored": stored, "calc": calc,
         "species": species, "species_name": SPECIES.get(species, f"#{species}"),
+        "isEgg": is_egg,
         "heldItem": int.from_bytes(growth[2:4], "little"),
         "exp": int.from_bytes(growth[4:8], "little"),
         "moves": [int.from_bytes(attacks[i * 2:i * 2 + 2], "little") for i in range(4)],

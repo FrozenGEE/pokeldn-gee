@@ -662,14 +662,20 @@ def save_received(game, path, data):
 
 def save_shown(game, folder, data):
     """Writes a Pokemon the console showed on its trade screen to `folder`, traded or not, named by its
-    encryption constant (a PK3's PID): a record shown again replaces its file. -> the path, or None."""
-    if not folder or not data:
+    encryption constant (a PK3's PID): a record shown again replaces its file. -> the path, or None.
+    An egg is also announced to the app whether or not `folder` is given (pokeldn.app.egg_watch):
+    the egg page's check tab reads it and shows what is inside."""
+    if not data:
         return None
     from pokeldn.host_support import write_file
     data = entity_bytes(game, data)
     if game == "lgpe" and len(data) == 232:
         data += bytes(28)
     if len(data) not in RECORD_SIZES[game]:
+        return None
+    from pokeldn.app import egg_watch
+    egg_watch.announce(game, data)
+    if not folder:
         return None
     path = os.path.join(os.path.expanduser(folder), f"{game}-{data[:4][::-1].hex()}.{EXTENSIONS[game]}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
