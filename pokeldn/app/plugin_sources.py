@@ -213,10 +213,8 @@ def followed() -> list[str]:
 
 def _write(urls: list[str]) -> None:
     path = _list_file()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps([u for u in urls if u not in (BUILT_IN, ZH_SOURCE)], indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    from pokeldn.app import atomic
+    atomic.write_text(path, json.dumps([u for u in urls if u not in (BUILT_IN, ZH_SOURCE)], indent=1), encoding="utf-8")
 
 
 def add(text: str) -> Source:
@@ -267,10 +265,8 @@ def fetch(url: str) -> Source:
         return source
     source.fetched = time.time()
     path = _cache_file(url)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"fetched": source.fetched, "listing": json.loads(data)}), encoding="utf-8")
-    os.replace(tmp, path)
+    from pokeldn.app import atomic
+    atomic.write_text(path, json.dumps({"fetched": source.fetched, "listing": json.loads(data)}), encoding="utf-8")
     return source
 
 

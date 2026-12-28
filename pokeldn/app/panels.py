@@ -28,10 +28,8 @@ def load(plugin_id: str) -> dict:
 
 
 def _save(plugin_id: str, data: dict) -> None:
-    _folder().mkdir(parents=True, exist_ok=True)
-    temp = _path(plugin_id).with_suffix(".part")
-    temp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    os.replace(temp, _path(plugin_id))
+    from pokeldn.app import atomic
+    atomic.write_text(_path(plugin_id), json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 
 def apply(plugin_id: str, message: dict) -> bool:

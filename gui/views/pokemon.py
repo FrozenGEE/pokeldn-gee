@@ -2316,6 +2316,10 @@ class RibbonPanel:
 
         self.busy = False   # a tap waits for the last one's record
 
+        self.queued: dict = {}   # ribbon values tapped while a record is being kept
+
+        self.queue_lock = threading.Lock()
+
         self.shown: list[dict] = []
 
         self.marks: set[str] = set()   # the random-mark ids of the last list, for 蛋生's pick cleanup
@@ -2520,7 +2524,7 @@ class RibbonPanel:
 
 
 
-    def _load(self) -> None:
+    def _load(self, quiet: bool = False) -> None:
 
         picker = self.picker
 
@@ -2532,7 +2536,9 @@ class RibbonPanel:
 
         token = self.token
 
-        self.body.controls = reloading(self.body.controls, skeleton_chips(label=tr('pokemon.reading_ribbons', 'Reading ribbons')))
+        if not quiet:
+
+            self.body.controls = reloading(self.body.controls, skeleton_chips(label=tr('pokemon.reading_ribbons', 'Reading ribbons')))
 
         game, app = picker.game, picker.app
 
@@ -2826,93 +2832,97 @@ class RibbonPanel:
 
             self._show(self.shown, "")
 
-            self._load()     # a ribbon the picks make illegal (or exclusive) is dropped from the list
+            self._load(quiet=True)     # keep the chips on screen while the legal list refreshes
 
             return
 
-        if self.busy:
+        # Show the new chip state at once. Keeping the record and refreshing the legal
+        # ribbon list happen in the background; clicks during that wait are queued and
+        # applied in order instead of being dropped.
+        for ribbon in self.shown:
+            if ribbon["id"] in values and not ribbon.get("fixed"):
+                ribbon["value"] = values[ribbon["id"]]
+        self._show(self.shown, "")
+        with self.queue_lock:
+            self.queued.update(values)
+        self._pump_ribbons()
 
+    def _pump_ribbons(self) -> None:
+        """Apply queued built-record ribbon changes one batch at a time."""
+        with self.queue_lock:
+            if self.busy or not self.queued:
+                return
+            batch = dict(self.queued)
+            self.queued.clear()
+        picker = self.picker
+        path = picker.value.get("file")
+        if not path:
             return
-
         self.busy = True
 
-
-
         def work():
-
+            file = path
+            info = None
+            error = ""
+            found = None
             try:
-
-                info = SERVICE.check(picker.game, path, {"ribbons": values})
-
-                if not info["legal"] and not SERVICE.allow_illegal:
-
-                    raise builder.BuilderError(info.get("problems") or info["report"])
-
-                chosen = picker.options.chosen
-
-                picks = dict(chosen.get("ribbons") or {})
-
-                for ribbon, value in values.items():
-
-                    if value:
-
-                        picks[ribbon] = value
-
-                        other = OPPOSITE_RIBBON.get(ribbon)
-
-                        if other:
-
-                            picks.pop(other, None)
-
+                while True:
+                    info = SERVICE.check(picker.game, file, {"ribbons": batch})
+                    if not info["legal"] and not SERVICE.allow_illegal:
+                        raise builder.BuilderError(info.get("problems") or info["report"])
+                    chosen = picker.options.chosen
+                    picks = dict(chosen.get("ribbons") or {})
+                    for ribbon, value in batch.items():
+                        if value:
+                            picks[ribbon] = value
+                            other = OPPOSITE_RIBBON.get(ribbon)
+                            if other:
+                                picks.pop(other, None)
+                        else:
+                            picks.pop(ribbon, None)
+                    if picks:
+                        chosen["ribbons"] = picks
                     else:
-
-                        picks.pop(ribbon, None)
-
-                if picks:
-
-                    chosen["ribbons"] = picks
-
-                else:
-
-                    chosen.pop("ribbons", None)
-
-                file = SERVICE.keep(picker.game, info)
-
-                picker.value.update(file=file, summary=builder.summary(info), legal=info["legal"],
-
-                                    report="" if info["legal"] else info["report"],
-
-                                    ribbon_names=worn_names(picker.game, file))
-
-                picker.options.relabel()
-
-                picker.on_change(dict(picker.value))
-
-                done = picker._show_result
-
+                        chosen.pop("ribbons", None)
+                    file = SERVICE.keep(picker.game, info)
+                    picker.value.update(file=file, summary=builder.summary(info), legal=info["legal"],
+                                        report="" if info["legal"] else info["report"],
+                                        ribbon_names=[r["name"] for r in self.shown if r["value"]])
+                    picker.options.relabel()
+                    picker.on_change(dict(picker.value))
+                    with self.queue_lock:
+                        if self.queued:
+                            batch = dict(self.queued)
+                            self.queued.clear()
+                            continue
+                    break
+                found = SERVICE.ribbons(picker.game, file)
+                if info is not None:
+                    picker.value.update(file=file, summary=builder.summary(info), legal=info["legal"],
+                                        report="" if info["legal"] else info["report"],
+                                        ribbon_names=[r["name"] for r in found if r["value"]])
+                    picker.on_change(dict(picker.value))
             except Exception as exc:
-
-                message = error_message(exc)
-
-                done = lambda: self._show([], message)   # noqa: E731
-
-                reload_it = False
-
-            else:
-
-                reload_it = True
+                error = error_message(exc)
+            finished_file = file
 
             def finished():
-
                 self.busy = False
-
-                done()
-
+                with self.queue_lock:
+                    more = bool(self.queued)
+                if error:
+                    with self.queue_lock:
+                        self.queued.clear()
+                    self._show([], error)
+                else:
+                    picker.value["file"] = finished_file
+                    self.loaded_for = self.key()   # the fresh list is shown below; do not fetch it twice
+                    picker._show_result()
+                    if not more:
+                        self._show(found or [], "")
                 picker.control.update()
-
-                if reload_it:
-
-                    self._load()    # what the change makes illegal is hidden, so the list is read again
+                if not error and more:
+                    self._pump_ribbons()
 
             picker.app.ui(finished)
 

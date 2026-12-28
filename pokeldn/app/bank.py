@@ -57,9 +57,8 @@ def _read_meta(path) -> dict:
 
 def _write_meta(path, meta: dict) -> None:
     target = _meta_path(path)
-    tmp = target.with_suffix(".tmp")
-    tmp.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    os.replace(tmp, target)
+    from pokeldn.app import atomic
+    atomic.write_text(target, json.dumps(meta, indent=2), encoding="utf-8")
 
 
 def _digest(data: bytes) -> str:
@@ -252,9 +251,8 @@ def edit(entry: Entry, fields: dict) -> Entry:
         raise BuilderError(reply["problems"])
     content = base64.b64decode(reply["data"])
     path = Path(entry.path)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_bytes(content)
-    os.replace(tmp, path)
+    from pokeldn.app import atomic
+    atomic.write_bytes(path, content)
     meta = _read_meta(path)
     meta.update({"species": reply["species"], "species_id": int(reply["species_id"]), "shiny": bool(reply["shiny"]),
                  "summary": summary(reply), "legal": bool(reply["legal"]), "sha256": _digest(content),

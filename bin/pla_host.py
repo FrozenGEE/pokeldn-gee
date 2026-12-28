@@ -29,6 +29,7 @@ from pokeldn.ldn import hold_after_trade_over, left_after_trade, pia6, pia_conne
 from pokeldn.ldn import channel_table
 from pokeldn import for_receiver, trade_back
 from pokeldn.app import screen
+from pokeldn.app import atomic
 from pokeldn.online import session as online
 from pokeldn.pla import data_exchange, game_channel, trade_box
 from pokeldn.pla import pokemon as pla_pokemon
@@ -558,11 +559,7 @@ def prepare_dex(args):
             nxt = (int(dex_entries[completed].get("ordinal") or dex_entries[completed]["dex"])
                    if not done else 1)
         data = {"next": nxt, "done": done, "item": 0, "total": total, "traded": all_traded}
-        tmp = dex_progress + ".tmp"
-        os.makedirs(os.path.dirname(os.path.abspath(dex_progress)), exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, ensure_ascii=False)
-        os.replace(tmp, dex_progress)
+        atomic.write_text(dex_progress, json.dumps(data, ensure_ascii=False))
         last_dex = int(dex_entries[completed - 1]["dex"]) if completed else start - 1
         print(f"[pla] dex progress {last_dex}/{total}" + (" complete" if done else ""), flush=True)
 
@@ -657,11 +654,7 @@ def main():
             if dex_progress and not args.dex_multi_form:
                 data = {"next": 1, "done": True, "item": 0, "total": total,
                         "traded": traded_list}
-                tmp = dex_progress + ".tmp"
-                os.makedirs(os.path.dirname(os.path.abspath(dex_progress)), exist_ok=True)
-                with open(tmp, "w", encoding="utf-8") as fh:
-                    json.dump(data, fh, ensure_ascii=False)
-                os.replace(tmp, dex_progress)
+                atomic.write_text(dex_progress, json.dumps(data, ensure_ascii=False))
             return 0
         if args.dex_single and args.dex_single_count > 0:
             print(f"[pla] trade-dex: single Pokemon at unit {start}, "

@@ -19,6 +19,7 @@ from pokeldn.frlg.gift.mystery_gift import (
 from pokeldn.frlg.rom import builds
 from pokeldn.frlg.rom.buffer_payloads import PAYLOADS
 from pokeldn.frlg.save import sav
+from pokeldn.app import atomic
 from pokeldn.rse.constants import SWITCH_EMERALD
 
 C = mg_script
@@ -283,9 +284,7 @@ class SaveBackupServer(_Server):
             if at >= sav.SAVE_SIZE:
                 os.remove(path)
             else:
-                with open(path + ".tmp", "wb") as handle:
-                    handle.write(image[:at])
-                os.replace(path + ".tmp", path)
+                atomic.write_bytes(path, bytes(image[:at]))
         except OSError:
             pass
 

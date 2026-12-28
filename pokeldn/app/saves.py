@@ -8,6 +8,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from pokeldn.app import atomic
 from pokeldn.app.paths import SAVES
 from pokeldn.frlg.save import sav
 
@@ -48,11 +49,10 @@ def read_meta(path) -> dict:
 
 
 def write_meta(path, **fields) -> dict:
-    meta = {**read_meta(path), **fields}
     target = _meta_path(path)
-    tmp = target.with_suffix(".tmp")
-    tmp.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    os.replace(tmp, target)
+    with atomic.lock(target):
+        meta = {**read_meta(path), **fields}
+        atomic.write_text(target, json.dumps(meta, indent=2), encoding="utf-8")
     return meta
 
 

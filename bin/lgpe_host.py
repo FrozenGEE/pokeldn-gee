@@ -23,6 +23,7 @@ from pokeldn.host_support import open_output
 from pokeldn import launcher
 from pokeldn import pokemon as pokemon_service
 from pokeldn.app import dex_progress
+from pokeldn.app import atomic
 from pokeldn.ldn import clone, pia3, pia4, reliable3, station4, station9, sync_clock
 from pokeldn.lgpe import pb7
 from pokeldn.lgpe.trade import (keep_received, keep_shown, TRADE_IN_PROGRESS, _answer_offer, _send_step,
@@ -467,11 +468,7 @@ def build_dex_offers(args):
                    if not done else 1)
         data = {"next": nxt, "done": done, "item": 0,
                 "total": unit_total, "traded": all_traded}
-        tmp = progress + ".tmp"
-        os.makedirs(os.path.dirname(os.path.abspath(progress)), exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, ensure_ascii=False)
-        os.replace(tmp, progress)
+        atomic.write_text(progress, json.dumps(data, ensure_ascii=False))
         last_dex = int(dex_entries[completed - 1]["dex"]) if completed else start - 1
         print(f"[lgh] dex progress {last_dex}/{unit_total}" + (" complete" if done else ""), flush=True)
 

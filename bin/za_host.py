@@ -37,6 +37,7 @@ from pokeldn.ldn.transport import HostTransport, find_ap_phy
 from pokeldn.host_support import resolve_keys, needs_root
 from pokeldn import launcher
 from pokeldn.app import screen
+from pokeldn.app import atomic
 
 
 # The departure's longest path (docs/za.md, A host leaving), plus a second.
@@ -646,11 +647,7 @@ def main(argv=None):
             if dex_progress and not filtered:
                 data = {"next": 1, "done": True, "item": int(args.dex_item or 0),
                         "total": total, "traded": traded_list}
-                tmp = dex_progress + ".tmp"
-                os.makedirs(os.path.dirname(os.path.abspath(dex_progress)), exist_ok=True)
-                with open(tmp, "w", encoding="utf-8") as fh:
-                    json.dump(data, fh, ensure_ascii=False)
-                os.replace(tmp, dex_progress)
+                atomic.write_text(dex_progress, json.dumps(data, ensure_ascii=False))
             return 0
         if args.dex_single and args.dex_single_count > 0:
             print(f"[za-host] trade-dex: single Pokemon at unit {start}, x{args.dex_single_count}", flush=True)
@@ -676,11 +673,7 @@ def main(argv=None):
                        if not done else 1)
             data = {"next": nxt, "done": done, "item": int(args.dex_item or 0),
                     "total": total, "traded": all_traded}
-            tmp = dex_progress + ".tmp"
-            os.makedirs(os.path.dirname(os.path.abspath(dex_progress)), exist_ok=True)
-            with open(tmp, "w", encoding="utf-8") as fh:
-                json.dump(data, fh, ensure_ascii=False)
-            os.replace(tmp, dex_progress)
+            atomic.write_text(dex_progress, json.dumps(data, ensure_ascii=False))
             last_dex = int(dex_entries[completed - 1]["dex"]) if completed else start - 1
             print(f"[za-host] dex progress {last_dex}/{total}"
                   + (" complete" if done else ""), flush=True)

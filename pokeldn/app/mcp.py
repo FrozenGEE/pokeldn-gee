@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 from pokeldn.app.paths import DATA, ROOT
+from pokeldn.app import atomic
 
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")   # newest first
 PORT = 47615               # tried first, so a client set up with the URL keeps working across launches
@@ -403,11 +404,9 @@ def new_token() -> str:
 
 def write_connection(url: str, token: str) -> None:
     CONNECTION.parent.mkdir(parents=True, exist_ok=True)
-    tmp = CONNECTION.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"url": url, "token": token, "pid": os.getpid()}), encoding="utf-8")
+    atomic.write_text(CONNECTION, json.dumps({"url": url, "token": token, "pid": os.getpid()}))
     if os.name != "nt":
-        os.chmod(tmp, 0o600)
-    os.replace(tmp, CONNECTION)
+        os.chmod(CONNECTION, 0o600)
 
 
 def read_connection() -> dict | None:
@@ -508,9 +507,7 @@ def add_to_deepseek_harness() -> None:
     if path.exists():
         path.with_name(path.name + ".bak").write_text(text, encoding="utf-8")
     joined = (text.rstrip() + "\n\n" if text.strip() else "") + deepseek_harness_block()
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(joined, encoding="utf-8")
-    os.replace(tmp, path)
+    atomic.write_text(path, joined)
 
 
 def remove_from_deepseek_harness() -> bool:
@@ -526,9 +523,7 @@ def remove_from_deepseek_harness() -> bool:
     while end < len(text) and text[end] in "\r\n":
         end += 1
     path.with_name(path.name + ".bak").write_text(text, encoding="utf-8")
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text[:start] + text[end:], encoding="utf-8")
-    os.replace(tmp, path)
+    atomic.write_text(path, text[:start] + text[end:])
     return True
 
 
@@ -551,9 +546,7 @@ def _edit_json_config(path: Path, key: str, mutate: Callable[[dict], bool]) -> b
     path.parent.mkdir(parents=True, exist_ok=True)
     if text:
         path.with_name(path.name + ".bak").write_text(text, encoding="utf-8")
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    atomic.write_text(path, json.dumps(data, indent=2))
     return True
 
 

@@ -33,6 +33,7 @@ from pokeldn import config, gen8, for_receiver
 from pokeldn.host_support import resolve_keys, needs_root
 from pokeldn import launcher
 from pokeldn.ldn import hold_after_trade_over, host4, left_after_trade, mesh_protocol as mesh, time_is_up
+from pokeldn.app import atomic
 from pokeldn.ldn import api as ldn
 from pokeldn.ldn import pia_lan
 from pokeldn.ldn.ldn_mitm_host import IpHostTransport
@@ -697,11 +698,7 @@ def build_dex_offers(args):
                    if not done else 1)
         data = {"next": nxt, "done": done, "item": int(args.dex_item or 0),
                 "total": unit_total, "traded": all_traded}
-        tmp = progress + ".tmp"
-        os.makedirs(os.path.dirname(os.path.abspath(progress)), exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, ensure_ascii=False)
-        os.replace(tmp, progress)
+        atomic.write_text(progress, json.dumps(data, ensure_ascii=False))
         last_dex = int(dex_entries[completed - 1]["dex"]) if completed else start - 1
         print(f"[sw] dex progress {last_dex}/{unit_total}" + (" complete" if done else ""), flush=True)
 

@@ -20,6 +20,7 @@ from pokeldn.app.dex_items import (
     SIZE_TIER_VALUES,
 )
 from pokeldn.app.dex_progress import dex_entries, pla_dex_entries, target_units
+from pokeldn.app import atomic
 from pokeldn.app.i18n import t as tr
 from pokeldn.app.paths import DATA
 
@@ -813,19 +814,17 @@ class ItemQueue:
     def _write_progress(self, nxt: int) -> None:
         if self.is_preview:
             return
-        try:
-            data = json.loads(self.progress_path.read_text(encoding="utf-8"))
-            if not isinstance(data, dict):
+        with atomic.lock(self.progress_path):
+            try:
+                data = json.loads(self.progress_path.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    data = {}
+            except Exception:
                 data = {}
-        except Exception:
-            data = {}
-        data = dict(data)
-        data.update({"next": int(nxt), "done": False,
-                     "item": int(self.state.get("item") or 0), "total": self.total})
-        tmp = str(self.progress_path) + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, ensure_ascii=False)
-        os.replace(tmp, self.progress_path)
+            data = dict(data)
+            data.update({"next": int(nxt), "done": False,
+                         "item": int(self.state.get("item") or 0), "total": self.total})
+            atomic.write_text(self.progress_path, json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
     def _apply(self, ev=None) -> None:
         _data, units, _unit, _completed, _total, _done = self._progress()

@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from pokeldn import console_trainer
+from pokeldn.app import atomic
 from pokeldn.app.paths import DATA, RECEIVED
 
 PATH = DATA / "settings.json"
@@ -116,17 +117,15 @@ class Settings:
             self.switch_sid, self.switch_tid = divmod(self.sid << 16 | self.tid, SWITCH_TID_LIMIT)
 
     def save(self) -> None:
-        PATH.parent.mkdir(parents=True, exist_ok=True)
-        data = asdict(self)
-        if not self.remember_raid_reward:
-            for stored in data.get("tool_values", {}).values():
-                if isinstance(stored, dict):
-                    values = stored.get("values")
-                    if isinstance(values, dict):
-                        values.pop("--raid-reward", None)
-        tmp = PATH.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        os.replace(tmp, PATH)
+        with atomic.lock(PATH):
+            data = asdict(self)
+            if not self.remember_raid_reward:
+                for stored in data.get("tool_values", {}).values():
+                    if isinstance(stored, dict):
+                        values = stored.get("values")
+                        if isinstance(values, dict):
+                            values.pop("--raid-reward", None)
+            atomic.write_text(PATH, json.dumps(data, indent=2), encoding="utf-8")
 
     def version(self, game: str) -> str:
         """The version `game`'s tools run as: the one picked, else its first."""

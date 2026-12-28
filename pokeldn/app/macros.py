@@ -43,9 +43,8 @@ def _free_path(name: str) -> Path:
 def save(macro: Macro, path: Path | None = None) -> Path:
     MACROS.mkdir(parents=True, exist_ok=True)
     path = path or _free_path(macro.name)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(macro.dumps(), encoding="utf-8")
-    tmp.replace(path)
+    from pokeldn.app import atomic
+    atomic.write_text(path, macro.dumps(), encoding="utf-8")
     return path
 
 

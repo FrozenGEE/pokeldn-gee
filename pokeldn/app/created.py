@@ -169,9 +169,8 @@ def favorites() -> set[str]:
 def save_favorites(ids: set[str]) -> None:
     try:
         POKEMON.mkdir(parents=True, exist_ok=True)
-        tmp = FAVORITES.with_suffix(".tmp")
-        tmp.write_text(json.dumps(sorted(ids), ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, FAVORITES)
+        from pokeldn.app import atomic
+        atomic.write_text(FAVORITES, json.dumps(sorted(ids), ensure_ascii=False, indent=1), encoding="utf-8")
     except OSError:
         pass
 

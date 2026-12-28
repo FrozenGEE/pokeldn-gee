@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from pokeldn.app import paths
+from pokeldn.app import atomic
 from pokeldn.app import settings as settings_module
 
 SETTINGS = "settings/settings.json"
@@ -140,9 +141,7 @@ def restore(source: str | Path, received: str = "", safety: str | Path | None = 
                     raise BackupError("The backup's settings cannot be read.")
                 staged = settings_module.STAGED
                 staged.parent.mkdir(parents=True, exist_ok=True)
-                temporary = staged.with_suffix(".tmp")
-                temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
-                os.replace(temporary, staged)
+                atomic.write_text(staged, json.dumps(data, indent=2))
             roots = folders(received)
             count, size = int(settings is not None), settings.file_size if settings else 0
             for info in members:

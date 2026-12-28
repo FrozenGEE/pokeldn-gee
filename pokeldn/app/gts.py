@@ -114,9 +114,8 @@ class Service:
         state["changed"] = self.clock()
         home = self.folder / state["id"]
         home.mkdir(parents=True, exist_ok=True)
-        tmp = home / "state.tmp"
-        tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
-        os.replace(tmp, home / "state.json")
+        from pokeldn.app import atomic
+        atomic.write_text(home / "state.json", json.dumps(state, indent=1), encoding="utf-8")
 
     def _changed(self):
         for listener in list(self.listeners):
