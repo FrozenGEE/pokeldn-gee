@@ -132,7 +132,7 @@ ACTIVITIES = {    # key -> (name, icon)
     "tera-raid": (tr('catalog.activity_tera_raid', 'Tera Raid'), "diamond-gem"),
     "circle": (tr('catalog.activity_circle', 'Union Circle'), "users"),
     "npc": (tr('catalog.npc_trades', 'NPC Pokemon'), "user"),
-    "item-trade": (tr('catalog.activity_item_trade', 'Pokedex Trade'), "unseen"),
+    "item-trade": (tr('catalog.activity_item_trade', 'Pokedex Trade'), "circle-question"),
     "import-save": (tr('catalog.activity_import_save', 'Import Save'), "save"),
     "egg": ("宝可梦蛋", "egg"),
 }
