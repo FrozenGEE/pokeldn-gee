@@ -3493,6 +3493,38 @@ def test_allow_non_legal_is_forced_off_once_on_the_next_version(tmp_path, monkey
     assert again.allow_illegal is True and again.bank_illegal is True
 
 
+def test_za_trade_draws_alpha_and_size_like_the_pokedex_trade_page(monkeypatch):
+    """Z-A's exchange options use the Pokedex Trade page's look: Alpha is a Yes / No switch with no
+    Default, and Size (0-255) sits beside it over one full-width row of the eight size classes."""
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    picker = SimpleNamespace(value={"species": 4, "options": {}}, game="za",
+                             ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.control = SimpleNamespace(update=lambda: None)
+    options.head = SimpleNamespace(update=lambda: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
+                   "alpha": True, "size": True, "weight": False, "held": [], "balls": [], "forms": []})
+    assert "alpha" not in options.chosen and "size" not in options.chosen     # unset until a click
+    segments = options._alpha_za().content.controls
+    assert [c.content.value for c in segments] == ["Yes", "No"]
+    tier = lambda: options._za_size_tier.content.content.controls
+    assert [c.content.value for c in tier()] == ["Random", "XXS", "XS", "S", "M", "L", "XL", "XXL"]
+
+    segments[0].on_click(None)              # Yes: an Alpha is 255, and its scale stays locked
+    assert options.chosen["alpha"] is True and options.chosen["size"] == 255
+    assert options.fields["size"]["size"].value == "255" and options.fields["size"]["size"].disabled
+    assert [c.content.value for c in tier() if c.bgcolor] == ["XXL"] and tier()[0].on_click is None
+
+    options._alpha_za().content.controls[1].on_click(None)   # No: the scale opens again
+    assert options.chosen["alpha"] is False and not options.fields["size"]["size"].disabled
+    assert tier()[0].on_click is not None
+    tier()[3].on_click(None)                # S fills its band's middle value
+    assert options.chosen["size"] == 80 and options.fields["size"]["size"].value == "80"
+    assert [c.content.value for c in tier() if c.bgcolor] == ["S"]
+
+
 def test_a_size_locked_species_shows_128_locked_instead_of_hiding_the_size_box(monkeypatch):
     """A species PKHeX catches only at the middle of the scale keeps its Size control on screen: it is
     switched to 128 and disabled instead of hidden, and the build carries that 128."""

@@ -22,7 +22,7 @@ from pokeldn import pokemon as builder
 
 from pokeldn.app.command import offers
 
-from pokeldn.app.dex_items import SIZE_TIER_BUTTONS
+from pokeldn.app.dex_items import SIZE_TIER_BUTTONS, SIZE_TIER_VALUES
 from pokeldn.app.settings import GEN3
 from pokeldn.app.sprite_forms import display_form
 
@@ -57,6 +57,10 @@ MARKING_GLYPHS = ("●", "▲", "■", "♥", "★", "◆")   # the game's own m
 WIDE = 560   # a picker this wide fits Level, Shiny, Nickname and Build on one row beside the sprite
 
 SPECIES_GRID_PAGE_SIZE = 30   # the species grid shows 30 Pokemon per page (6 x 5 cards)
+
+# Z-A's size classes and the scale ranges each one covers (the Pokedex Trade page's bands).
+ZA_SIZE_TIERS = ((0, 29, "xxs"), (30, 59, "xs"), (60, 99, "s"), (100, 159, "m"),
+                 (160, 199, "l"), (200, 239, "xl"), (240, 255, "xxl"))
 
 ROW_GAP = SPRITE_SIZE + 2 * EDGE - 2 * t.CONTROL_HEIGHT   # the species and nickname boxes and the gap match the tile
 
@@ -3767,7 +3771,9 @@ class OfferOptions:
 
         if found.get("alpha"):
 
-            alpha_cell = t.labeled_control(tr('pokemon.alpha_b1a96d', 'Alpha'), self._yes_no("alpha"), expand=True)
+            alpha_cell = t.labeled_control(tr('pokemon.alpha_b1a96d', 'Alpha'),
+
+                                           self._alpha_za() if game_key == "za" else self._yes_no("alpha"), expand=True)
 
         elif found.get("alpha") is False:
 
@@ -3791,7 +3797,16 @@ class OfferOptions:
 
             self._size_marks(128)
 
-        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'),
+        self._za_size_tier = None
+
+        self._render_za_size_tier = None
+
+        self._za_size_locked = False
+
+        size_cell = (self._scale_cell("size",
+                                      tr('pokemon.dex_size', 'Size (0-255)') if game_key == "za"
+
+                                         else tr('pokemon.size', 'Size'),
 
                                       locked=128 if legendary else int(fixed_size or 0))
 
@@ -3839,8 +3854,14 @@ class OfferOptions:
 
             za_layout = game_key == "za"
 
+            za_tier = getattr(self, "_za_size_tier", None) if za_layout else None
+
             if t.compact:      # a phone's width: keep the same order as on a desktop
-                grids += [t.field_grid([cell], 150, max_columns=1) for cell in pair_row + first_row + second_row]
+                for cell in pair_row + first_row:
+                    grids.append(t.field_grid([cell], 150, max_columns=1))
+                    if za_tier is not None and cell is size_cell:
+                        grids.append(t.field_grid([za_tier], 260, max_columns=1))
+                grids += [t.field_grid([cell], 150, max_columns=1) for cell in second_row]
 
             else:
 
@@ -3849,10 +3870,12 @@ class OfferOptions:
                     grids.append(t.field_grid(pair_row, 260, max_columns=2))
 
                 if za_layout:
-                    # Seven size pills need the full width; Alpha and Size keep their order.
-                    for cell in first_row:
-
-                        grids.append(t.field_grid([cell], 260, max_columns=1))
+                    # The Pokedex Trade page's look: Alpha and Size (0-255) side by side, then the eight
+                    # size classes as one full-width segmented row under them.
+                    if first_row:
+                        grids.append(t.field_grid(first_row, 150, max_columns=2))
+                    if za_tier is not None:
+                        grids.append(t.field_grid([za_tier], 260, max_columns=1))
                     if second_row:
                         grids.append(t.field_grid(second_row, 260, max_columns=2))
                 elif first_row or second_row:
@@ -4335,28 +4358,38 @@ class OfferOptions:
 
         """Size or Weight: the box with Random (the encounter's own roll), Mid (128), Min and Max. A
 
-        locked scale (a legendary's 128) shows the value and takes no edit."""
+        locked scale (a legendary's 128) shows the value and takes no edit. Z-A's Size follows the
+
+        Pokedex Trade page: the box alone, then the size classes as a segmented row under it."""
 
         box = self._number(key, 255, hint="0-255")
 
         box.expand = True      # the box fills its cell, as Friendship's does
 
-        if key == "size" and getattr(self.picker, "game", "") == "za":
-            pill_controls = [
-                t.pill_button(tr('pokemon.random_pill', 'Random'),
-                              lambda e, k=key: self._scale(k, random.randint(0, 255)),
-                              tr('pokemon.weight_random_tip', "The encounter's own roll")),
-            ]
-            pill_controls += [
-                t.pill_button(label, lambda e, k=key, v=value: self._scale(k, v))
-                for _tier, label, value in SIZE_TIER_BUTTONS
-            ]
-            pills = ft.Row(pill_controls, spacing=4, wrap=True, run_spacing=4)
+        za_size = key == "size" and getattr(self.picker, "game", "") == "za"
+
+        if za_size:
+
+            self._za_size_locked = bool(locked)
+
+            if self.chosen.get("alpha") is True:
+
+                box.disabled = True        # an Alpha is the largest it can be: 255 stays put
+
+            pills = None
+
+            self._za_size_tier = self._za_size_tier_row(bool(locked))
+
         else:
+
             pills = ft.Row([t.pill_button(tr('pokemon.random_pill', 'Random'), lambda e, k=key: self._scale(k, random.randint(0, 255)),
+
                                           tr('pokemon.weight_random_tip', "The encounter's own roll")),
+
                             t.pill_button(tr('pokemon.mid_pill', 'Mid'), lambda e, k=key: self._scale(k, 128),
+
                                           tr('pokemon.weight_mid_tip', 'Half the scale, 128')),
+
                             self._min_pill(key), self._max_pill(key)], spacing=4, wrap=True, run_spacing=4)
 
         if locked:
@@ -4369,12 +4402,153 @@ class OfferOptions:
 
                              value0=locked)
 
-            for pill in pills.controls:
+            if pills is not None:
 
-                pill.visible = False     # a fixed scale takes no press: no dead buttons beside it
+                for pill in pills.controls:
+
+                    pill.visible = False     # a fixed scale takes no press: no dead buttons beside it
+
+        if za_size:
+
+            return t.labeled_control(title, ft.Row([box]))
 
         return t.labeled_control(title, ft.Row([box]), trailing=pills)
 
+
+    def _za_size_tier_row(self, locked: bool) -> ft.Control:
+
+        """Z-A Size's eight classes as one segmented row (Random, XXS ... XXL), the way the Pokedex
+
+        Trade page draws them. Each class fills the middle of its band; Random rolls any scale. The row
+
+        takes no press while a legendary is fixed at 128 or an Alpha forces 255."""
+
+        slot = ft.Container(expand=True)
+
+        def selected() -> str:
+
+            value = self.chosen.get("size")
+
+            try:
+
+                value = int(value)
+
+            except (TypeError, ValueError):
+
+                return "random"
+
+            for low, high, tier in ZA_SIZE_TIERS:
+
+                if low <= value <= high:
+
+                    return tier
+
+            return "random"
+
+        def render() -> None:
+
+            disabled = locked or self.chosen.get("alpha") is True
+
+            slot.content = t.choice_field(
+
+                [("random", tr('pokemon.dex_random', 'Random'))]
+
+                + [(tier, label) for tier, label, _value in SIZE_TIER_BUTTONS],
+
+                selected(), pick, disabled=disabled)
+
+            try:
+
+                slot.update()
+
+            except RuntimeError:
+
+                pass
+
+        def pick(tier: str) -> None:
+
+            value = random.randint(0, 255) if tier == "random" else SIZE_TIER_VALUES.get(tier, 128)
+
+            self._scale("size", value)
+
+            render()
+
+        render()
+
+        self._render_za_size_tier = render
+
+        return slot
+
+
+    def _alpha_za(self) -> ft.Control:
+
+        """Z-A's Alpha choice as the Pokedex Trade page draws it: Yes or No, one click each. Yes makes it
+
+        the largest it can be (255) and locks the scale; a Pokemon not asked about stays unset, which
+
+        reads as No and lets the encounter choose."""
+
+        def picked(value) -> None:
+
+            yes = value == "yes"
+
+            self.chosen["alpha"] = yes
+
+            if yes:
+
+                # An Alpha is the largest it can be: PKHeX wants height 255 (Z-A's own record), so
+
+                # writing it keeps the build legal.
+
+                for field in ("size", "weight"):
+
+                    if field == "weight" and not self.fields.get("weight"):
+
+                        continue
+
+                    self.chosen[field] = 255
+
+                    if box := (self.fields.get(field) or {}).get(field):
+
+                        box.value = "255"
+
+                        try:
+
+                            box.update()
+
+                        except RuntimeError:
+
+                            pass
+
+                self._size_marks(255)
+
+            box = (self.fields.get("size") or {}).get("size")
+
+            if box is not None:
+
+                box.disabled = yes or getattr(self, "_za_size_locked", False)
+
+                try:
+
+                    box.update()
+
+                except RuntimeError:
+
+                    pass
+
+            render = getattr(self, "_render_za_size_tier", None)
+
+            if render is not None:
+
+                render()
+
+            self._label()
+
+            self.head.update()
+
+        return t.choice_field([("yes", tr('pokemon.dex_yes', 'Yes')), ("no", tr('pokemon.dex_no', 'No'))],
+
+                              "yes" if self.chosen.get("alpha") is True else "no", picked)
 
 
     def _scale(self, key: str, value) -> None:
@@ -4475,6 +4649,12 @@ class OfferOptions:
         self._fill_fields()
 
         self._size_marks(size)
+
+        render = getattr(self, "_render_za_size_tier", None)
+
+        if render is not None:
+
+            render()
 
 
 
@@ -5067,6 +5247,12 @@ class OfferOptions:
             if key == "size":
 
                 self._size_marks(self.chosen.get("size"))
+
+                render = getattr(self, "_render_za_size_tier", None)
+
+                if render is not None:
+
+                    render()
 
             self._label()
 
