@@ -643,6 +643,16 @@ def test_size_lands_in_the_scalar_the_game_shows(service, game, species, offsets
     assert built["legal"] and [plain[o] for o in offsets] == [255] * len(offsets)
 
 
+def test_a_bdsp_height_scalar_becomes_the_sv_scale_home_hands_over(service):
+    """BDSP labels no size class; HOME passes its height scalar on as Scarlet/Violet's Scale, so the
+    class the player sees in Scarlet/Violet is the one the nine size classes name (pokeldn.app.dex_items)."""
+    built = service.make("bdsp", 25, TRAINER, options={"size": 213})       # the middle of XL, 196-230
+    moved = service.import_file("sv", built["file"], receiver=dict(TRAINER, language=2))
+    plain = gen9.load(Path(pokemon.prepare_file("sv", moved["file"])).read_bytes())
+    assert moved["legal"] and moved["converted_from"] == "PB8"
+    assert (plain[0x48], plain[0x49], plain[0x4A]) == (213, 213, 213)       # PK9 HeightScalar, WeightScalar, Scale
+
+
 @pytest.mark.parametrize("game", ["lgpe", "pla", "za"])
 def test_a_chosen_size_stays_legal_where_absolutes_follow_it(service, game):
     """Let's Go and Legends Arceus store height and weight from the scalars; Z-A ties both to Scale."""
