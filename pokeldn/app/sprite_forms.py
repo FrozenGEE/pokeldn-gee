@@ -169,5 +169,6 @@ def sprite_key(species: int, form: int = 0, gigantamax: bool = False, sweet: int
         decoration = ALCREMIE_SWEETS[sweet] if sweet is not None and 0 <= sweet < len(ALCREMIE_SWEETS) else "strawberry"
         return f"869-{ALCREMIE_CREAMS[form]}-{decoration}-sweet"
     # A form PokeAPI has no file for falls back to the species' own sprite: an icon from the bundle
-    # beats a placeholder that waits for a download that will never come.
-    return FORM_SPRITES.get((species, form), species)
+    # beats a placeholder that waits for a download that will never come. A negative form is not a
+    # form at all and keeps no sprite.
+    return FORM_SPRITES.get((species, form), species if form >= 0 else None)
