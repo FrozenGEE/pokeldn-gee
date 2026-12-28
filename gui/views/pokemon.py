@@ -3804,7 +3804,7 @@ class OfferOptions:
         self._za_size_locked = False
 
         size_cell = (self._scale_cell("size",
-                                      tr('pokemon.dex_size', 'Size (0-255)') if game_key == "za"
+                                      tr('pokemon.dex_size', 'Size (0-255)') if game_key in ("za", "sv")
 
                                          else tr('pokemon.size', 'Size'),
 
@@ -3854,14 +3854,25 @@ class OfferOptions:
 
             za_layout = game_key == "za"
 
-            za_tier = getattr(self, "_za_size_tier", None) if za_layout else None
+            sv_layout = game_key == "sv" and size_cell is not None
+
+            za_tier = getattr(self, "_za_size_tier", None) if game_key in ("za", "sv") else None
 
             if t.compact:      # a phone's width: keep the same order as on a desktop
-                for cell in pair_row + first_row:
-                    grids.append(t.field_grid([cell], 150, max_columns=1))
-                    if za_tier is not None and cell is size_cell:
+                if sv_layout:
+                    # Friendship takes Size's place; Size (0-255) and its classes move below Weight.
+                    for cell in (friendship_cell, weight_cell):
+                        if cell is not None:
+                            grids.append(t.field_grid([cell], 150, max_columns=1))
+                    grids.append(t.field_grid([size_cell], 150, max_columns=1))
+                    if za_tier is not None:
                         grids.append(t.field_grid([za_tier], 260, max_columns=1))
-                grids += [t.field_grid([cell], 150, max_columns=1) for cell in second_row]
+                else:
+                    for cell in pair_row + first_row:
+                        grids.append(t.field_grid([cell], 150, max_columns=1))
+                        if za_tier is not None and cell is size_cell:
+                            grids.append(t.field_grid([za_tier], 260, max_columns=1))
+                    grids += [t.field_grid([cell], 150, max_columns=1) for cell in second_row]
 
             else:
 
@@ -3869,7 +3880,17 @@ class OfferOptions:
 
                     grids.append(t.field_grid(pair_row, 260, max_columns=2))
 
-                if za_layout:
+                if sv_layout:
+                    # The Pokedex Trade page's look without an Alpha: Friendship takes Size's place
+                    # beside Weight, and Size (0-255) sits over the eight size classes as one
+                    # full-width segmented row.
+                    pair = [cell for cell in (friendship_cell, weight_cell) if cell is not None]
+                    if pair:
+                        grids.append(t.field_grid(pair, 150, max_columns=2))
+                    grids.append(t.field_grid([size_cell], 150, max_columns=2))
+                    if za_tier is not None:
+                        grids.append(t.field_grid([za_tier], 260, max_columns=1))
+                elif za_layout:
                     # The Pokedex Trade page's look: Alpha and Size (0-255) side by side, then the eight
                     # size classes as one full-width segmented row under them.
                     if first_row:
@@ -4358,15 +4379,15 @@ class OfferOptions:
 
         """Size or Weight: the box with Random (the encounter's own roll), Mid (128), Min and Max. A
 
-        locked scale (a legendary's 128) shows the value and takes no edit. Z-A's Size follows the
+        locked scale (a legendary's 128) shows the value and takes no edit. Z-A's and Scarlet/Violet's
 
-        Pokedex Trade page: the box alone, then the size classes as a segmented row under it."""
+        Size follow the Pokedex Trade page: the box alone, then the size classes as a segmented row."""
 
         box = self._number(key, 255, hint="0-255")
 
         box.expand = True      # the box fills its cell, as Friendship's does
 
-        za_size = key == "size" and getattr(self.picker, "game", "") == "za"
+        za_size = key == "size" and getattr(self.picker, "game", "") in ("za", "sv")
 
         if za_size:
 
@@ -4417,11 +4438,11 @@ class OfferOptions:
 
     def _za_size_tier_row(self, locked: bool) -> ft.Control:
 
-        """Z-A Size's eight classes as one segmented row (Random, XXS ... XXL), the way the Pokedex
+        """Z-A and Scarlet/Violet Size's eight classes as one segmented row (Random, XXS ... XXL), the way
 
-        Trade page draws them. Each class fills the middle of its band; Random rolls any scale. The row
+        the Pokedex Trade page draws them. Each class fills the middle of its band; Random rolls any
 
-        takes no press while a legendary is fixed at 128 or an Alpha forces 255."""
+        scale. The row takes no press while a legendary is fixed at 128 or an Alpha forces 255."""
 
         slot = ft.Container(expand=True)
 

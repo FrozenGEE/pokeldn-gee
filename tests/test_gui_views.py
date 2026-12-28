@@ -3525,6 +3525,47 @@ def test_za_trade_draws_alpha_and_size_like_the_pokedex_trade_page(monkeypatch):
     assert [c.content.value for c in tier() if c.bgcolor] == ["S"]
 
 
+def test_sv_trade_draws_size_like_the_pokedex_trade_page_and_swaps_it_with_friendship(monkeypatch):
+    """Scarlet/Violet's exchange options use the Pokedex Trade page's size classes too: Friendship
+    takes Size's place beside Weight, and Size (0-255) moves under it over the segmented size row."""
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    picker = SimpleNamespace(value={"species": 4, "options": {}}, game="sv",
+                             ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.control = SimpleNamespace(update=lambda: None)
+    options.head = SimpleNamespace(update=lambda: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    rows = []
+    real_grid = pokemon.t.field_grid
+
+    def grid(controls, min_width=150, max_columns=0):
+        labels = []
+        for cell in controls:
+            try:
+                head = cell.controls[0].content
+            except AttributeError:
+                labels.append("(size classes)")
+                continue
+            if isinstance(head, ft.Row):
+                head = head.controls[0].content
+            labels.append(head.value)
+        rows.append(labels)
+        return real_grid(controls, min_width, max_columns)
+
+    monkeypatch.setattr(pokemon.t, "field_grid", grid)
+    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
+                   "size": True, "weight": True, "held": [], "balls": [], "forms": []})
+    assert [row for row in rows if "Friendship" in row or "Size (0-255)" in row or row == ["(size classes)"]] == [
+        ["Friendship", "Weight"], ["Size (0-255)"], ["(size classes)"]]
+    assert "size" not in options.chosen                     # unset until a click
+    tier = lambda: options._za_size_tier.content.content.controls
+    assert [c.content.value for c in tier()] == ["Random", "XXS", "XS", "S", "M", "L", "XL", "XXL"]
+    tier()[6].on_click(None)                                # XL fills its band's middle value
+    assert options.chosen["size"] == 213 and options.fields["size"]["size"].value == "213"
+    assert [c.content.value for c in tier() if c.bgcolor] == ["XL"]
+
+
 def test_a_size_locked_species_shows_128_locked_instead_of_hiding_the_size_box(monkeypatch):
     """A species PKHeX catches only at the middle of the scale keeps its Size control on screen: it is
     switched to 128 and disabled instead of hidden, and the build carries that 128."""
