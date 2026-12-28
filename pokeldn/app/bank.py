@@ -8,7 +8,7 @@ import os
 import random
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from pokeldn.app.paths import BANK
@@ -32,10 +32,34 @@ class Entry:
     created: float
     origin: str           # the Received file it came from, "" when unknown
     home_tracker: str     # "empty" or "made" when its record's tracker is one HOME did not issue, else ""
+    origin_kind: str = "" # save, pksm, created, trade, gts or file — where the record came from
+    origin_detail: str = "" # save name and slot, a program source ("built"/"gift"/"trade"), or ""
 
     @property
     def when(self) -> str:
         return time.strftime("%d %b %Y, %H:%M", time.localtime(self.created))
+
+    @property
+    def origin_group(self) -> str:
+        """The source category the bank page names: save, created, trade or other."""
+        if self.origin_kind in ("save", "pksm"):
+            return "save"
+        if self.origin_kind == "created":
+            return "created"
+        if self.origin_kind in ("trade", "gts"):
+            return "trade"
+        return "other"
+
+    @property
+    def origin_note(self) -> str:
+        """Where it came from, beyond the category: save and box slot, or the file it was imported from."""
+        if self.origin_detail:
+            return self.origin_detail
+        if self.origin_kind == "gts":
+            return "GTS"
+        if self.origin:
+            return os.path.basename(self.origin)
+        return ""
 
 
 def library() -> Path:
@@ -78,9 +102,22 @@ def _entry(path: Path) -> Entry | None:
         tracker = int(meta.get("tracker", "0"))
     except ValueError:
         tracker = 0
+    origin = str(meta.get("origin", ""))
+    kind = str(meta.get("origin_kind") or "")
+    detail = str(meta.get("origin_detail") or "")
+    if not kind:
+        # Records banked before provenance was kept: their imported block or Received path still says.
+        imported = meta.get("imported") if isinstance(meta.get("imported"), dict) else {}
+        if imported:
+            save = str(imported.get("save") or "")
+            kind = ("pksm" if save.startswith("PKSM bank") else "save") if save or imported.get("where") else "file"
+            if save:
+                detail = " · ".join(str(x) for x in (save, imported.get("where")) if x)
+        elif origin:
+            kind = "gts" if "gts" in origin.casefold() else "trade"
     return Entry(path.stem, str(path), game, int(meta.get("species_id") or 0), bool(meta.get("shiny")),
                  str(meta.get("summary", "")), meta.get("legal") is not False, tracker,
-                 float(meta.get("created") or 0), str(meta.get("origin", "")), _home_tracker(game, meta))
+                 float(meta.get("created") or 0), origin, _home_tracker(game, meta), kind, detail)
 
 
 # Before the setting, an import through HOME's conversion into a game with a tracker always made one.
@@ -101,6 +138,14 @@ def entries(folder=None) -> list[Entry]:
     if not folder.is_dir():
         return []
     found = [e for path in folder.iterdir() if FILES.search(path.name) and (e := _entry(path))]
+    if any(e.origin_kind in ("", "file") and not e.origin_detail for e in found):
+        # An older single-file import may still be a record the program itself made.
+        from pokeldn.app import created
+        made = created.by_digest()
+        found = [replace(e, origin_kind="created", origin_detail=tag)
+                 if e.origin_kind in ("", "file") and not e.origin_detail
+                 and (tag := made.get(str(_read_meta(Path(e.path)).get("sha256") or ""))) is not None else e
+                 for e in found]
     return sorted(found, key=lambda e: (e.created, e.id), reverse=True)
 
 
@@ -112,14 +157,16 @@ def data(entry: Entry) -> bytes:
     return Path(entry.path).read_bytes()
 
 
-def deposit(game: str, source: str, info: dict, folder=None) -> Entry | None:
+def deposit(game: str, source: str, info: dict, folder=None, *, origin_kind: str = "trade",
+            origin_detail: str = "") -> Entry | None:
     """Keep a copy of the record at `source`, which PKHeX read as `info`. None when the bank already holds
     these bytes: a received file is read again while it grows, and on every later scan."""
-    return _keep(game, Path(source).read_bytes(), info, Path(folder or BANK), str(source))
+    return _keep(game, Path(source).read_bytes(), info, Path(folder or BANK), str(source),
+                 origin_kind=origin_kind, origin_detail=origin_detail)
 
 
 def _keep(game: str, content: bytes, info: dict, folder: Path, origin: str, banked: set[str] | None = None,
-          **extra) -> Entry | None:
+          origin_kind: str = "", origin_detail: str = "", **extra) -> Entry | None:
     """`banked` is the SHA-256 of each record in the folder, read once for many deposits and kept up to date."""
     digest = _digest(content)
     if banked is None:
@@ -140,7 +187,8 @@ def _keep(game: str, content: bytes, info: dict, folder: Path, origin: str, bank
         "shiny": bool(info.get("shiny")), "summary": summary(info), "legal": bool(info.get("legal")),
         # HOME gives each Pokemon a tracker when it enters; a string, since JSON readers lose 64-bit precision.
         "tracker": str(int(info.get("tracker") or 0) or random.randrange(1, 1 << 63)), "created": time.time(),
-        "home_tracker": str(info.get("home_tracker", "")), "origin": origin, "sha256": digest, **extra,
+        "home_tracker": str(info.get("home_tracker", "")), "origin": origin,
+        "origin_kind": origin_kind, "origin_detail": origin_detail, "sha256": digest, **extra,
     })
     return _entry(path)
 
@@ -191,17 +239,26 @@ def import_file(path: str, trainers: dict[str, dict], folder=None) -> Imported:
         seen = set(ledger.read_text(encoding="utf-8").split())
     except OSError:
         seen = set()
-    result, banked = Imported(source.name, reply.get("save", ""), [], str(source)), _banked(folder)
+    save = str(reply.get("save") or "")
+    result, banked = Imported(source.name, save, [], str(source)), _banked(folder)
+    # A single file may hold a record the program made earlier; a save's own records came from the player's game.
+    from pokeldn.app import created
+    made = {} if save else created.by_digest()
     held = None
     for record in reply["pokemon"]:
         if "refusal" in record:
             state, detail = "refused", record["refusal"].splitlines()[0]
         else:
             key, content = record["key"], base64.b64decode(record["data"])
+            kind = ("pksm" if save.startswith("PKSM bank") else "save") if save else "file"
+            origin_detail = " · ".join(str(x) for x in (save, record["where"]) if x) if save else ""
+            if kind == "file" and (source_tag := made.get(_digest(content))) is not None:
+                kind, origin_detail = "created", source_tag
             entry = None if key in seen else _keep(
                 record["game"], content, record, folder, str(source), banked,
+                origin_kind=kind, origin_detail=origin_detail,
                 imported={"file": source.name, "where": record["where"], "from": record["source"],
-                          "notes": record["notes"], "key": key})
+                          "notes": record["notes"], "key": key, "save": save})
             warning = HOME_TRACKER_WARNINGS.get(record["home_tracker"])
             if entry is None and key in seen and held is None:
                 held = _held(folder)

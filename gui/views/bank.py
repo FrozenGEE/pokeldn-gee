@@ -35,8 +35,35 @@ MODERN = {"bdsp", "swsh", "pla", "sv", "za"}              # Gen 8 on: mints chan
 NEUTRAL_NATURES = {0, 6, 18, 24}                          # Hardy, Docile, Bashful, Quirky: no mint makes these
 SORTS = {"newest": lambda e: (-e.created, e.id), "oldest": lambda e: (e.created, e.id),
          "dex": lambda e: (e.species_id, -e.created), "name": lambda e: (e.summary.split(" · ")[0].casefold(), -e.created)}
-ONLY = ("any", "shiny", "queued", "illegal")
+ONLY = ("any", "shiny", "queued", "illegal", "save", "created", "trade", "other")
 DEX_ONLY = ("all", "have", "missing", "shiny")
+# Where a banked Pokemon came from, grouped into the three kinds the player thinks in:
+# their own save, a record POKELDN made, or a Pokemon a game traded back.
+ORIGIN_LABELS = {"save": ("bank.origin_save", "From your save"),
+                 "created": ("bank.origin_created", "Created in POKELDN"),
+                 "trade": ("bank.origin_trade", "Received from a game"),
+                 "other": ("bank.origin_other", "Imported file")}
+ORIGIN_STYLES = {"save": (t.GREEN, "archive"), "created": (t.BLUE, "sparkles"),
+                 "trade": (t.AMBER, "arrows-horizontal"), "other": (t.MUTED, "circle-info")}
+
+
+def origin_label(entry: bank.Entry) -> str:
+    key, default = ORIGIN_LABELS.get(entry.origin_group, ORIGIN_LABELS["other"])
+    return tr(key, default)
+
+
+def origin_note(entry: bank.Entry) -> str:
+    """The detail beside the origin label: save and box slot, what POKELDN made it with, or its file."""
+    detail = entry.origin_detail
+    if entry.origin_group == "created" and detail in ("built", "gift"):
+        return tr('bank.source_built', 'Pokemon builder') if detail == "built" else tr('bank.source_gift', 'Mystery Gift')
+    if detail:
+        return detail
+    if entry.origin_kind == "gts":
+        return "GTS"
+    if entry.origin:
+        return os.path.basename(entry.origin)
+    return ""
 
 
 def trade_tools(game_key: str) -> list:
@@ -81,7 +108,9 @@ class Tile:
             ft.Container(t.pixel_icon("arrows-horizontal", size=12, color=t.BLUE), right=2, top=2, visible=queued),
             self.check,
             self.star,
-        ]), padding=4, border_radius=14, tooltip=summary_text(entry.summary),
+        ]), padding=4, border_radius=14,
+            tooltip=summary_text(entry.summary) + "\n" + tr('bank.origin_label', 'Source: {value0}',
+                                                          value0=origin_label(entry)),
             on_click=lambda e: view.click(entry.id), on_long_press=lambda e: view.pick(entry.id))
 
     def paint(self, active: bool, picking: bool, picked: bool) -> None:
@@ -173,7 +202,11 @@ class BankView:
         self.only_menu = t.dropdown([("any", tr('bank.only_any', 'Every Pokemon')),
                                      ("shiny", tr('bank.only_shiny', 'Shiny')),
                                      ("queued", tr('bank.only_queued', 'Waiting to trade')),
-                                     ("illegal", tr('bank.only_illegal', 'Not legal'))], self.only,
+                                     ("illegal", tr('bank.only_illegal', 'Not legal')),
+                                     ("save", tr('bank.only_save', 'From your save')),
+                                     ("created", tr('bank.only_created', 'Created in POKELDN')),
+                                     ("trade", tr('bank.only_trade', 'Received from a game')),
+                                     ("other", tr('bank.only_other', 'Imported file'))], self.only,
                                     on_select=lambda e: self._only(e.control.value))
         self.relayout()
         self.grid_box, self.dex_box = grid_box, dex_box   # the grids' fades: a hidden grid's fade would still fill
@@ -298,6 +331,9 @@ class BankView:
     def _matches(self, entry: bank.Entry) -> bool:
         if self.only == "shiny" and not entry.shiny or self.only == "illegal" and entry.legal:
             return False
+        if self.only in ORIGIN_LABELS:
+            if not isinstance(entry, bank.Entry) or entry.origin_group != self.only:
+                return False
         if self.shown in (CREATED, FAVORITES):
             return self.only != "queued" and (not self.query or self.query in self._haystack(entry))
         if self.only == "queued" and entry.id not in self.queued:
@@ -306,8 +342,10 @@ class BankView:
 
     def _haystack(self, entry: bank.Entry) -> str:
         """What the search reads: the summary as shown and in English (species, nickname, nature, ability, ball),
-        and the game it is in."""
-        return " ".join((summary_text(entry.summary), entry.summary, NAMES.get(entry.game, entry.game))).casefold()
+        the game it is in, and where it came from."""
+        return " ".join((summary_text(entry.summary), entry.summary, NAMES.get(entry.game, entry.game),
+                         origin_label(entry) if isinstance(entry, bank.Entry) else "",
+                         origin_note(entry) if isinstance(entry, bank.Entry) else "")).casefold()
 
     def _shown(self) -> list[bank.Entry]:
         return [e for e in self._entries() if self._matches(e)]
@@ -715,6 +753,9 @@ class BankView:
             summary_line(head, 15, weight=ft.FontWeight.W_600),
             t.text(summary_text(rest), 12, t.MUTED),
             ft.Row([game_icon(entry.game), t.text(tr('bank.in_bb2233', 'In {value0}', value0=NAMES[entry.game]), 12, t.SOFT)], spacing=6),
+            t.badge(tr('bank.origin_label', 'Source: {value0}', value0=origin_label(entry)),
+                    *ORIGIN_STYLES.get(entry.origin_group, ORIGIN_STYLES["other"])),
+            *([t.text(note, 11, t.FAINT, selectable=True)] if (note := origin_note(entry)) else []),
             t.text(tr('bank.banked_faf7b7', 'Banked {value0}', value0=date_time(entry.created)), 12, t.FAINT),
             t.badge(tr('bank.legal_4787ea', 'Legal'), t.GREEN, "checkbox-on") if entry.legal else
             t.badge(tr('bank.pkhex_finds_it_not_legal_58cc49', 'PKHeX finds it not legal'), t.AMBER, "warning-diamond"),

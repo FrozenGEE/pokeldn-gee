@@ -549,3 +549,113 @@ def test_a_home_tracker_keeps_the_original_nature(service, vault, monkeypatch):
     target = next(n for n in range(25) if n != info["original_nature_id"])
     with pytest.raises(pokemon.BuilderError, match="HOME tracker"):
         bank.edit(entry, {"original_nature": target})
+
+
+def test_a_bank_entry_keeps_where_it_came_from(service, vault, monkeypatch):
+    """A save's Pokemon, a Pokemon POKELDN made, and one a game traded back are told apart."""
+    from pokeldn.app import created
+    monkeypatch.setattr(created, "POKEMON", vault / "made")
+
+    traded, _ = receive(service, vault, "sv", 133)
+    assert traded.origin_kind == "trade" and traded.origin_group == "trade"
+    assert traded.origin_note.endswith("received.pk9")
+
+    save = vault / "main"
+    save.write_bytes(gzip.decompress(base64.b64decode(FIXTURE["black2_save_gz"])))
+    bank.import_file(str(save), TRAINERS)
+    from_save = next(e for e in bank.entries() if e.origin_group == "save" and "Party, slot 1" in e.origin_note)
+    assert from_save.origin_kind == "save" and "Black 2, ROSA" in from_save.origin_note
+
+    made = service.make("sv", 25, TRAINER)
+    content = base64.b64decode(made["data"])
+    folder = created.POKEMON / "sv"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "Pikachu-20261229-000000-abcdef12.pk9").write_bytes(content)
+    (folder / "Pikachu-20261229-000000-abcdef12.json").write_text(json.dumps({"source": "built"}))
+    standalone = vault / "exported.pk9"
+    standalone.write_bytes(content)
+    bank.import_file(str(standalone), TRAINERS)
+    built = next(e for e in bank.entries() if e.origin_group == "created")
+    assert (built.origin_kind, built.origin_detail, built.species_id) == ("created", "built", 25)
+
+    gts_file = vault / "gts-received.pk8"
+    gts_file.write_bytes(content)
+    gts = bank.deposit("sv", str(gts_file), service.check("sv", str(gts_file)), origin_kind="gts")
+    assert gts is None or (gts.origin_kind, gts.origin_group, gts.origin_note) == ("gts", "trade", "GTS")
+
+
+def test_an_old_file_import_of_a_pokeldn_build_is_recognised(service, vault, monkeypatch):
+    """Records banked before origin kinds were kept are matched to POKELDN's own records by their bytes."""
+    from pokeldn.app import created
+    monkeypatch.setattr(created, "POKEMON", vault / "made")
+    made = service.make("sv", 26, TRAINER)
+    content = base64.b64decode(made["data"])
+    folder = created.POKEMON / "sv"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "Raichu-20261229-000000-abcdef12.pk9").write_bytes(content)
+    (folder / "Raichu-20261229-000000-abcdef12.json").write_text(json.dumps({"source": "gift"}))
+    legacy = vault / "Bank"
+    legacy.mkdir()
+    path = legacy / "Raichu-old.pk9"
+    path.write_bytes(content)
+    path.with_suffix(".json").write_text(json.dumps({
+        "game": "sv", "species": "Raichu", "species_id": 26, "summary": "Raichu · level 5",
+        "legal": True, "tracker": "1", "created": 1.0, "origin": str(vault / "old.pk9"),
+        "sha256": bank._digest(content), "imported": {"file": "old.pk9", "where": ""}}))
+    [entry] = bank.entries(legacy)
+    assert (entry.origin_kind, entry.origin_detail) == ("created", "gift") and entry.origin_group == "created"
+
+
+def test_a_bank_entry_keeps_where_it_came_from(service, vault, monkeypatch):
+    """A save's Pokemon, a Pokemon POKELDN made, and one a game traded back are told apart."""
+    from pokeldn.app import created
+    monkeypatch.setattr(created, "POKEMON", vault / "made")
+
+    traded, _ = receive(service, vault, "sv", 133)
+    assert traded.origin_kind == "trade" and traded.origin_group == "trade"
+    assert traded.origin_note.endswith("received.pk9")
+
+    save = vault / "main"
+    save.write_bytes(gzip.decompress(base64.b64decode(FIXTURE["black2_save_gz"])))
+    bank.import_file(str(save), TRAINERS)
+    from_save = next(e for e in bank.entries() if e.origin_group == "save" and "Party, slot 1" in e.origin_note)
+    assert from_save.origin_kind == "save" and "Black 2, ROSA" in from_save.origin_note
+
+    made = service.make("sv", 25, TRAINER)
+    content = base64.b64decode(made["data"])
+    folder = created.POKEMON / "sv"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "Pikachu-20261229-000000-abcdef12.pk9").write_bytes(content)
+    (folder / "Pikachu-20261229-000000-abcdef12.json").write_text(json.dumps({"source": "built"}))
+    standalone = vault / "exported.pk9"
+    standalone.write_bytes(content)
+    bank.import_file(str(standalone), TRAINERS)
+    built = next(e for e in bank.entries() if e.origin_group == "created")
+    assert (built.origin_kind, built.origin_detail, built.species_id) == ("created", "built", 25)
+
+    gts_file = vault / "gts-received.pk8"
+    gts_file.write_bytes(content)
+    gts = bank.deposit("sv", str(gts_file), service.check("sv", str(gts_file)), origin_kind="gts")
+    assert gts is None or (gts.origin_kind, gts.origin_group, gts.origin_note) == ("gts", "trade", "GTS")
+
+
+def test_an_old_file_import_of_a_pokeldn_build_is_recognised(service, vault, monkeypatch):
+    """Records banked before origin kinds were kept are matched to POKELDN's own records by their bytes."""
+    from pokeldn.app import created
+    monkeypatch.setattr(created, "POKEMON", vault / "made")
+    made = service.make("sv", 26, TRAINER)
+    content = base64.b64decode(made["data"])
+    folder = created.POKEMON / "sv"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "Raichu-20261229-000000-abcdef12.pk9").write_bytes(content)
+    (folder / "Raichu-20261229-000000-abcdef12.json").write_text(json.dumps({"source": "gift"}))
+    legacy = vault / "Bank"
+    legacy.mkdir()
+    path = legacy / "Raichu-old.pk9"
+    path.write_bytes(content)
+    path.with_suffix(".json").write_text(json.dumps({
+        "game": "sv", "species": "Raichu", "species_id": 26, "summary": "Raichu · level 5",
+        "legal": True, "tracker": "1", "created": 1.0, "origin": str(vault / "old.pk9"),
+        "sha256": bank._digest(content), "imported": {"file": "old.pk9", "where": ""}}))
+    [entry] = bank.entries(legacy)
+    assert (entry.origin_kind, entry.origin_detail) == ("created", "gift") and entry.origin_group == "created"

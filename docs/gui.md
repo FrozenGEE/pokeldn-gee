@@ -608,7 +608,12 @@ their game's format with a `.json`.
 
 | a trade completes | each received file is banked once by its bytes |
 
-| a Pokemon is banked | `.json` keeps species, summary, verdict, source, SHA-256, a random 63-bit tracker, `home_tracker` |
+| a Pokemon is banked | `.json` keeps species, summary, verdict, source, SHA-256, a random 63-bit tracker, `home_tracker`, `origin_kind`, `origin_detail` |
+
+A banked record's `.json` also records where it came from (`origin_kind`: `save`, `pksm`, `created`, `trade`, `gts`
+or `file`; `origin_detail`: save name and box slot, or the program's `source`). The Bank page shows that as
+"Source: ..." on the tile tooltip and in the Pokemon pane, and can filter by it; a single-file import whose
+bytes match a record under `pokemon/` is labelled as created by POKELDN (`created.by_digest`).
 
 | destinations | the helper's `destinations` tries all seven games |
 
@@ -648,9 +653,9 @@ IDs are kept, and the run omits `--fresh-pid`.
 
 The box lists every banked Pokemon with a search over its summary (as shown and in English: species,
 
-nickname, nature, ability, ball) and its game's name, a sort (newest, oldest, Pokedex number, name),
+nickname, nature, ability, ball), its game's name and where it came from; a sort (newest, oldest, Pokedex number, name),
 
-a filter (shiny, waiting to trade, not legal); the sort, the filter and the Pokedex filter are kept in
+a filter (shiny, waiting to trade, not legal, from your save, created in POKELDN, received from a game, imported file); the sort, the filter and the Pokedex filter are kept in
 
 `settings.json` (`bank_view`). Select which picks several Pokemon (a long press starts it too) for one Export to a
 

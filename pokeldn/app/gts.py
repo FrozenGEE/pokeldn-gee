@@ -292,7 +292,7 @@ class Service:
     def _bank_received(self, state, game, record, info) -> str:
         path = self._received(state, game)
         path.write_bytes(record)
-        entry = bank.deposit(game, str(path), info, folder=self.bank_dir)
+        entry = bank.deposit(game, str(path), info, folder=self.bank_dir, origin_kind="gts")
         return entry.id if entry else ""
 
     def _bank_trade(self, state) -> bool:
@@ -301,7 +301,7 @@ class Service:
         kept = state["to_bank"]
         try:
             entry = bank.deposit(kept["game"], str(self._received(state, kept["game"])), kept["info"],
-                                 folder=self.bank_dir)
+                                 folder=self.bank_dir, origin_kind="gts")
             self._let_go(state)
         except OSError:
             return False

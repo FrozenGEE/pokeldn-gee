@@ -3615,32 +3615,6 @@ def test_a_size_mark_cannot_move_a_locked_species_off_128(monkeypatch):
     assert picker.value["options"]["size"] == 128
 
 
-@pytest.mark.parametrize("game, species", [("sv", 150), ("swsh", 150), ("bdsp", 488)])
-def test_a_size_locked_species_shows_128_locked_instead_of_hiding_the_size_box(monkeypatch, game, species):
-    """A species PKHeX catches only at the middle of the scale keeps its Size control on screen: it is
-    switched to 128 and disabled instead of hidden, and the build carries that 128."""
-    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
-    picker = SimpleNamespace(value={"species": species, "options": {"size": 0}}, game=game,
-                             ribbons=SimpleNamespace(redraw=lambda: None))
-    options = OfferOptions(picker)
-    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
-                   "size": True, "weight": True, "held": [], "balls": [], "forms": []})
-    assert picker.value["options"]["size"] == 128
-    box = options.fields["size"]["size"]
-    assert box.value == "128" and box.disabled is True
-
-
-def test_a_size_mark_cannot_move_a_locked_species_off_128(monkeypatch):
-    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
-    picker = SimpleNamespace(value={"species": 150, "options": {"size": 128}},
-                             game="sv", ribbons=SimpleNamespace(redraw=lambda: None))
-    options = OfferOptions(picker)
-    options.found = {"size": True}
-    options._fill_fields = lambda: None
-    options.set_size(255)
-    assert picker.value["options"]["size"] == 128
-
-
 def test_the_egg_page_check_tab_reads_an_egg_the_console_showed(monkeypatch):
     """The egg page's segmented switch opens the check tab: with no egg shown it says what the tab is
     for; an egg the trade showed (egg_watch) is read and shows what is inside it."""
@@ -3721,3 +3695,44 @@ def test_a_max_raid_host_takes_the_boss_the_reward_finder_picked():
     assert view.values[games.GIGANTAMAX] is gigantamax
     assert view.values[games.WANTED_REWARD] == "795"
     assert isinstance(view.values[games.REWARDS], list)
+
+def test_the_bank_detail_and_filter_name_where_a_pokemon_came_from(monkeypatch):
+    """The bank detail, tile tooltip and box filter tell a save's Pokemon, a POKELDN build and a
+    Pokemon a game traded back apart."""
+    from gui.views import bank as bank_view
+    from pokeldn.app import bank as bank_data
+    monkeypatch.setattr(bank_view, "Sprite", lambda app, species, shiny=False, size=0: SimpleNamespace(
+        control=ft.Container()))
+    monkeypatch.setattr(bank_view.bank, "queued", lambda *a: [])
+    entries = [
+        bank_data.Entry("a", "a.pk9", "sv", 25, False, "Pikachu · level 5", True, 0, 0.0, "", "",
+                        "save", "Black 2, ROSA · Party, slot 1"),
+        bank_data.Entry("b", "b.pk8", "swsh", 133, True, "Eevee · level 5", True, 0, 0.0, "", "",
+                        "created", "built"),
+        bank_data.Entry("c", "c.pk8", "swsh", 25, False, "Pikachu · level 5", True, 0, 0.0, "c.pk8", "",
+                        "trade", ""),
+    ]
+    view = bank_view.BankView.__new__(bank_view.BankView)
+    view.app = SimpleNamespace(settings=SimpleNamespace(trainer=lambda g: {}), ui=lambda fn: None)
+    view.items = entries
+    view.selected = None
+    view.picking, view.picked = False, set()
+    view.routes, view.battle = {}, {}
+    view.detail = ft.Column()
+    view.shown, view.only, view.query, view.queued = bank_view.ALL, "any", "", set()
+    view._routes = lambda entry: ft.Container()
+    view._favorite_button = lambda entry_id: ft.Container()
+    view._entry = lambda: entries[0]
+    bank_view.BankView.render_detail(view)
+    texts = lambda: [c.value for c in walk(view.detail) if isinstance(c, ft.Text)]
+    assert "Source: From your save" in texts() and "Black 2, ROSA · Party, slot 1" in texts()
+    for entry, label, note in ((entries[1], "Source: Created in POKELDN", "Pokemon builder"),
+                               (entries[2], "Source: Received from a game", "c.pk8")):
+        view._entry = lambda e=entry: e
+        bank_view.BankView.render_detail(view)
+        assert label in texts() and note in texts()
+    assert "Source: From your save" in bank_view.Tile(view, entries[0], False).control.tooltip
+    for key, expected in (("save", entries[0]), ("created", entries[1]), ("trade", entries[2])):
+        view.only = key
+        assert [e for e in entries if view._matches(e)] == [expected]
+    assert "from your save" in view._haystack(entries[0])

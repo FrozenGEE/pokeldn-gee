@@ -5,6 +5,7 @@ the records a completed trade marked (a sidecar with source "trade", written by 
 waiting in the queue, a gift or an import has none and stays out, so the history is a record of trades.
 """
 from dataclasses import dataclass
+import hashlib
 import json
 import os
 import re
@@ -134,6 +135,27 @@ def _adopt_legacy() -> None:
             shutil.copy2(favorite, POKEMON / ".favorites.json")
     except OSError:
         pass
+
+
+def by_digest() -> dict[str, str]:
+    """sha256 of every record the program wrote under POKEMON/<game> -> the `source` in its sidecar
+    ("trade", "built", "gift", or ""). The bank uses this to tell a Pokemon the app made from one
+    imported out of a save."""
+    root = POKEMON
+    found = {}
+    if not root.is_dir():
+        return found
+    for folder in root.iterdir():
+        if not folder.is_dir():
+            continue
+        for path in folder.iterdir():
+            if not path.is_file() or path.suffix[1:].lower() not in EXTENSIONS.values():
+                continue
+            try:
+                found[hashlib.sha256(path.read_bytes()).hexdigest()] = str(_meta(path).get("source") or "")
+            except OSError:
+                continue
+    return found
 
 
 def entries() -> list[Entry]:
