@@ -5468,7 +5468,8 @@ class OfferOptions:
 
             except Exception as error:      # the search itself failed: say so, the page stays as it was
 
-                self.app.ui(lambda: (self._message(str(error), t.RED), self._unlock()))
+                message = str(error)
+                self.app.ui(lambda: (self._message(message, t.RED), self._unlock()))
 
                 return
 

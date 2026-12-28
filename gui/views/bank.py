@@ -51,6 +51,17 @@ def game_icon(key: str, size: int = 20) -> ft.Control:
                     filter_quality=ft.FilterQuality.NONE, semantics_label=NAMES.get(key, key))
 
 
+def closed_games(games: list[str], reason: str) -> ft.Control:
+    """The games one reason closes, as their icons beside it; a tooltip names them and gives the whole reason."""
+    first, *more = reason.split("\n")
+    if more:
+        first += tr('bank.more_86f3b0', ' (+{value0} more)', value0=len(more))
+    return ft.Container(ft.Row([
+        ft.Row([game_icon(key, 20) for key in games], spacing=4, tight=True, opacity=0.6),
+        t.text(first, 11, t.FAINT, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS, expand=True),
+    ], spacing=10), padding=ft.Padding(10, 6, 8, 6), tooltip="\n".join((*(NAMES[key] for key in games), "", reason)).strip())
+
+
 def _species_name(name: str) -> str:
     """The name Service.keep puts in a file name: letters and digits only."""
     return re.sub(r"[^A-Za-z0-9]+", "", name).casefold()

@@ -3684,3 +3684,40 @@ def test_the_egg_page_check_tab_reads_an_egg_the_console_showed(monkeypatch):
     app.shown_eggs.insert(0, {"game": "sv", "data": b"other", "at": time.time()})
     picker.refresh_eggs()
     assert asked == [("swsh", egg)] and len(picker._egg_cards) == 1
+
+
+def test_the_bank_names_the_games_one_reason_closes():
+    """A reason several games share is one line: their icons, the first line of the reason, and the
+    rest in the tooltip (gui/views/bank.py, closed_games)."""
+    from gui.views import bank as bank_view
+    control = bank_view.closed_games(["sv", "za"], "Scarlet/Violet cannot go there\nthe second line")
+    tooltip = control.tooltip
+    assert "Scarlet & Violet" in tooltip and "Legends Z-A" in tooltip and "the second line" in tooltip
+    assert any(" (+1 more)" in c.value for c in walk(control) if isinstance(c, ft.Text))
+
+
+def test_the_gift_scene_draws_through_the_shared_strands():
+    """The board's Mystery Gift scene links card and console through Scene.strands, as the firmware does."""
+    from pokeldn.app import screen_render
+    scene = screen_render.Scene()
+    scene.now = screen_render._Show(screen_render.GIFT, 0, b"Mystery Gift", b"Mew from the event")
+    frame, _power = scene.draw(screen_render.JOINED, 0, 0, 0, 0, 6000)
+    assert len(frame) == 1024 and any(frame)
+
+
+
+def test_a_max_raid_host_takes_the_boss_the_reward_finder_picked():
+    """The boss the reward finder picked lands in a Sword/Shield Max Raid host's values, with the item
+    and a reward row list: a den whose own rewards already hold the item keeps its own (empty) rows."""
+    from gui.views import games
+    from pokeldn.app.catalog import GAMES
+    from pokeldn.swsh import raid
+    tool = next(tool for game in GAMES for tool in game.tools if tool.key == "swsh-raid-host")
+    species, form, gigantamax, rank, count = raid.reward_bosses(795)[0]     # a boss whose den gives a Bottle Cap
+    view = SimpleNamespace(tool=tool, values={}, redraw=lambda: None, boss_picker=None)
+    games.GamesView.pick_reward_boss(view, species, form, gigantamax, rank, count, None, 795)
+    assert view.values[games.RAID_BOSS] == {"species": species, "level": str(games.swsh_raid.rank_level(rank)),
+                                            "options": {"form": form} if form else {}}
+    assert view.values[games.GIGANTAMAX] is gigantamax
+    assert view.values[games.WANTED_REWARD] == "795"
+    assert isinstance(view.values[games.REWARDS], list)

@@ -623,31 +623,6 @@ class Scene:
             self.dot_spawn(-1)
             self.d_tx_ms, self.d_tx = now, tx
 
-    def cable(self, x0, x1, y):
-        # x0/x1 may be in either order; the order only sets the packet direction.
-        # 2 px dash / 3 px gap, as the fork always drew it.
-        lo, hi = min(x0, x1), max(x0, x1)
-        for x in range(lo, hi + 1, 5):
-            self.pixel(x, y)
-            if x + 1 <= hi:
-                self.pixel(x + 1, y)
-        for i in range(DOTS):
-            side = self.d_dir[i]
-            if not side:
-                continue
-            head = x0 + _cdiv((x1 - x0) * (self.d_at[i] if side > 0 else 1000 - self.d_at[i]), 1000)
-            for k in range(7, -1, -1):
-                x = head - side * k
-                if x < x0 or x > x1:
-                    continue
-                y = at(x, side)
-                if k < 2:
-                    self.fill(x - 1, y - 1, 3, 3)
-                elif k < 5:
-                    self.fill(x, y - 1, 1, 2)
-                else:
-                    self.pixel(x, y)
-
     def strands(self, x0, x1, y0, bow, helix, t):
         turn, flow = t // 6 % 256, t // 70 % 4
 
@@ -989,12 +964,19 @@ class Scene:
             self.fill(0, 0, v.w, 8, False)
             self.marquee(0, v.w, 0, self.now.line or self.now.title or b"Mystery Gift", True, t)
             return
-        self.title(v, self.now.title or b"Mystery Gift", b"gift")
-        self.card(v, 0, 14 - bob)
-        self.text_wrapped(63, 16, 10, self.now.line)
-        self.console_icon(105, 50)
-        # console end first; dots 63..99 leave 5 px to the card and 5 px to the icon
-        self.cable(99, 63, 56)
+        self.card(v, 0, 14 + bob + up, t)
+        self.sparkles(2, 16 + up, 54, 44, t)
+        self.header(v, self.now.title or b"Mystery Gift", b"gift")
+        if t > 350:
+            p = self.now.line
+            for row in range(3):
+                n = min(len(p), 10)
+                if len(p) > 10:
+                    n = next((k for k in range(10, 0, -1) if p[k] == 0x20), 10)
+                self.text(64, 16 + 10 * row, p[:n])
+                p = p[n:].lstrip(b" ")
+        self.strands(64, 98, 55, 4, False, now)
+        self.console_icon(102, 48, (t + 1) & U32)
 
     def gifted_scene(self, v, now):
         t = self.elapsed(now)

@@ -11,10 +11,10 @@ import flet as ft
 from gui.app import keys_problem
 from pokeldn import console_trainer, panel, progress
 
-from pokeldn.app import bank, command, created, egg_watch, failure, panels, events_gallery, gift_builder, online, received, runner
+from pokeldn.app import bank, command, created, egg_watch, failure, panels, events_gallery, gift_builder, online, raid_rewards, received, runner
 from pokeldn.ldn import LINK_PREFIX, ldnd, ldnd_daemon
 
-from pokeldn.swsh import raid_event as swsh_raid_event
+from pokeldn.swsh import raid as swsh_raid, raid_event as swsh_raid_event
 from pokeldn.sv import raid_event as raid_events
 from gui import board, theme as t
 from pokeldn import plugins

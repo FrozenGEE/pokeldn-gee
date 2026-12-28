@@ -33,6 +33,7 @@ from pokeldn.app.dex_items import (
 )
 from pokeldn.app.dex_progress import target_units
 from pokeldn.ldn.ldn_mitm_host import IpHostTransport
+from pokeldn.ldn import time_is_up
 from pokeldn.ldn.transport import HostTransport, find_ap_phy
 from pokeldn.host_support import resolve_keys, needs_root
 from pokeldn import launcher
