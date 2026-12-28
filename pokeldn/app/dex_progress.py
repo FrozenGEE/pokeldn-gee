@@ -18,31 +18,62 @@ def key_for(species, form, gender):
     return f"{int(species)}:{int(form or 0)}:{int(gender)}"
 
 
-def form_ids(service, game, species, trainer, cache):
-    if species in cache:
-        return cache[species]
+def game_form_map(service, game):
+    """{species: [form, ...]} for every form the game names, from one cached call.
+
+    ``names(game, "forms")`` lists every form once with an id that packs the
+    species: ``(species << 8) | form``.  Fetching ``options`` per species would
+    cost one PKHeX round trip each (hundreds on the national-dex games), so the
+    bulk list feeds the candidates instead; ``legal_forms`` still prunes them.
+    """
+    mapping: dict[int, list[int]] = {}
     try:
-        options = service.options(game, species, trainer) or {}
+        forms = service.names(game, "forms") or []
     except Exception:
-        options = {}
-    ids = []
-    for item in options.get("forms") or []:
+        forms = []
+    for item in forms:
         try:
             value = int(item.get("id") or 0)
         except (TypeError, ValueError):
             continue
-        if game == "pla":
-            # Boss-only Lord/Lady/Sunshine forms and the ability-mismatched
-            # Therian/Altered/Sky forms have no legal PLA build.
-            if (species, value) in PLA_EXCLUDED_FORMS:
+        species = value >> 8
+        form = value & 0xFF
+        listed = mapping.setdefault(species, [])
+        if form not in listed:
+            listed.append(form)
+    return mapping
+
+
+def form_ids(service, game, species, trainer, cache, form_map=None):
+    if species in cache:
+        return cache[species]
+    ids = []
+    if form_map is not None:
+        # The bulk candidate list: one names("forms") call total instead of one
+        # options call per species.  Only the other dex games take this path.
+        ids = list(form_map.get(int(species)) or [])
+    else:
+        try:
+            options = service.options(game, species, trainer) or {}
+        except Exception:
+            options = {}
+        for item in options.get("forms") or []:
+            try:
+                value = int(item.get("id") or 0)
+            except (TypeError, ValueError):
                 continue
-        elif game == "za":
-            label = f"{item.get('name', '')} {item.get('name_en', '')}".lower()
-            if any(word in label for word in (
-                    "mega", "primal", "超级", "超級", "原始", "メガ", "ゲンシ", "메가", "원시")):
-                continue
-        if value not in ids:
-            ids.append(value)
+            if game == "pla":
+                # Boss-only Lord/Lady/Sunshine forms and the ability-mismatched
+                # Therian/Altered/Sky forms have no legal PLA build.
+                if (species, value) in PLA_EXCLUDED_FORMS:
+                    continue
+            elif game == "za":
+                label = f"{item.get('name', '')} {item.get('name_en', '')}".lower()
+                if any(word in label for word in (
+                        "mega", "primal", "超级", "超級", "原始", "メガ", "ゲンシ", "메가", "원시")):
+                    continue
+            if value not in ids:
+                ids.append(value)
     if game not in ("za", "pla") and len(ids) > 1:
         # The other games (Sword/Shield, Brilliant Diamond/Shining Pearl,
         # Scarlet/Violet, Let's Go) list every HOME form; keep only those PKHeX
@@ -126,6 +157,8 @@ def target_units(entries, service, trainer, traded, game="za", gender_diff=False
     traded_set = {str(value) for value in (traded or [])}
     form_cache = {} if form_cache is None else form_cache
     ratio_cache = {} if ratio_cache is None else ratio_cache
+    form_map = game_form_map(service, game) if (
+        game not in ("za", "pla") and multi_form) else None
 
     def species_done(species):
         prefix = f"{int(species)}:"
@@ -179,7 +212,7 @@ def target_units(entries, service, trainer, traded, game="za", gender_diff=False
 
         if multi_form and (multi_species is None or species in multi_species):
             base_form = form
-            forms = form_ids(service, game, species, trainer, form_cache)
+            forms = form_ids(service, game, species, trainer, form_cache, form_map)
             for extra_form in forms:
                 if extra_form == base_form:
                     continue

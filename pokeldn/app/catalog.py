@@ -960,7 +960,7 @@ def _with_npc_trades(game: Game) -> Game:
     return replace(game, tools=game.tools + (npc,))
 
 
-EGG_GAMES = ("frlg", "lgpe", "swsh", "bdsp", "sv")
+EGG_GAMES = ("frlg", "swsh", "bdsp", "sv")
 
 
 DEX_PREVIEW_GAMES = ("lgpe", "swsh", "bdsp", "sv")

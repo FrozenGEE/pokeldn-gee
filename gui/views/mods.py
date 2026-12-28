@@ -458,7 +458,8 @@ class ModsPanel:
                 label = (tr('mods.downloading', 'Downloading') if self.downloading == entry.id else
                          tr('mods.update_button', 'Update') if have else tr('mods.get', 'Get'))
                 rows.append(t.text_row(cartridge(entry.icon, entry.color, 1),
-                                       [t.text(entry.name, 14, weight=ft.FontWeight.W_600), t.text(entry.description, 12, t.MUTED),
+                                       [t.text(translate(entry.name), 14, weight=ft.FontWeight.W_600),
+                                        t.text(translate(entry.description), 12, t.MUTED),
                                         t.text(meta, 11, t.FAINT)],
                                        [t.secondary_button(label, lambda e, x=entry, s=source: self._get(x, s), "download",
                                                            disabled=bool(self.downloading))]))

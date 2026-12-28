@@ -1,6 +1,7 @@
 import json
 import os
 import random
+import threading
 
 import flet as ft
 
@@ -367,7 +368,16 @@ class ItemQueue:
             self.options,
         ], spacing=8)
         self._paint_marks()
-        self._render()
+        threading.Thread(target=self._initial_render, daemon=True).start()
+
+    def _initial_render(self) -> None:
+        """The first render lists every unit, which costs hundreds of PKHeX
+        round trips on the national-dex games; keep it off the interface thread
+        so the page opens instead of freezing."""
+        try:
+            self._render()
+        except Exception:
+            pass
 
     def _option(self, key):
         def changed(value) -> None:
@@ -753,7 +763,7 @@ class ItemQueue:
             self.variant_field.value = ""
             self._refresh_variant(units, 0)
         try:
-            self.control.update()
+            self.app.ui(self.control.update)
         except Exception:
             pass
 
