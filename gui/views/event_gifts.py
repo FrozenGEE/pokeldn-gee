@@ -22,7 +22,7 @@ import flet as ft
 
 from gui import theme as t
 
-from gui.views.npc_trades import LANGS
+from gui.views.npc_trades import languages
 
 from gui.views.searchbox import SearchBox
 
@@ -400,11 +400,13 @@ class EventGiftPicker:
 
         own = settings.own(self.game) if settings is not None and hasattr(settings, "own") else {}
 
+        self.languages = languages(self.game)
+
         self.language = int(own.get("language") or getattr(settings, "language", 2) or 2)
 
-        self.language = self.language if self.language in LANGS else 2
+        self.language = self.language if self.language in self.languages else 2
 
-        self.language_box = t.dropdown([(str(code), name) for code, name in LANGS.items()], str(self.language),
+        self.language_box = t.dropdown([(str(code), name) for code, name in self.languages.items()], str(self.language),
 
                                        lambda e: self._language(int(e.control.value)))
 
@@ -562,7 +564,7 @@ class EventGiftPicker:
 
         """The save language the gifts are made for; the cards re-read, as one may become legal or not."""
 
-        self.language = code if code in LANGS else 2
+        self.language = code if code in self.languages else 2
 
         settings = getattr(self.app, "settings", None)
 

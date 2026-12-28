@@ -7522,7 +7522,7 @@ static class GameRibbons
 
         "RibbonChampionG3", "RibbonWinning", "RibbonVictory", "RibbonArtist", "RibbonEffort",
 
-        "RibbonCountry", "RibbonNational", "RibbonEarth", "RibbonChampionBattle", "RibbonChampionRegional",
+        "RibbonCountry", "RibbonNational", "RibbonEarth", "RibbonWorld", "RibbonChampionBattle", "RibbonChampionRegional",
 
         "RibbonChampionNational",
 

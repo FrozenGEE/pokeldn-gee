@@ -56,7 +56,7 @@ MARKING_GLYPHS = ("●", "▲", "■", "♥", "★", "◆")   # the game's own m
 
 WIDE = 560   # a picker this wide fits Level, Shiny, Nickname and Build on one row beside the sprite
 
-SPECIES_GRID_PAGE_SIZE = 60   # the species grid shows 60 Pokemon per page
+SPECIES_GRID_PAGE_SIZE = 30   # the species grid shows 30 Pokemon per page (6 x 5 cards)
 
 ROW_GAP = SPRITE_SIZE + 2 * EDGE - 2 * t.CONTROL_HEIGHT   # the species and nickname boxes and the gap match the tile
 
@@ -1194,6 +1194,18 @@ class PokemonPicker:
 
                 encounter_key = str(options.get("encounter") or "")
 
+                if "gift" in encounter_key.lower():
+
+                    # A Mystery Gift card or a Z-A Gift Encounter is reproduced as the card is: PKHeX
+
+                    # refuses to match it when the form still carries a ball, size or nature chosen
+
+                    # for another encounter.
+
+                    for fixed in ("ball", "size", "nature"):
+
+                        options.pop(fixed, None)
+
                 if (not SERVICE.allow_illegal and "Tera Raid" in encounter_key
 
                         and int(self.value.get("species") or 0) != 157):
@@ -1744,11 +1756,28 @@ class PokemonPicker:
 
         legal = self.value.get("legal", False)
 
-        verdict = t.badge(tr('pokemon.legal_4787ea', 'Legal') if legal else tr('pokemon.not_legal_c66729', 'Not legal'),
+        if SERVICE.allow_illegal:
 
-                          t.GREEN if legal else t.RED, "check" if legal else "warning-diamond")
+            # With Allow non-legal on, the card says so in amber whatever PKHeX found: a record built or
+            # kept under that setting must not read as an ordinary Legal one.
 
-        icon = t.pixel_icon("shield" if legal else "warning-diamond", color=t.GREEN if legal else t.RED)
+            verdict = t.badge(tr('pokemon.allow_illegal_badge_6f2a1c', 'Allow non-legal'),
+
+                              t.AMBER, "warning-triangle")
+
+            icon = t.pixel_icon("warning-triangle", color=t.AMBER)
+
+            tone = t.AMBER
+
+        else:
+
+            verdict = t.badge(tr('pokemon.legal_4787ea', 'Legal') if legal else tr('pokemon.not_legal_c66729', 'Not legal'),
+
+                              t.GREEN if legal else t.RED, "check" if legal else "warning-diamond")
+
+            icon = t.pixel_icon("shield" if legal else "warning-diamond", color=t.GREEN if legal else t.RED)
+
+            tone = t.GREEN if legal else t.RED
 
         summary = summary_line(self.value.get("summary", ""), 13, weight=ft.FontWeight.W_600,
 
@@ -1798,9 +1827,8 @@ class PokemonPicker:
 
             lines.append(t.text(self.value["note"], 12, t.AMBER))
 
-        # A tinted panel in the verdict's colour sets the record apart from the controls around it.
-
-        tone = t.GREEN if legal else t.RED
+        # A tinted panel in the verdict's colour sets the record apart from the controls around it (tone is
+        # set above with the badge).
 
         self.result.content = ft.Container(ft.Column(lines, spacing=4), padding=ft.Padding(12, 10, 12, 10),
 
@@ -2166,11 +2194,11 @@ BYTE_MAX = 255     # what an effort value's byte holds, past the games' 252: All
 
 SIZE_RIBBONS = {"RibbonMarkMini": 0, "RibbonMarkJumbo": 255}
 
-# The species PKHeX fixes at the middle of the scale (128) in each game: a build of one is refused at any
+# The species whose build in each game only lands legal with Size left to PKHeX, which fixes it at the
 
-# other value, so the form locks Size. Read from PKHeX itself: making each legendary, mythical, Ultra Beast,
+# middle of the scale (128): an explicit Size is refused at both 0 and 255 while the plain build is legal.
 
-# paradox, starter and Floette at 0 / 128 / 255 and keeping the ones where only 128 is legal.
+# Read from PKHeX itself, trying every species at 0 / 255 against the plain build and keeping both refused.
 
 LOCKED_SIZE = {
 
@@ -2178,7 +2206,7 @@ LOCKED_SIZE = {
 
         144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 380, 381, 382, 383, 384, 386, 483, 484, 491, 638,
 
-        639, 640, 643, 644, 646, 647, 648, 791, 792, 800, 891, 892, 893, 896, 897, 1001, 1002, 1003, 1004,
+        639, 640, 643, 644, 646, 647, 648, 791, 792, 800, 891, 892, 893, 896, 897, 901, 1001, 1002, 1003, 1004,
 
         1007, 1008, 1009, 1010, 1014, 1015, 1016, 1017, 1020, 1021, 1022, 1023, 1024, 1025,
 
@@ -2192,9 +2220,23 @@ LOCKED_SIZE = {
 
     }),
 
-    "swsh": frozenset({643, 647}),
+    "swsh": frozenset({
 
-    "bdsp": frozenset({490}),
+        132, 150, 243, 244, 245, 249, 250, 381, 382, 383, 384, 480, 481, 482, 485, 487, 488, 638, 639, 640,
+
+        641, 642, 643, 644, 645, 646, 647, 716, 717, 718, 785, 786, 787, 788, 793, 794, 795, 796, 797, 798,
+
+        799, 800, 805, 806,
+
+    }),
+
+    "bdsp": frozenset({481, 488, 490}),
+
+    "pla": frozenset({
+
+        480, 481, 482, 483, 484, 485, 487, 488, 490, 491, 492, 493, 641, 642, 645, 905,
+
+    }),
 
 }
 
@@ -2324,6 +2366,8 @@ class RibbonPanel:
 
         self.marks: set[str] = set()   # the random-mark ids of the last list, for 蛋生's pick cleanup
 
+        self.error = ""                # the last edit's refusal; the chips stay editable under it
+
         self.title = t.text(tr('pokemon.ribbons', 'Ribbons'), 11, t.MUTED)
 
         self.wear_all = t.pill_button(tr('pokemon.ribbons_wear_all_d3a1f0', 'All'), self._wear_all,
@@ -2340,7 +2384,9 @@ class RibbonPanel:
 
         self.body = ft.Row([], spacing=6, run_spacing=6, wrap=True)
 
-        self.control = ft.Column([head, self.body], spacing=6, visible=False)
+        self.error_text = t.text("", 12, t.RED, selectable=True, visible=False)
+
+        self.control = ft.Column([head, self.error_text, self.body], spacing=6, visible=False)
 
 
 
@@ -2524,7 +2570,7 @@ class RibbonPanel:
 
 
 
-    def _load(self, quiet: bool = False) -> None:
+    def _load(self, quiet: bool = False, error: str = "") -> None:
 
         picker = self.picker
 
@@ -2562,19 +2608,21 @@ class RibbonPanel:
 
                     found = preview_ribbons(game, species, picker.owner(), options, VERSIONS.get(picker.version, ""))
 
-                error = ""
+                fetch_error = ""
 
             except Exception as exc:
 
-                found, error = [], error_message(exc)
+                found, fetch_error = [], error_message(exc)
 
-            app.ui(lambda: token == self.token and self._show(found, error))
+            app.ui(lambda: token == self.token and self._show(found, error or fetch_error))
 
         threading.Thread(target=work, daemon=True).start()
 
 
 
     def _show(self, ribbons: list[dict], error: str) -> None:
+
+        self.error = error
 
         self.shown = ribbons
 
@@ -2596,21 +2644,27 @@ class RibbonPanel:
 
             " · " + tr('pokemon.ribbons_worn', '{value0} worn', value0=worn) if worn else "")
 
-        self.wear_all.visible = self.clear_all.visible = bool(ribbons) and not error
+        # Clear and All stay on screen through an error: taking ribbons off is how an illegal record is repaired.
 
-        if error:
+        self.wear_all.visible = self.clear_all.visible = True
 
-            self.body.controls = [notice(error, t.RED, selectable=True)]
+        self.error_text.value = error
 
-        elif not ribbons:
+        self.error_text.visible = bool(error)
+
+        if ribbons:
+
+            self.body.controls = [self._chip(r, built, picks) for r in self._offered(ribbons, built, picks)]
+
+        elif error:
+
+            self.body.controls = []
+
+        else:
 
             self.body.controls = [t.text(tr('pokemon.no_legal_ribbons', 'PKHeX allows no ribbon on this Pokemon.'),
 
                                          12, t.MUTED)]
-
-        else:
-
-            self.body.controls = [self._chip(r, built, picks) for r in self._offered(ribbons, built, picks)]
 
         try:
 
@@ -2772,15 +2826,17 @@ class RibbonPanel:
 
     def _clear_all(self, _e=None) -> None:
 
-        """Every ribbon that can come off, in one press: a fixed one (an event's own) stays. The decision
+        """Every ribbon off, in one press, even a fixed one (an event's own): Clear empties every chip on
 
-        stands for the next build too, even when the list had not been read and nothing was taken off."""
+        screen, so an illegal record can be repaired from the panel. The decision stands for the next build
+
+        too, even when the list had not been read and nothing was taken off."""
 
         built = bool(self.picker.value.get("file"))
 
         picked = self.picks()
 
-        self._apply({r["id"]: 0 for r in self.shown if not r["fixed"] and self._on(r, built, picked)})
+        self._apply({r["id"]: 0 for r in self.shown if self._on(r, built, picked)})
 
         self.picker.options.chosen["ribbons"] = {}
 
@@ -2840,7 +2896,7 @@ class RibbonPanel:
         # ribbon list happen in the background; clicks during that wait are queued and
         # applied in order instead of being dropped.
         for ribbon in self.shown:
-            if ribbon["id"] in values and not ribbon.get("fixed"):
+            if ribbon["id"] in values:
                 ribbon["value"] = values[ribbon["id"]]
         self._show(self.shown, "")
         with self.queue_lock:
@@ -2865,14 +2921,16 @@ class RibbonPanel:
             info = None
             error = ""
             found = None
+            pending = batch
             try:
                 while True:
-                    info = SERVICE.check(picker.game, file, {"ribbons": batch})
-                    if not info["legal"] and not SERVICE.allow_illegal:
+                    info = SERVICE.check(picker.game, file, {"ribbons": pending})
+                    if not info["legal"] and not SERVICE.allow_illegal and any(pending.values()):
+                        # Taking ribbons off is always allowed: an illegal record can be cleared until legal again.
                         raise builder.BuilderError(info.get("problems") or info["report"])
                     chosen = picker.options.chosen
                     picks = dict(chosen.get("ribbons") or {})
-                    for ribbon, value in batch.items():
+                    for ribbon, value in pending.items():
                         if value:
                             picks[ribbon] = value
                             other = OPPOSITE_RIBBON.get(ribbon)
@@ -2892,7 +2950,7 @@ class RibbonPanel:
                     picker.on_change(dict(picker.value))
                     with self.queue_lock:
                         if self.queued:
-                            batch = dict(self.queued)
+                            pending = dict(self.queued)
                             self.queued.clear()
                             continue
                     break
@@ -2913,15 +2971,20 @@ class RibbonPanel:
                 if error:
                     with self.queue_lock:
                         self.queued.clear()
-                    self._show([], error)
-                else:
-                    picker.value["file"] = finished_file
-                    self.loaded_for = self.key()   # the fresh list is shown below; do not fetch it twice
+                    self.loaded_for = self.key()
                     picker._show_result()
-                    if not more:
-                        self._show(found or [], "")
+                    # Keep the chips and the Clear / All buttons: the refusal is shown above them and the list
+                    # is read again from the record that was kept, so a failed edit can still be undone by hand.
+                    self._load(quiet=True, error=error)
+                    picker.control.update()
+                    return
+                picker.value["file"] = finished_file
+                self.loaded_for = self.key()   # the fresh list is shown below; do not fetch it twice
+                picker._show_result()
+                if not more:
+                    self._show(found or [], "")
                 picker.control.update()
-                if not error and more:
+                if more:
                     self._pump_ribbons()
 
             picker.app.ui(finished)
@@ -3722,18 +3785,25 @@ class OfferOptions:
 
                 ft.Alignment.CENTER_LEFT), expand=True)
 
-        # A species PKHeX fixes at 128 (see LOCKED_SIZE); Allow non-legal leaves every value free.
+        # A species PKHeX fixes at 128 (see LOCKED_SIZE) shows Size switched to 128 and locked; Allow
+        # non-legal leaves every value free.
 
-        legendary = (size_is_locked(getattr(self.picker, "game", ""),
+        legendary = (not SERVICE.allow_illegal and size_is_locked(getattr(self.picker, "game", ""),
 
-                                        int(self.picker.value.get("species") or 0), int(self.chosen.get("form") or 0)))
+                                                                  int(self.picker.value.get("species") or 0),
+                                                                  int(self.chosen.get("form") or 0)))
 
         if legendary and found.get("size"):
 
-            self.chosen.pop("size", None)       # a locked legendary size is never written: PKHeX derives it from EC
+            self.chosen["size"] = 128       # the one scale PKHeX accepts: written out so the build stays legal
 
-        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'), locked=int(fixed_size or 0))
-                     if found.get("size") and not legendary else None)
+            self._size_marks(128)
+
+        size_cell = (self._scale_cell("size", tr('pokemon.size', 'Size'),
+
+                                      locked=128 if legendary else int(fixed_size or 0))
+
+                     if found.get("size") else None)
 
         weight_cell = self._scale_cell("weight", tr('pokemon.weight', 'Weight')) if found.get("weight") else None
 
@@ -4397,7 +4467,16 @@ class OfferOptions:
 
     def set_size(self, size: int) -> None:
 
-        """Fills the size box from a picked size mark: Mini sets 0, Jumbo sets 255."""
+        """Fills the size box from a picked size mark: Mini sets 0, Jumbo sets 255. A locked species
+        keeps its one legal scale."""
+
+        value = getattr(self.picker, "value", None) or {}
+
+        if (not SERVICE.allow_illegal and (self.found or {}).get("size")
+                and size_is_locked(getattr(self.picker, "game", ""),
+                                   int(value.get("species") or 0), int(self.chosen.get("form") or 0))):
+
+            size = 128
 
         self.chosen["size"] = size
 

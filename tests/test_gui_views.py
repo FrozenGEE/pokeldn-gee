@@ -758,6 +758,30 @@ def test_a_phone_build_card_wraps_its_summary_beside_the_verdict(monkeypatch):
     assert "★" in shown and "Holding Mind Plate" in shown and "♂" in shown
 
 
+def test_allow_non_legal_turns_the_result_card_into_an_amber_triangle(monkeypatch):
+    """Allow non-legal on: the card reads Allow non-legal with an amber warning triangle, even when the
+    record itself passes PKHeX, so a flagged build is never shown as an ordinary Legal one."""
+    from gui.views import pokemon as view
+    monkeypatch.setattr(view.t, "compact", True)
+    monkeypatch.setattr(view.SERVICE, "allow_illegal", True)
+    picker = view.PokemonPicker.__new__(view.PokemonPicker)
+    picker.on_duplicate = None
+    picker.value = {"file": "built.pk9", "legal": True, "gender": 0,
+                    "summary": "Pikachu · level 100 · Adamant · Static · Poke Ball",
+                    "encounter": "Egg", "place": "South Province", "moves": ["Discharge"]}
+    for name in ("retrain_row", "clear_button", "export_button", "duplicate_button", "ribbons", "result"):
+        setattr(picker, name, SimpleNamespace(visible=False, content=None))
+    picker.ribbons.refresh = lambda: None
+    picker._show_result()
+    header, verdict = picker.result.content.content.controls[:2]
+    badge = verdict.controls[0]
+    assert header.controls[0].src == "icons/warning-triangle.svg"
+    assert header.controls[0].color == view.t.AMBER
+    assert badge.controls[0].src == "icons/warning-triangle.svg"
+    assert badge.controls[0].color == view.t.AMBER
+    assert badge.controls[1].value == "Allow non-legal"
+
+
 def popup_page(monkeypatch):
     """A page whose dialogs open and close as Flet's do, and the app's pop-ups over it (gui.popups)."""
     from gui.popups import Dialogs
@@ -1854,6 +1878,110 @@ def test_picking_one_size_mark_takes_the_other_off():
     panel._pick({"id": "RibbonMarkJumbo"}, 1)
     panel._pick({"id": "RibbonMarkMini"}, 1)
     assert value["options"]["ribbons"] == {"RibbonMarkMini": 1}
+
+
+def test_clear_takes_every_ribbon_off_even_one_the_encounter_gives():
+    """Clear empties every chip on screen, a fixed one (an event's own) included: an illegal record is
+    repaired by taking its ribbons off, and the same all-off decision stands for the next build."""
+    value = {"file": "pikachu.pk3", "legal": False}
+    picker = SimpleNamespace(value=value,
+                             options=SimpleNamespace(chosen={"ribbons": {"RibbonEffort": 1}}, relabel=lambda: None),
+                             on_change=lambda chosen: None)
+    panel = pokemon.RibbonPanel(picker)
+    panel.shown = [
+        {"id": "RibbonEffort", "name": "Effort", "value": 1, "legal": 1, "fixed": False},
+        {"id": "RibbonEarth", "name": "Earth", "value": 1, "legal": 1, "fixed": True},
+    ]
+    applied = []
+    panel._apply = applied.append
+    panel._clear_all()
+    assert applied == [{"RibbonEffort": 0, "RibbonEarth": 0}]
+    assert picker.options.chosen["ribbons"] == {}
+
+
+def test_a_ribbon_refusal_keeps_the_chips_and_the_clear_and_all_buttons(monkeypatch):
+    """A refusal is shown above the chips instead of replacing them, so Clear / All and the ribbons stay
+    on screen to undo a wrong state by hand."""
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False), ui=lambda fn: fn())
+    picker = SimpleNamespace(value={"file": "pikachu.pk3", "legal": False}, game="frlg", app=app,
+                             options=SimpleNamespace(chosen={}, relabel=lambda: None))
+    monkeypatch.setattr(pokemon, "Icon", lambda *a, **k: SimpleNamespace(control=ft.Container()))
+    panel = pokemon.RibbonPanel(picker)
+    ribbons = [{"id": "RibbonWorld", "name": "World", "icon": "world-ribbon", "icon_set": "generation-iii",
+                "value": 1, "legal": 1, "fixed": False}]
+    panel._show(ribbons, "Invalid Ribbons: World")
+    assert panel.error == "Invalid Ribbons: World"
+    assert panel.error_text.visible and panel.error_text.value == "Invalid Ribbons: World"
+    assert panel.wear_all.visible and panel.clear_all.visible
+    assert len(panel.body.controls) == 1
+    assert isinstance(panel.body.controls[0], ft.Container)
+
+
+def _ribbon_panel_for_a_built_record(value, ribbons):
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False), ui=lambda fn: fn())
+    picker = SimpleNamespace(value=value, game="frlg", app=app, owner=lambda: {},
+                             options=SimpleNamespace(chosen={}, relabel=lambda: None),
+                             on_change=lambda chosen: None, control=SimpleNamespace(update=lambda: None),
+                             _show_result=lambda: None)
+    panel = pokemon.RibbonPanel(picker)
+    panel.shown = ribbons
+    return panel, picker
+
+
+def test_clearing_ribbons_on_an_illegal_record_is_kept_and_the_panel_stays(monkeypatch):
+    """Taking ribbons off an illegal record goes through and is kept: the panel shows the new record and
+    its list instead of a blank error screen."""
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False), ui=lambda fn: fn())
+    world = {"id": "RibbonWorld", "name": "World", "icon": "world-ribbon", "icon_set": "generation-iii",
+             "value": 1, "legal": 1, "fixed": False}
+    value = {"file": "old.pk3", "species": 25, "legal": False, "report": "Invalid Ribbons: World"}
+    panel, picker = _ribbon_panel_for_a_built_record(value, [dict(world)])
+    calls = []
+    info = {"species": "25", "level": "50", "legal": True, "report": "", "problems": ""}
+    service = SimpleNamespace(allow_illegal=False,
+                              check=lambda game, path, fields: calls.append(("check", fields)) or info,
+                              keep=lambda game, reply: calls.append(("keep",)) or "new.pk3",
+                              ribbons=lambda game, path: [dict(world, value=0, legal=1)])
+    monkeypatch.setattr(pokemon, "SERVICE", service)
+    monkeypatch.setattr(pokemon, "Icon", lambda *a, **k: SimpleNamespace(control=ft.Container()))
+    monkeypatch.setattr(pokemon, "threading", SimpleNamespace(
+        Thread=lambda target, daemon: SimpleNamespace(start=target)))
+    panel.queued = {"RibbonWorld": 0}
+    panel._pump_ribbons()
+    assert calls == [("check", {"ribbons": {"RibbonWorld": 0}}), ("keep",)]
+    assert value["file"] == "new.pk3" and value["legal"] is True
+    assert panel.error == "" and panel.wear_all.visible and panel.clear_all.visible
+    assert [c for c in panel.body.controls if isinstance(c, ft.Container)]
+
+
+def test_adding_a_ribbon_an_illegal_record_refuses_keeps_the_panel_buttons(monkeypatch):
+    """Adding a ribbon PKHeX refuses is refused with the reason on a line of its own, while the chips and
+    Clear / All stay on screen -- the record is not kept."""
+    app = SimpleNamespace(settings=SimpleNamespace(sprites=False), ui=lambda fn: fn())
+    world = {"id": "RibbonWorld", "name": "World", "icon": "world-ribbon", "icon_set": "generation-iii",
+             "value": 1, "legal": 1, "fixed": False}
+    value = {"file": "old.pk3", "species": 25, "legal": False, "report": "Invalid Ribbons: World"}
+    panel, picker = _ribbon_panel_for_a_built_record(value, [dict(world)])
+    calls = []
+    bad = {"species": "25", "level": "50", "legal": False, "report": "Invalid Ribbons: World",
+           "problems": "Invalid Ribbons: World"}
+    service = SimpleNamespace(allow_illegal=False,
+                              check=lambda game, path, fields: calls.append(("check", fields)) or bad,
+                              keep=lambda game, reply: calls.append(("keep",)) or "unused.pk3",
+                              ribbons=lambda game, path: [dict(world)])
+    monkeypatch.setattr(pokemon, "SERVICE", service)
+    monkeypatch.setattr(pokemon, "Icon", lambda *a, **k: SimpleNamespace(control=ft.Container()))
+    monkeypatch.setattr(pokemon, "threading", SimpleNamespace(
+        Thread=lambda target, daemon: SimpleNamespace(start=target)))
+    panel.queued = {"RibbonWorld": 1}
+    panel._pump_ribbons()
+    assert calls == [("check", {"ribbons": {"RibbonWorld": 1}})]
+    assert value["file"] == "old.pk3"
+    assert panel.error == "Invalid Ribbons: World"
+    assert panel.error_text.visible and panel.error_text.value == "Invalid Ribbons: World"
+    assert panel.wear_all.visible and panel.clear_all.visible
+    assert len(panel.body.controls) == 1
+
 
 
 def test_the_random_seed_button_keeps_a_seed_that_gives_a_boss(monkeypatch):
@@ -3324,3 +3452,72 @@ def test_a_picked_encounter_fixes_its_ball_gender_and_size():
     assert pokemon.OfferOptions._fit_encounter(
         Options(), {"fixed_ball": 4, "gender": 0, "size": 128}) is True
     assert Options.chosen == {"ball": 4, "gender": 0, "size": 128}
+
+
+def test_allow_non_legal_is_forced_off_once_on_the_next_version(tmp_path, monkeypatch):
+    """A settings file written by the preceding release starts this version with both non-legal switches
+    off once; turning them on again sticks, because the saved file then carries the one-time marker."""
+    import json
+    from pokeldn.app import settings
+    monkeypatch.setattr(settings, "PATH", tmp_path / "settings.json")
+    monkeypatch.setattr(settings, "BAD", tmp_path / "settings.json.bad")
+    monkeypatch.setattr(settings, "damaged", None)
+    old = settings.asdict(settings.Settings(allow_illegal=True, bank_illegal=True))
+    old.pop("legal_off_once", None)          # a file from before this release has no marker
+    settings.PATH.write_text(json.dumps(old), encoding="utf-8")
+    loaded = settings.load()
+    assert loaded.allow_illegal is False and loaded.bank_illegal is False
+    loaded.allow_illegal = loaded.bank_illegal = True
+    loaded.save()
+    again = settings.load()
+    assert again.allow_illegal is True and again.bank_illegal is True
+
+
+def test_a_size_locked_species_shows_128_locked_instead_of_hiding_the_size_box(monkeypatch):
+    """A species PKHeX catches only at the middle of the scale keeps its Size control on screen: it is
+    switched to 128 and disabled instead of hidden, and the build carries that 128."""
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    picker = SimpleNamespace(value={"species": 150, "options": {"size": 0}}, game="sv",
+                             ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
+                   "size": True, "weight": True, "held": [], "balls": [], "forms": []})
+    assert picker.value["options"]["size"] == 128
+    box = options.fields["size"]["size"]
+    assert box.value == "128" and box.disabled is True
+
+
+def test_a_size_mark_cannot_move_a_locked_species_off_128(monkeypatch):
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    picker = SimpleNamespace(value={"species": 150, "options": {"size": 128}},
+                             game="sv", ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.found = {"size": True}
+    options._fill_fields = lambda: None
+    options.set_size(255)
+    assert picker.value["options"]["size"] == 128
+
+
+def test_a_size_locked_species_shows_128_locked_instead_of_hiding_the_size_box(monkeypatch):
+    """A species PKHeX catches only at the middle of the scale keeps its Size control on screen: it is
+    switched to 128 and disabled instead of hidden, and the build carries that 128."""
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    picker = SimpleNamespace(value={"species": 150, "options": {"size": 0}}, game="sv",
+                             ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
+                   "size": True, "weight": True, "held": [], "balls": [], "forms": []})
+    assert picker.value["options"]["size"] == 128
+    box = options.fields["size"]["size"]
+    assert box.value == "128" and box.disabled is True
+
+
+def test_a_size_mark_cannot_move_a_locked_species_off_128(monkeypatch):
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    picker = SimpleNamespace(value={"species": 150, "options": {"size": 128}},
+                             game="sv", ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.found = {"size": True}
+    options._fill_fields = lambda: None
+    options.set_size(255)
+    assert picker.value["options"]["size"] == 128

@@ -641,7 +641,7 @@ def build_dex_offers(args):
         base_opts = carrier_options(form, item, gender_value=gender_value)
         opts_steps = [dict(base_opts)]
         current = dict(base_opts)
-        for key in ("ball", "gender", "ivs", "markings"):
+        for key in ("ball", "gender", "ivs", "markings", "size"):  # size last: locked legends take only PKHeX's own
             if key not in current:
                 continue
             current = dict(current)

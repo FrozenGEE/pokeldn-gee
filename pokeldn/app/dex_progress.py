@@ -115,6 +115,22 @@ def pla_dex_entries(service):
     return entries
 
 
+# Species a save of the game can hold only because Pokemon HOME brought them over from another
+# version: the Pokedex exchange builds only what the game itself yields (wild, static, raid, gift
+# or an in-game event), so these are left out of its targets. Read from PKHeX 26.12.2: a species
+# whose encounters list and legal build are both empty in the game, or whose plain build is illegal
+# (Wyrdeer: the game lists only Stantler's encounters, and Stantler cannot evolve into it there). BDSP's
+# Vespiquen, Wormadam and Froslass are kept (they evolve from native Combee, Burmy and Snorunt).
+TRANSFER_ONLY = {
+    "sv": frozenset({
+        377, 378, 379, 385, 480, 481, 482, 485, 486, 487, 488, 490, 492, 493, 641, 642, 645,
+        719, 720, 721, 789, 790, 801, 888, 889, 890, 894, 895, 898, 899, 905,
+    }),
+    "swsh": frozenset({719, 808}),
+    "bdsp": frozenset({251, 386}),
+}
+
+
 def dex_entries(service, game):
     """One Pokedex entry per Dex number for `game`.
 
@@ -128,7 +144,9 @@ def dex_entries(service, game):
     if game == "pla":
         return pla_dex_entries(service)
     entries = []
-    for dex, item in enumerate(sorted(service.species(game), key=lambda s: int(s["id"])), 1):
+    skip = TRANSFER_ONLY.get(game, ())
+    species = [item for item in service.species(game) if int(item["id"]) not in skip]
+    for dex, item in enumerate(sorted(species, key=lambda s: int(s["id"])), 1):
         entries.append({
             "dex": dex,
             "species": int(item["id"]),

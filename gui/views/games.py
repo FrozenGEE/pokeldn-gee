@@ -653,7 +653,7 @@ class GamesView:
         if g == "za":
             return [
                 ("catalog.za_dex_notes_shiny",
-                 "01. When Shiny is checked, a shiny is tried first. If the species or form has no legal shiny source in this game, the exchange continues with a non-shiny Pokemon."),
+                 "01. If the Pokemon has no legal Shiny, Alpha, gender, size or other setting with a legal source in this game, it is generated from a legal source and traded."),
                 ("catalog.za_dex_notes_items",
                  "02. Only rare obtainable held items are included, such as Hyper Berries, Apricorn Balls, Master Balls, Gold and Silver Bottle Caps and Big Nugget."),
                 ("catalog.za_dex_notes_min",
@@ -670,7 +670,7 @@ class GamesView:
                 ("catalog.pla_dex_notes_min",
                  "02. Each species/form has its own lowest legal level (for example, Growlithe 26, Bidoof 2). \"Random\" picks a random legal level; \"Lowest\" picks the lowest legal level."),
                 ("catalog.pla_dex_notes_shiny",
-                 "03. If a chosen Shiny, Alpha or gender has no legal source in this game, it is generated from a legal source and traded."),
+                 "03. If a chosen Shiny, Alpha, gender, size or other setting has no legal source in this game, it is generated from a legal source and traded."),
                 ("catalog.pla_dex_notes_forms",
                  "04. Forms that cannot be legally obtained in this game are hidden from the exchange."),
                 ("catalog.pla_dex_notes_legal",
@@ -726,7 +726,7 @@ class GamesView:
                 ("catalog.sv_dex_notes_items",
                  "02. Only rare obtainable held items are included, such as Big Nugget, Apricorn Balls, Master Balls and Bottle Caps."),
                 ("catalog.sv_dex_notes_source",
-                 "03. If a chosen Shiny, gender or form has no legal source in this game, it is generated from a legal source and traded."),
+                 "03. If a chosen Shiny, gender, size, form or other setting has no legal source in this game, it is generated from a legal source and traded."),
                 ("catalog.sv_dex_notes_min",
                  "04. \"Lowest\" uses the Pokemon's lowest legal level."),
                 ("catalog.sv_dex_notes_forms",

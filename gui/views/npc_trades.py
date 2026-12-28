@@ -21,9 +21,16 @@ DATA = Path(__file__).resolve().parents[2] / "pokeldn" / "app" / "data" / "npc_t
 # PKHeX's language IDs a save can have, as the pack names them: the trade's own trainer and nickname follow it.
 LANGS = {1: tr('event_gifts.japanese_be4ee9', 'Japanese'), 2: tr('event_gifts.english_ba118b', 'English'),
          3: tr('event_gifts.french_745819', 'French'), 4: tr('event_gifts.italian_fe1d9c', 'Italian'),
-         5: tr('event_gifts.german_a659b6', 'German'), 6: tr('event_gifts.spanish_341105', 'Spanish'),
-         7: tr('event_gifts.korean_04656c', 'Korean'), 9: tr("event_gifts.simplified_chinese", "Simplified Chinese"),
+         5: tr('event_gifts.german_a659b6', 'German'), 7: tr('event_gifts.spanish_341105', 'Spanish'),
+         8: tr('event_gifts.korean_04656c', 'Korean'), 9: tr("event_gifts.simplified_chinese", "Simplified Chinese"),
          10: tr("event_gifts.traditional_chinese", "Traditional Chinese")}
+# FireRed and LeafGreen cartridges only came in Japanese and the five European languages.
+LANGS_FRLG = {code: LANGS[code] for code in (1, 2, 3, 4, 5, 7)}
+
+
+def languages(game: str) -> dict[int, str]:
+    """The language IDs a save of `game` can have."""
+    return LANGS_FRLG if game == "frlg" else LANGS
 # The version codes PKHeX writes on a trade encounter, as the pack names them ("FR/LG" is a pair).
 VERSIONS = {
     "FR": lambda: tr('settings.game_firered', 'FireRed'),
@@ -145,8 +152,9 @@ class NpcTradePicker:
                'Every trade handed over carries this item. Any leaves it with the NPC record’s own.'),
             trailing=self.item_clear)
         trainer = (getattr(settings, "trainer", lambda g: {}) (game) or {}) if settings is not None else {}
-        self.language = int(trainer.get("language") or 2) if int(trainer.get("language") or 2) in LANGS else 2
-        self.language_box = t.dropdown([(str(code), name) for code, name in LANGS.items()], str(self.language),
+        self.languages = languages(game)
+        self.language = int(trainer.get("language") or 2) if int(trainer.get("language") or 2) in self.languages else 2
+        self.language_box = t.dropdown([(str(code), name) for code, name in self.languages.items()], str(self.language),
                                        lambda e: self._language(int(e.control.value)))
         self.language_row = t.titled_field(
             tr('npc_trades.language', 'Game language'), self.language_box,
@@ -207,7 +215,7 @@ class NpcTradePicker:
                   "move reminder's moves and the game's ribbons.")
 
     def _language(self, code: int) -> None:
-        self.language = code if code in LANGS else 2
+        self.language = code if code in self.languages else 2
         self.render()
         try:
             self.control.update()

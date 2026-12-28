@@ -655,9 +655,9 @@ CARDS = [
                    "renamed_text": "From now on, your rival is\n{RIVAL}!",
                    "declined_text": "Come back any time!"})),
     dict(id="custom-gift-ribbons", source="ribbons.s",
-         card=card(1038, 38, 358, 0, "GIFT RIBBONS", "Seven RIBBONS to show off",
-                   ("Your party gets the gift", "RIBBONS once only given at", "events. Visit the deliveryman",
-                    "on 2F of a POKéMON CENTER.")),
+         card=card(1038, 38, 358, 0, "GIFT RIBBONS", "Three RIBBONS for your party",
+                   ("Your party gets the Champion,", "Artist and Effort RIBBONS.",
+                    "Visit the deliveryman on 2F", "of a POKéMON CENTER.")),
          script=dict(body=[
              *vmessage("ask_text"), *waitmessage(), *yesnobox(),
              *compare_var(VAR_RESULT, 0), *vgoto_if(EQ, "declined"),
@@ -666,7 +666,7 @@ CARDS = [
              *say("done_text"),
              *define("declined"), *say("declined_text"),
          ], texts={"ask_text": "Shall I give your party POKéMON\nthe gift RIBBONS?",
-                   "done_text": "Your POKéMON got all seven gift\nRIBBONS! Take a look.",
+                   "done_text": "Your POKéMON got three RIBBONS!\nTake a look.",
                    "declined_text": "Come back any time!"})),
     # The speed hook with extra text printer runs only, every frame; R keeps its own use.
     dict(id="custom-fast-text", source="speed.s",

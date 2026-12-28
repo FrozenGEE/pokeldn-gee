@@ -96,10 +96,8 @@ class Sprite:
         return ft.Stack([image], width=self.size, height=self.size, clip_behavior=ft.ClipBehavior.HARD_EDGE)
 
     def _placeholder(self, tip: str = "") -> ft.Control:
-        # A Material circle with a question mark: the pixel-art version read as
-        # a sprite and confused users into thinking the app itself was broken.
-        return ft.Container(ft.Icon(ft.Icons.HELP_OUTLINE, size=ICON if self.size >= SIZE else 24,
-                                    color=t.FAINT),
+        return ft.Container(t.pixel_icon("circle-question", size=ICON if self.size >= SIZE else 24,
+                                         color=t.FAINT),
                             alignment=ft.Alignment.CENTER, width=self.size, height=self.size,
                             tooltip=tip or None)
 

@@ -256,7 +256,10 @@ class GiftBuilder:
                                  settings=bool(b.options)) for b in preset.members]
             if on:
                 body.append(self.boost_settings(preset))
-        body.insert(0, t.Flow(tiles, 220, 6).control)
+        if group == getattr(self.module, "READOUTS", ""):
+            body.insert(0, ft.Column(tiles, spacing=6, tight=True))
+        else:
+            body.insert(0, t.Flow(tiles, 220, 6).control)
         intro = getattr(self.module, "GROUP_INTROS", {}).get(group, "")
         if intro:
             body.insert(0, t.text(translate(intro), 12, t.MUTED))

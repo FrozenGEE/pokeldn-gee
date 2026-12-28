@@ -82,6 +82,11 @@ class Settings:
     home_tracker: str = "empty"
     allow_illegal: bool = False   # PKHeX-flagged Pokemon may be built, kept and traded, never put on the GTS
     bank_illegal: bool = False    # an import keeps a PKHeX-flagged Pokemon in the bank (docs/gui.md, Non-legal Pokemon)
+    # Settings saved while these two defaulted to on are turned back off once, so the default really is off.
+    legal_default_off: bool = True
+    # The first launch of this release turns the two non-legal switches off once more, whatever the file
+    # holds; turning them on again afterwards sticks (this marker is then saved with the file).
+    legal_off_once: bool = True
     # An illegal build is remade under this trainer instead of the player's own: POKELDN, IDs of all
     # fives (GBA 55555/55555, the Switch titles 055555), English so the name fits, markings all red.
     # Trainer used for generated encounters.
@@ -368,6 +373,18 @@ def load() -> Settings:
         _set_aside(wrong)
     settings = Settings(**{k: v for k, v in data.items() if k in known and k not in wrong})
     moved_received = _keep_received_inside_data(settings)
+    # Settings files written before these two defaulted to off turn them off once after updating, and the
+    # first launch of the release that added legal_off_once turns them off once more: a setup carried over
+    # from an older version starts legal-only. Once saved with the marker the player's choice sticks.
+    reset_legal = False
+    if "legal_default_off" not in data:
+        settings.allow_illegal = settings.bank_illegal = False
+        reset_legal = True
+    if "legal_off_once" not in data:
+        settings.allow_illegal = settings.bank_illegal = False
+        reset_legal = True
+    if reset_legal:
+        settings.save()
     if wrong or moved_received:
         settings.save()
     return settings

@@ -101,6 +101,11 @@ def _marks_state(raw):
     return raw if raw in ("random", "none", "blue", "red") else "random"
 
 
+# Scale ranges of the seven size classes, as Scarlet/Violet label them.
+SIZE_TIER_RANGES = ((0, 29, "xxs"), (30, 59, "xs"), (60, 99, "s"), (100, 159, "m"),
+                    (160, 199, "l"), (200, 239, "xl"), (240, 255, "xxl"))
+
+
 class ItemQueue:
     """Full Z-A Pokedex exchange: one carried item, progress remembered per Dex number."""
 
@@ -289,7 +294,7 @@ class ItemQueue:
                                    str(state.get("size") or ""))
         self.size_field = t.field(
             value=state["size"], hint=tr("pokemon.dex_random", "Random"),
-            digits=True, limit=3, on_change=self._number_option("size"))
+            digits=True, limit=3, on_change=self._size_field_changed)
         self.size_field.expand = True
         if state["alpha"] == "yes":
             self.size_field.disabled = True
@@ -422,6 +427,28 @@ class ItemQueue:
         self.state["size"] = value
         self.size_field.value = value
         self.size_field.update()
+        self.on_change(self.state)
+
+    @staticmethod
+    def _size_tier(value: str) -> str:
+        """The size class a scale value falls in, or random when it is not a value at all."""
+        if not value.isdigit() or int(value) > 255:
+            return "random"
+        scale = int(value)
+        for low, high, key in SIZE_TIER_RANGES:
+            if low <= scale <= high:
+                return key
+        return "random"
+
+    def _size_field_changed(self, e) -> None:
+        """Typing a scale ticks the matching size class; Random keeps no class selected."""
+        if self.state.get("alpha") == "yes":
+            return
+        raw = (e.control.value or "").strip()
+        value = str(int(raw)) if raw.isdigit() and int(raw) <= 255 else ""
+        self.state["size"] = value
+        self.state["size_mode"] = self._size_tier(value)
+        self._render_size_choice()
         self.on_change(self.state)
 
     def _alpha_changed(self, value) -> None:

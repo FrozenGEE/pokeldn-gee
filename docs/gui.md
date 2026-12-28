@@ -752,6 +752,16 @@ listing reaches other players, and an illegal Pokemon can crash the game drawing
 
 
 
+The first launch of this release turns both non-legal switches off once, whatever the saved file
+
+said (`Settings.legal_off_once`); turning them on again afterwards sticks. While Allow non-legal is
+
+on, a built record's card shows an amber warning triangle and Allow non-legal instead of the green
+
+Legal check, even when PKHeX passes the record.
+
+
+
 Settings, Advanced, Import non-legal Pokemon into the bank (`Settings.bank_illegal`, off by default)
 
 sends `bank_illegal` with the helper's `import` request only. The import then keeps a record PKHeX
@@ -1130,9 +1140,9 @@ each ribbon of the record's format (`RibbonInfo.GetRibbonInfo`) that PKHeX's leg
 
 when added alone to the record as it stands, at the highest count it accepts. A Gen 3 contest ribbon is
 
-a count, Normal (1) to Master (4). A worn ribbon the encounter gives (an event's Classic) cannot be taken
+a count, Normal (1) to Master (4). A worn ribbon the encounter gives (an event's Classic) is marked fixed: its
 
-off. Marks (证章) are listed too; of the one-of random marks (weather, time, personality) a record
+chip cannot be tapped on its own, but Clear takes it off along with every other worn ribbon. Marks (证章) are listed too; of the one-of random marks (weather, time, personality) a record
 
 carries one. An egg-born build (`egg`) offers no random mark: a hatch rolls none, so switching Egg on
 
@@ -1140,7 +1150,7 @@ takes the random marks already picked or worn off and hides those; the size mark
 
 which the scale earns) stay. The Gen 4 memory counts on a PK3 are left out, which no Gen 3 game
 
-writes. Under Allow non-legal Pokemon every ribbon is listed, the illegal ones in red. The list is
+writes. Under Allow non-legal Pokemon every ribbon the game lists is shown, worn or not. The list is
 
 read again when that setting changes.
 
@@ -1160,11 +1170,19 @@ Allow non-legal Pokemon keeps the whole set.
 
 On a built or loaded record a tap sends `check` with `ribbons` `{property: count}` and keeps the result as
 
-a new file; a result PKHeX refuses is dropped unless Allow non-legal Pokemon is on. The record's worn
+a new file; a change PKHeX refuses is dropped unless Allow non-legal Pokemon is on, except taking ribbons
 
-ribbons show on a line of the result. The list depends on the record: a level 100 Scarlet Pikachu built
+off, which is always kept so an illegal record can be cleared. All (every ribbon PKHeX allows) and Clear
 
-with defaults lists Best Friends, Effort, Master Rank and Paldea Champion; a Legends Z-A build lists none.
+(every worn ribbon, fixed ones included) and the chips stay on screen when a change is refused: the reason
+
+shows on a line of its own above them, and the list is read again from the record that stands. The record's
+
+worn ribbons show on a line of the result. The list depends on the record: a level 100 Scarlet Pikachu
+
+built with defaults lists Best Friends, Effort, Master Rank and Paldea Champion; a Legends Z-A build
+
+lists none.
 
 
 

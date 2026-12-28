@@ -222,8 +222,8 @@ cartridge's `RunMysteryEventScript`.
 
 The GB-Link Team's custom cards (GB-Link-Switch-LDN `cards/`, GPL-3.0) are a Wonder Card plus a RAM
 script that calls THUMB code through `callnative`. Sources are in `vendor/gblink-cards/`;
-`scripts/gen_team_cards.py` builds `pokeldn/frlg/data/team_cards.json`, reproducing all 44 of their
-`BPRE 1.10` payloads byte for byte, and `team_cards.py` registers each id without `custom-`.
+`scripts/gen_team_cards.py` builds `pokeldn/frlg/data/team_cards.json`, following their
+`BPRE 1.10` payloads byte for byte apart from the differences below, and `team_cards.py` registers each id without `custom-`.
 `starter-egg`, `rare-berries` (items 173-175) and `national-dex` (`FLAG_SYS_NATIONAL_DEX` 0x840) are
 rebuilt with the composer.
 
@@ -245,6 +245,10 @@ Differences from their build:
   other and a failed link does not freeze the game. Their state is at `0x0203FF60`.
 - Ids above 1019 have no `sReceivedGiftFlags` bit; the registry sends 1000 + id mod 20.
 - `hm-moves` and `physical-special-split` texts are shortened to fit 995 bytes.
+- `gift-ribbons` gives the ribbons PKHeX accepts on an ordinary Pokémon of the Switch release
+  (the Virtual Console era): Champion, Artist and Effort. The contest ribbons and Earth need the GBA-era
+  games, and the seven gift ribbons (Marine to World) are refused outside the event encounters that
+  handed them out.
 
 Every card runs bound to Mom under mGBA on all twelve cartridges. On the other game's cartridge a
 payload answers "This gift doesn't work with this version of the game." ("Wrong game." in Japanese).

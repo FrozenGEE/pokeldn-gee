@@ -1720,6 +1720,7 @@
 "pokemon.add_and_use_last" = "Add and use the last setup"
 "pokemon.add_and_use_last_help" = "Copy the previous trade setup into a new trade"
 "pokemon.add_more_pokemon_in_one_session" = "Queue multiple Pokemon"
+"pokemon.allow_illegal_badge_6f2a1c" = "Allow non-legal"
 "pokemon.alpha_b1a96d" = "Alpha"
 "pokemon.any_2b5055" = "Any"
 "pokemon.apply_31e392" = "Apply"
