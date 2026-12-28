@@ -11,6 +11,7 @@ from gui.views.pokemon import MARKING_GLYPHS, NamePicker, icon_choices
 from gui.views.sprites import MINI, Sprite
 from pokeldn.app.dex_items import (
     DEFAULT_DEX_HELD_ITEM,
+    DEX_GAME_HELD_EXTRAS,
     DEX_HELD_ITEM_IDS,
     DEX_HELD_ITEM_ORDER,
     DEX_ZA_BALL_IDS,
@@ -106,6 +107,7 @@ class ItemQueue:
     def __init__(self, app, game: str, value, on_change):
         self.app, self.game, self.on_change = app, game, on_change
         self.is_pla = game == "pla"
+        self.held_ids = DEX_HELD_ITEM_IDS | set(DEX_GAME_HELD_EXTRAS.get(game, ()))
         self.is_preview = game not in ("za", "pla", "sv", "swsh", "bdsp", "lgpe")
         self._has_alpha = self.game in ("za", "pla")
         self.progress_path = DATA / f"{game}-dex-progress.json"
@@ -167,7 +169,7 @@ class ItemQueue:
             state["gender"] = "male"
         if self.is_pla:
             state["item"] = 0
-        elif state["item"] != RANDOM_DEX_HELD_ITEM and state["item"] not in DEX_HELD_ITEM_IDS:
+        elif state["item"] != RANDOM_DEX_HELD_ITEM and state["item"] not in self.held_ids:
             state["item"] = DEFAULT_DEX_HELD_ITEM
         count_text = str(state.get("single_count") or "").strip()
         if not count_text.isdigit():
@@ -213,12 +215,19 @@ class ItemQueue:
             self.item_names = []
             self.picker = None
         else:
+            extra_ids = DEX_GAME_HELD_EXTRAS.get(game, ())
+            all_ids = DEX_HELD_ITEM_IDS | set(extra_ids)
             by_id = {int(n.get("id") or 0): n for n in self.names
-                     if int(n.get("id") or 0) in DEX_HELD_ITEM_IDS}
-            allowed_names = [by_id[i] for i in DEX_HELD_ITEM_ORDER if i in by_id]
+                     if int(n.get("id") or 0) in all_ids}
+            order = DEX_HELD_ITEM_ORDER
+            if extra_ids:
+                # The game's money item stands where Big Nugget (581) would.
+                order = (DEX_HELD_ITEM_ORDER[:DEX_HELD_ITEM_ORDER.index(581)]
+                         + tuple(extra_ids) + DEX_HELD_ITEM_ORDER[DEX_HELD_ITEM_ORDER.index(581):])
+            allowed_names = [by_id[i] for i in order if i in by_id]
             known = {int(n.get("id") or 0) for n in allowed_names}
             allowed_names += [n for n in self.names
-                              if int(n.get("id") or 0) in DEX_HELD_ITEM_IDS
+                              if int(n.get("id") or 0) in all_ids
                               and int(n.get("id") or 0) not in known]
             random_name = tr("pokemon.dex_random", "Random")
             self.item_names = [{"id": RANDOM_DEX_HELD_ITEM, "name": random_name}] + allowed_names
@@ -815,7 +824,7 @@ class ItemQueue:
             item = int(item or 0)
         except (TypeError, ValueError):
             item = DEFAULT_DEX_HELD_ITEM
-        if item != RANDOM_DEX_HELD_ITEM and item not in DEX_HELD_ITEM_IDS:
+        if item != RANDOM_DEX_HELD_ITEM and item not in self.held_ids:
             item = DEFAULT_DEX_HELD_ITEM
         self.state["item"] = item
         self.on_change(self.state)

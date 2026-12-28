@@ -709,7 +709,7 @@ class GamesView:
                 ("catalog.bdsp_dex_notes_everstone",
                  "01. Pokemon that evolve by trading are sent holding an Everstone, so they stay unevolved."),
                 ("catalog.bdsp_dex_notes_items",
-                 "02. Only rare obtainable held items are included, such as Apricorn Balls, Master Balls, Big Nugget, Ability Patch and Gold and Silver Bottle Caps."),
+                 "02. Only rare obtainable held items are included, such as Apricorn Balls, Master Balls, Nugget, Ability Patch and Gold and Silver Bottle Caps."),
                 ("catalog.bdsp_dex_notes_source",
                  "03. If a chosen Shiny, gender or form has no legal source in this game, it is generated from a legal source and traded."),
                 ("catalog.bdsp_dex_notes_min",

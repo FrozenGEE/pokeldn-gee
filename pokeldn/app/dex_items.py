@@ -50,6 +50,10 @@ DEX_SPECIAL_ITEM_IDS = (795, 796, 581)
 # Max-series items and the Ability Patch: only listed by games whose held-item
 # table contains them (the picker intersects with the game's own held list).
 DEX_EXTRA_ITEM_IDS = (1579, 1580, 1604, 1606)
+# Some games lack Big Nugget (581) among holdable items; the most valuable
+# money item they can still hold fills that slot.  BDSP cannot hold the
+# Big Nugget or the Relic items, and Nugget (92) is its top holdable sale.
+DEX_GAME_HELD_EXTRAS = {"bdsp": (92,)}
 # Balls that exist in Z-A: the 25 ordinary balls, excluding Cherish Ball (16)
 # and the Legends: Arceus / older-generation balls (27+).
 DEX_ZA_BALL_IDS = tuple(range(1, 16)) + tuple(range(17, 27))
