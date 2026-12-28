@@ -820,20 +820,6 @@ ZA = Game("za", tr('catalog.legends_z_a_594c26', 'Legends Z-A'), tr('catalog.plz
                 "--dex-progress", "{data}/za-dex-progress.json",
                 "--offer-out", "{received}/za-dex-{stamp}.pa9"),
          doc="za.md", activity="item-trade", variant=()),
-    Tool("za-import-host", tr('catalog.import_save_host', 'Import Save'), "bin/za_host.py",
-         tr('catalog.import_save_summary', 'Read a Pokemon Legends: Z-A save and trade its Pokemon in order, exactly as saved.'),
-         (tr('catalog.start_the_host_first_40ac31', 'Start the host first.'),
-          tr('catalog.x_link_play_link_trade_nearby_players_the_same_code_the_b0f613', 'X, Link Play, Link Trade, Nearby Players, the same code, then search.'),
-          tr('catalog.import_save_skip', 'Illegal Pokemon are skipped unless Allow illegal is on.')),
-         (Field("--save", tr('catalog.save_file', 'Save file'), "file", required=True,
-               help=tr('catalog.save_file_help', 'Choose the Z-A save (main or .sav). It is only read, never changed.')),
-          Field("--save-allow-illegal", tr('catalog.allow_illegal', 'Allow illegal'), "switch", default=False,
-               help=tr('catalog.allow_illegal_help', 'Trade the save\u2019s Pokemon even when PKHeX flags them as illegal.')),
-          Field("--code", tr('catalog.link_code_0b8f86', 'Link code'), "code", default="", help=CODE_HELP),
-          host_seconds("900")),
-         fixed=("--trainer-name", "{ot}",
-                "--offer-out", "{received}/za-save-{stamp}.pa9"),
-         doc="za.md", activity="import-save", variant=()),
 ))
 
 def simulated_gift(game: Game, host: Tool, steps: tuple[str, ...]) -> Tool:

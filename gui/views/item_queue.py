@@ -26,7 +26,7 @@ from pokeldn.app.i18n import t as tr
 from pokeldn.app.paths import DATA
 
 DEX_PROGRESS = DATA / "za-dex-progress.json"
-DEX_GRID_PAGE_SIZE = 60
+DEX_GRID_PAGE_SIZE = 30
 
 # PKHeX 的形态名在未加载中文语言包时是英文；这里给全图鉴涉及的形态一个中文兜底。
 _FORM_NAMES_ZH = {

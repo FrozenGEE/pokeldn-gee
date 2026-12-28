@@ -730,7 +730,7 @@ class GamesView:
                 ("catalog.sv_dex_notes_min",
                  "04. \"Lowest\" uses the Pokemon's lowest legal level."),
                 ("catalog.sv_dex_notes_forms",
-                 "05. Pokemon and forms that cannot be legally obtained in Scarlet/Violet are hidden, such as the Fancy and Poké Ball Pattern Vivillon, or some of Pikachu's cap forms."),
+                 "05. Pokemon and forms that cannot be legally obtained in Scarlet/Violet are hidden, such as the Poké Ball Pattern Vivillon, or some of Pikachu's cap forms. Various Vivillon patterns, Rotom forms and Flabébé colors can be traded normally."),
                 ("catalog.sv_dex_notes_legal",
                  "06. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
             ]

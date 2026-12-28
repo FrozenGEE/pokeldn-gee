@@ -19,6 +19,10 @@ DEX_HELD_ITEM_IDS = HYPER_BERRY_IDS | frozenset({
     497,          # Friend Ball
     498,          # Moon Ball
     1,            # Master Ball
+    1579,         # Max Honey (极巨蜂蜜, SwSh only)
+    1580,         # Max Mushrooms (极巨蘑菇, SwSh only)
+    1604,         # Dynite Ore (极巨矿石, SwSh only)
+    1606,         # Ability Patch (特性膏药)
 })
 DEFAULT_DEX_HELD_ITEM = 2681   # Hyper Babiri Berry (异次元扁樱果)
 RANDOM_DEX_HELD_ITEM = -1
@@ -43,6 +47,9 @@ SIZE_TIER_VALUES = {key: value for key, _label, value in SIZE_TIER_BUTTONS}
 # Bottle Caps and Big Nugget last.
 DEX_BALL_ITEM_IDS = (492, 493, 494, 495, 496, 497, 498, 1)
 DEX_SPECIAL_ITEM_IDS = (795, 796, 581)
+# Max-series items and the Ability Patch: only listed by games whose held-item
+# table contains them (the picker intersects with the game's own held list).
+DEX_EXTRA_ITEM_IDS = (1579, 1580, 1604, 1606)
 # Balls that exist in Z-A: the 25 ordinary balls, excluding Cherish Ball (16)
 # and the Legends: Arceus / older-generation balls (27+).
 DEX_ZA_BALL_IDS = tuple(range(1, 16)) + tuple(range(17, 27))
@@ -84,7 +91,8 @@ DEX_HYPER_BERRY_ORDER = (
     2654,  # Hyper Rawst
     2682,  # Hyper Chilan
 )
-DEX_HELD_ITEM_ORDER = DEX_HYPER_BERRY_ORDER + DEX_BALL_ITEM_IDS + DEX_SPECIAL_ITEM_IDS
+DEX_HELD_ITEM_ORDER = (DEX_HYPER_BERRY_ORDER + DEX_BALL_ITEM_IDS
+                       + DEX_SPECIAL_ITEM_IDS + DEX_EXTRA_ITEM_IDS)
 
 # Species that evolve by trading (with or without a held item).  When the
 # Pokedex exchange hands one out, it must hold an Everstone so it stays
