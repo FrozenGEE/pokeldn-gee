@@ -18,8 +18,8 @@ from pokeldn.app.dex_items import (
     GENDER_DIFF_SPECIES,
     PLA_BALL_IDS,
     RANDOM_DEX_HELD_ITEM,
-    SIZE_TIER_BUTTONS,
-    SIZE_TIER_VALUES,
+    size_class_of,
+    size_classes,
 )
 from pokeldn.app.dex_progress import dex_entries, pla_dex_entries, target_units
 from pokeldn.app import atomic
@@ -101,11 +101,6 @@ def _marks_state(raw):
     return raw if raw in ("random", "none", "blue", "red") else "random"
 
 
-# Scale ranges of the seven size classes, as Scarlet/Violet label them.
-SIZE_TIER_RANGES = ((0, 29, "xxs"), (30, 59, "xs"), (60, 99, "s"), (100, 159, "m"),
-                    (160, 199, "l"), (200, 239, "xl"), (240, 255, "xxl"))
-
-
 class ItemQueue:
     """Full Z-A Pokedex exchange: one carried item, progress remembered per Dex number."""
 
@@ -159,15 +154,19 @@ class ItemQueue:
             }
         if state["alpha"] not in ("yes", "no") or not self._has_alpha:
             state["alpha"] = "no"
-        size_keys = ("random",) + tuple(key for key, _label, _value in SIZE_TIER_BUTTONS)
+        self.size_classes = size_classes(game)
+        self.size_values = {key: value for key, _label, _low, _high, value in self.size_classes}
+        size_keys = ("random",) + tuple(self.size_values)
         if state["alpha"] == "yes":
             state["size"] = "255"
-            state["size_mode"] = "xxl"
+            state["size_mode"] = size_class_of(game, 255)
         elif state.get("size_mode") in ("min", "mid", "max"):
-            state["size_mode"] = {"min": "xxs", "mid": "m", "max": "xxl"}[state["size_mode"]]
+            state["size_mode"] = {"min": self.size_classes[0][0], "mid": "m",
+                                  "max": self.size_classes[-1][0]}[state["size_mode"]]
         elif state.get("size_mode") not in size_keys:
-            state["size_mode"] = {"0": "xxs", "128": "m", "255": "xxl"}.get(
-                str(state.get("size") or ""), "random")
+            size_text = str(state.get("size") or "").strip()
+            state["size_mode"] = (size_class_of(game, int(size_text))
+                                  if size_text.isdigit() and int(size_text) <= 255 else "random") or "random"
         if state["size_mode"] == "random" and not str(state.get("size") or "").strip():
             state["size"] = str(random.randint(0, 255))
         if state["gender"] not in ("male", "female", "random"):
@@ -326,7 +325,7 @@ class ItemQueue:
         ], spacing=6)
         self.size_options = [
             ("random", tr("pokemon.random_pill", "Random")),
-            *[(key, label) for key, label, _value in SIZE_TIER_BUTTONS],
+            *[(key, label) for key, label, _low, _high, _value in self.size_classes],
         ]
         self.size_choice_slot = ft.Container(expand=True)
         self._render_size_choice()
@@ -422,23 +421,18 @@ class ItemQueue:
         if key == "random":
             value = str(random.randint(0, 255))
         else:
-            value = str(SIZE_TIER_VALUES.get(key, ""))
+            value = str(self.size_values.get(key, ""))
         self.state["size_mode"] = key
         self.state["size"] = value
         self.size_field.value = value
         self.size_field.update()
         self.on_change(self.state)
 
-    @staticmethod
-    def _size_tier(value: str) -> str:
-        """The size class a scale value falls in, or random when it is not a value at all."""
+    def _size_tier(self, value: str) -> str:
+        """The size class a scale value falls in for this game, or random when it is not a value at all."""
         if not value.isdigit() or int(value) > 255:
             return "random"
-        scale = int(value)
-        for low, high, key in SIZE_TIER_RANGES:
-            if low <= scale <= high:
-                return key
-        return "random"
+        return size_class_of(self.game, int(value)) or "random"
 
     def _size_field_changed(self, e) -> None:
         """Typing a scale ticks the matching size class; Random keeps no class selected."""
@@ -457,7 +451,7 @@ class ItemQueue:
             if previous != "yes":
                 self._size_before_alpha = (str(self.state.get("size_mode") or "random"),
                                            str(self.state.get("size") or ""))
-            self.state["size_mode"] = "xxl"
+            self.state["size_mode"] = size_class_of(self.game, 255)
             self.state["size"] = "255"
             self.size_field.value = "255"
             self.size_field.disabled = True

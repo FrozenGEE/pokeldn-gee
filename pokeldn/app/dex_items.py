@@ -27,19 +27,42 @@ DEX_HELD_ITEM_IDS = HYPER_BERRY_IDS | frozenset({
 DEFAULT_DEX_HELD_ITEM = 2681   # Hyper Babiri Berry (异次元扁樱果)
 RANDOM_DEX_HELD_ITEM = -1
 
-# Size buttons used by the Z-A exchange UI.  The labels match the seven size
-# classes shown for Scarlet/Violet and the midpoints of their ranges give a
-# concrete scale value for each button (M is 128).
-SIZE_TIER_BUTTONS = (
-    ("xxs", "XXS", 12),
-    ("xs", "XS", 42),
-    ("s", "S", 80),
-    ("m", "M", 128),
-    ("l", "L", 176),
-    ("xl", "XL", 213),
-    ("xxl", "XXL", 243),
+# Official size classes for the games that label a scale, from PKHeX 26.12.2:
+# PokeSizeDetailed (Scarlet/Violet 1.2+) and PokeSize (Z-A's five classes).
+# Each entry: key, label, lowest scale, highest scale, the middle of the band as
+# a concrete scale to write (M is 128).
+SV_SIZE_CLASSES = (
+    ("xxxs", "XXXS", 0, 0, 0),
+    ("xxs", "XXS", 1, 24, 12),
+    ("xs", "XS", 25, 59, 42),
+    ("s", "S", 60, 99, 80),
+    ("m", "M", 100, 155, 128),
+    ("l", "L", 156, 195, 176),
+    ("xl", "XL", 196, 230, 213),
+    ("xxl", "XXL", 231, 254, 243),
+    ("xxxl", "XXXL", 255, 255, 255),
 )
-SIZE_TIER_VALUES = {key: value for key, _label, value in SIZE_TIER_BUTTONS}
+ZA_SIZE_CLASSES = (
+    ("xs", "XS", 0, 15, 8),
+    ("s", "S", 16, 47, 32),
+    ("m", "M", 48, 207, 128),
+    ("l", "L", 208, 239, 224),
+    ("xl", "XL", 240, 255, 248),
+)
+
+
+def size_classes(game: str):
+    """The size classes a game labels its scale with: Z-A has five, Scarlet/Violet nine. BDSP shows no
+    class itself; its height scalar becomes the Scale Scarlet/Violet sees through HOME, so it uses those nine."""
+    return ZA_SIZE_CLASSES if game == "za" else SV_SIZE_CLASSES
+
+
+def size_class_of(game: str, value: int):
+    """The size class key a scale falls in, or None outside 0-255."""
+    for key, _label, low, high, _middle in size_classes(game):
+        if low <= value <= high:
+            return key
+    return None
 
 # Dropdown order: Hyper Berries first, ordered by how useful their Sweet and
 # Sour flavors are (Shiny/Alpha/Humungo/Teensy prefer Sweet; berry/item

@@ -22,7 +22,7 @@ from pokeldn import pokemon as builder
 
 from pokeldn.app.command import offers
 
-from pokeldn.app.dex_items import SIZE_TIER_BUTTONS, SIZE_TIER_VALUES
+from pokeldn.app.dex_items import size_classes
 from pokeldn.app.settings import GEN3
 from pokeldn.app.sprite_forms import display_form
 
@@ -57,10 +57,6 @@ MARKING_GLYPHS = ("●", "▲", "■", "♥", "★", "◆")   # the game's own m
 WIDE = 560   # a picker this wide fits Level, Shiny, Nickname and Build on one row beside the sprite
 
 SPECIES_GRID_PAGE_SIZE = 30   # the species grid shows 30 Pokemon per page (6 x 5 cards)
-
-# Z-A's size classes and the scale ranges each one covers (the Pokedex Trade page's bands).
-ZA_SIZE_TIERS = ((0, 29, "xxs"), (30, 59, "xs"), (60, 99, "s"), (100, 159, "m"),
-                 (160, 199, "l"), (200, 239, "xl"), (240, 255, "xxl"))
 
 ROW_GAP = SPRITE_SIZE + 2 * EDGE - 2 * t.CONTROL_HEIGHT   # the species and nickname boxes and the gap match the tile
 
@@ -4439,13 +4435,19 @@ class OfferOptions:
 
     def _za_size_tier_row(self, locked: bool) -> ft.Control:
 
-        """Z-A, Scarlet/Violet and BDSP Size's eight classes as one segmented row (Random, XXS ... XXL), the
+        """Z-A's, Scarlet/Violet's and BDSP's Size classes as one segmented row, the way the Pokedex Trade
 
-        way the Pokedex Trade page draws them. Each class fills the middle of its band; Random rolls any
+        page draws them: Z-A's five (XS ... XL) or Scarlet/Violet's nine (XXXS ... XXXL), from PKHeX's
 
-        scale. The row takes no press while a legendary is fixed at 128 or an Alpha forces 255."""
+        official thresholds. Each class fills the middle of its band; Random rolls any scale. The row
+
+        takes no press while a legendary is fixed at 128 or an Alpha forces 255."""
 
         slot = ft.Container(expand=True)
+
+        classes = size_classes(getattr(self.picker, "game", ""))
+
+        middle = {tier: value for tier, _label, _low, _high, value in classes}
 
         def selected() -> str:
 
@@ -4459,7 +4461,7 @@ class OfferOptions:
 
                 return "random"
 
-            for low, high, tier in ZA_SIZE_TIERS:
+            for tier, _label, low, high, _value in classes:
 
                 if low <= value <= high:
 
@@ -4475,7 +4477,7 @@ class OfferOptions:
 
                 [("random", tr('pokemon.dex_random', 'Random'))]
 
-                + [(tier, label) for tier, label, _value in SIZE_TIER_BUTTONS],
+                + [(tier, label) for tier, label, _low, _high, _value in classes],
 
                 selected(), pick, disabled=disabled)
 
@@ -4489,7 +4491,7 @@ class OfferOptions:
 
         def pick(tier: str) -> None:
 
-            value = random.randint(0, 255) if tier == "random" else SIZE_TIER_VALUES.get(tier, 128)
+            value = random.randint(0, 255) if tier == "random" else middle.get(tier, 128)
 
             self._scale("size", value)
 
