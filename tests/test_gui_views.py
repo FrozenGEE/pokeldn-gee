@@ -3736,3 +3736,69 @@ def test_the_bank_detail_and_filter_name_where_a_pokemon_came_from(monkeypatch):
         view.only = key
         assert [e for e in entries if view._matches(e)] == [expected]
     assert "from your save" in view._haystack(entries[0])
+
+
+def test_the_bank_detail_speaks_the_selected_language_for_origins_and_game_names(monkeypatch):
+    """A Chinese language pack makes the source badge, a save's box slot and the game's name its own
+    words; the English defaults beside the calls stay for an English GUI."""
+    from gui.views import bank as bank_view
+    from pokeldn.app import bank as bank_data, i18n
+    monkeypatch.setattr(i18n, "_strings", {
+        "bank.origin_label": "来源：{value0}", "bank.origin_save": "来自存档",
+        "bank.where_party": "队伍第 {value0} 位", "bank.where_box": "第 {value0} 盒第 {value1} 位",
+        "bank.in_bb2233": "在 {value0} 中"})
+    monkeypatch.setattr(i18n, "_pack", SimpleNamespace(locale="zh-Hans", resources={
+        "messages": {"Scarlet & Violet": "朱/紫"}, "terms": {}, "help": {}}))
+    entry = bank_data.Entry("a", "a.pk9", "sv", 25, False, "Pikachu · level 5", True, 0, 0.0, "", "",
+                            "save", "My Save · Party, slot 1")
+    assert bank_view.origin_label(entry) == "来自存档"
+    assert bank_view.origin_note(entry) == "My Save · 队伍第 1 位"
+    boxed = dataclasses.replace(entry, origin_detail="My Save · Box 2, slot 3")
+    assert bank_view.origin_note(boxed) == "My Save · 第 2 盒第 3 位"
+    monkeypatch.setattr(bank_view, "Sprite", lambda app, species, shiny=False, size=0: SimpleNamespace(
+        control=ft.Container()))
+    monkeypatch.setattr(bank_view.bank, "queued", lambda *a: [])
+    view = bank_view.BankView.__new__(bank_view.BankView)
+    view.app = SimpleNamespace(settings=SimpleNamespace(trainer=lambda g: {}), ui=lambda fn: None)
+    view.selected, view.picking, view.picked = None, False, set()
+    view.routes, view.battle, view.detail = {}, {}, ft.Column()
+    view.shown, view.only, view.query, view.queued = bank_view.ALL, "any", "", set()
+    view._routes = lambda e: ft.Container()
+    view._favorite_button = lambda e: ft.Container()
+    view._entry = lambda: entry
+    bank_view.BankView.render_detail(view)
+    texts = [c.value for c in walk(view.detail) if isinstance(c, ft.Text) and c.value]
+    assert "在 朱/紫 中" in texts and "来源：来自存档" in texts and "My Save · 队伍第 1 位" in texts
+
+
+def test_the_bank_detail_speaks_the_selected_language_for_origins_and_game_names(monkeypatch):
+    """A Chinese language pack makes the source badge, a save's box slot and the game's name its own
+    words; the English defaults beside the calls stay for an English GUI."""
+    from gui.views import bank as bank_view
+    from pokeldn.app import bank as bank_data, i18n
+    monkeypatch.setattr(i18n, "_strings", {
+        "bank.origin_label": "来源：{value0}", "bank.origin_save": "来自存档",
+        "bank.where_party": "队伍第 {value0} 位", "bank.where_box": "第 {value0} 盒第 {value1} 位",
+        "bank.in_bb2233": "在 {value0} 中"})
+    monkeypatch.setattr(i18n, "_pack", SimpleNamespace(locale="zh-Hans", resources={
+        "messages": {"Scarlet & Violet": "朱/紫"}, "terms": {}, "help": {}}))
+    entry = bank_data.Entry("a", "a.pk9", "sv", 25, False, "Pikachu · level 5", True, 0, 0.0, "", "",
+                            "save", "My Save · Party, slot 1")
+    assert bank_view.origin_label(entry) == "来自存档"
+    assert bank_view.origin_note(entry) == "My Save · 队伍第 1 位"
+    boxed = dataclasses.replace(entry, origin_detail="My Save · Box 2, slot 3")
+    assert bank_view.origin_note(boxed) == "My Save · 第 2 盒第 3 位"
+    monkeypatch.setattr(bank_view, "Sprite", lambda app, species, shiny=False, size=0: SimpleNamespace(
+        control=ft.Container()))
+    monkeypatch.setattr(bank_view.bank, "queued", lambda *a: [])
+    view = bank_view.BankView.__new__(bank_view.BankView)
+    view.app = SimpleNamespace(settings=SimpleNamespace(trainer=lambda g: {}), ui=lambda fn: None)
+    view.selected, view.picking, view.picked = None, False, set()
+    view.routes, view.battle, view.detail = {}, {}, ft.Column()
+    view.shown, view.only, view.query, view.queued = bank_view.ALL, "any", "", set()
+    view._routes = lambda e: ft.Container()
+    view._favorite_button = lambda e: ft.Container()
+    view._entry = lambda: entry
+    bank_view.BankView.render_detail(view)
+    texts = [c.value for c in walk(view.detail) if isinstance(c, ft.Text) and c.value]
+    assert "在 朱/紫 中" in texts and "来源：来自存档" in texts and "My Save · 队伍第 1 位" in texts

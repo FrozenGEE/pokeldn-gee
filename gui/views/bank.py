@@ -58,12 +58,24 @@ def origin_note(entry: bank.Entry) -> str:
     if entry.origin_group == "created" and detail in ("built", "gift"):
         return tr('bank.source_built', 'Pokemon builder') if detail == "built" else tr('bank.source_gift', 'Mystery Gift')
     if detail:
-        return detail
+        return _where(detail)
     if entry.origin_kind == "gts":
         return "GTS"
     if entry.origin:
         return os.path.basename(entry.origin)
     return ""
+
+
+def _where(detail: str) -> str:
+    """A save's slot in the display language ("Black 2, ROSA · Party, slot 1"). The save's own name
+    is the player's and stays as it is; only PKHeX's "Party, slot n" / "Box n, slot m" is copy."""
+    detail = re.sub(r"Party, slot (\d+)",
+                    lambda m: tr('bank.where_party', 'Party, slot {value0}', value0=m[1]), detail)
+    detail = re.sub(r"Box (\d+), slot (\d+)",
+                    lambda m: tr('bank.where_box', 'Box {value0}, slot {value1}',
+                                 value0=m[1], value1=m[2]), detail)
+    return re.sub(r", slot (\d+)",
+                  lambda m: tr('bank.where_slot', ', slot {value0}', value0=m[1]), detail)
 
 
 def trade_tools(game_key: str) -> list:
@@ -75,7 +87,7 @@ def trade_tools(game_key: str) -> list:
 
 def game_icon(key: str, size: int = 20) -> ft.Control:
     return ft.Image(src=f"games/{key}.png", width=size, height=size, fit=ft.BoxFit.CONTAIN,
-                    filter_quality=ft.FilterQuality.NONE, semantics_label=NAMES.get(key, key))
+                    filter_quality=ft.FilterQuality.NONE, semantics_label=translate(NAMES.get(key, key)))
 
 
 def closed_games(games: list[str], reason: str) -> ft.Control:
@@ -85,8 +97,9 @@ def closed_games(games: list[str], reason: str) -> ft.Control:
         first += tr('bank.more_86f3b0', ' (+{value0} more)', value0=len(more))
     return ft.Container(ft.Row([
         ft.Row([game_icon(key, 20) for key in games], spacing=4, tight=True, opacity=0.6),
-        t.text(first, 11, t.FAINT, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS, expand=True),
-    ], spacing=10), padding=ft.Padding(10, 6, 8, 6), tooltip="\n".join((*(NAMES[key] for key in games), "", reason)).strip())
+        t.text(translate(first), 11, t.FAINT, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS, expand=True),
+    ], spacing=10), padding=ft.Padding(10, 6, 8, 6),
+        tooltip="\n".join((*(translate(NAMES[key]) for key in games), "", translate(reason))).strip())
 
 
 def _species_name(name: str) -> str:
@@ -271,7 +284,7 @@ class BankView:
         rows.append(self._box(DEX, tr('bank.pokedex', 'Pokedex'),
                               f"{held} / {len(self.dex_names)}" if self.dex_names else held,
                               t.pixel_icon("book-open", color=t.MUTED)))
-        rows += [self._box(key, NAMES[key], counts[key], game_icon(key, 28)) for key in NAMES if counts[key]]
+        rows += [self._box(key, translate(NAMES[key]), counts[key], game_icon(key, 28)) for key in NAMES if counts[key]]
         rows.append(self._box(CREATED, tr('bank.created_history', 'Exchange history'), len(self.created_items),
                               t.pixel_icon("clock", color=t.MUTED)))
         favorited = sum(1 for e in (*self.items, *self.created_items) if e.id in self.favorites)
@@ -372,7 +385,7 @@ class BankView:
             heading = tr('bank.favorites_heading', 'Favorites: {value0}', value0=len(shown)) if shown else \
                 tr('bank.no_favorites_yet', 'No favorites yet. Open the details of a Pokemon and choose Favorite; it appears here.')
         else:
-            where = tr('bank.in_the_bank_f69744', 'in the bank') if self.shown == ALL else tr('bank.from_7f2df4', 'from {value0}', value0=NAMES[self.shown])
+            where = tr('bank.in_the_bank_f69744', 'in the bank') if self.shown == ALL else tr('bank.from_7f2df4', 'from {value0}', value0=translate(NAMES[self.shown]))
             heading = (tr('bank.pokemon_3a4d02', '{value0} Pokemon {value1}', value0=len(shown), value1=where) if shown else
                        tr('bank.nothing_matches', 'No Pokemon matches this search.') if (self.query or self.only != "any") and self._entries() else
                        tr('bank.the_bank_is_empty_every_pokemon_a_trade_brings_in_lands_e05ff4', 'The bank is empty. Every Pokemon a trade brings in lands here, from any game.')
@@ -558,7 +571,7 @@ class BankView:
                 continue
             rows.append(ft.Container(ft.Row([
                 game_icon(key, 24),
-                ft.Column([t.text(NAMES[key], 13, weight=ft.FontWeight.W_600), t.text(why, 11, t.MUTED)],
+                ft.Column([t.text(translate(NAMES[key]), 13, weight=ft.FontWeight.W_600), t.text(why, 11, t.MUTED)],
                           spacing=0, expand=True),
                 t.pixel_icon("chevron-right", color=t.BLUE) if chosen else ft.Container(),
             ], spacing=10), padding=ft.Padding(8, 6, 8, 6), border_radius=10,
@@ -570,7 +583,7 @@ class BankView:
         if self.picked_target:
             going = self._can_go(free, self.picked_target)
             body.append(t.text(tr('bank.queue_them_for_a_trade', 'Queue them for a {game} trade (one Pokemon per trade):',
-                                  game=NAMES[self.picked_target]), 12, t.MUTED))
+                                  game=translate(NAMES[self.picked_target])), 12, t.MUTED))
             buttons = []
             for n, (tool, field) in enumerate(trade_tools(self.picked_target)):
                 room = bank.room(self.app.settings, tool, field)
@@ -599,7 +612,7 @@ class BankView:
         game = self.picked_target
         going = going[:bank.room(self.app.settings, tool, field)]
         self.working = True
-        self._say(tr('bank.moving_many', 'Moving {count} to {game}...', count=len(going), game=NAMES[game]), t.BLUE)
+        self._say(tr('bank.moving_many', 'Moving {count} to {game}...', count=len(going), game=translate(NAMES[game])), t.BLUE)
         self.render_detail()
         self.detail.update()
 
@@ -752,7 +765,7 @@ class BankView:
         about = ft.Column([
             summary_line(head, 15, weight=ft.FontWeight.W_600),
             t.text(summary_text(rest), 12, t.MUTED),
-            ft.Row([game_icon(entry.game), t.text(tr('bank.in_bb2233', 'In {value0}', value0=NAMES[entry.game]), 12, t.SOFT)], spacing=6),
+            ft.Row([game_icon(entry.game), t.text(tr('bank.in_bb2233', 'In {value0}', value0=translate(NAMES[entry.game])), 12, t.SOFT)], spacing=6),
             t.badge(tr('bank.origin_label', 'Source: {value0}', value0=origin_label(entry)),
                     *ORIGIN_STYLES.get(entry.origin_group, ORIGIN_STYLES["other"])),
             *([t.text(note, 11, t.FAINT, selectable=True)] if (note := origin_note(entry)) else []),
@@ -766,7 +779,7 @@ class BankView:
                            spacing=14, vertical_alignment=ft.CrossAxisAlignment.START)]
         queued = bank.queued(self.app.settings, entry.id)
         if queued:
-            tools = {tool.key: tr('bank._54ef3b', '{value0} {value1}', value0=NAMES[g.key], value1=tool.name) for g in GAMES for tool in g.tools}
+            tools = {tool.key: tr('bank._54ef3b', '{value0} {value1}', value0=translate(NAMES[g.key]), value1=tool.name) for g in GAMES for tool in g.tools}
             controls.append(t.section(tr('bank.waiting_to_trade_4a46c7', 'Waiting to trade'), ft.Column([
                 t.text(tr('bank.queued_in_it_leaves_the_bank_when_that_trade_completes_e6f058', 'Queued in {value0}. It leaves the bank when that trade completes.', value0=', '.join((tools.get(k, k) for k in queued))), 12, t.MUTED),
                 ft.Row([t.secondary_button(tr('bank.open_the_trade_fdac5d', 'Open the trade'), lambda e: self._open(queued[0]), "play"),
@@ -796,7 +809,7 @@ class BankView:
             t.text(head, 15, weight=ft.FontWeight.W_600),
             t.text(rest, 12, t.MUTED),
             ft.Row([game_icon(entry.game), t.text(tr('bank.created_in_game', 'Created in {value0}',
-                                                     value0=NAMES.get(entry.game, entry.game)), 12, t.SOFT)], spacing=6),
+                                                     value0=translate(NAMES.get(entry.game, entry.game))), 12, t.SOFT)], spacing=6),
             t.text(tr('bank.created_at', 'Created {value0}', value0=date_time(entry.created)), 12, t.FAINT),
             t.badge(tr('bank.created_source', 'Source: {value0}', value0=source), t.BLUE, "sparkles"),
             t.text(entry.path, 11, t.FAINT, selectable=True, font_family=t.MONO),
@@ -931,7 +944,7 @@ class BankView:
                 warnings.setdefault(translate(warning), []).append(key)
             rows.append(ft.Container(ft.Row([
                 game_icon(key, 24),
-                t.text(NAMES[key], 13, weight=ft.FontWeight.W_600, expand=True),
+                t.text(translate(NAMES[key]), 13, weight=ft.FontWeight.W_600, expand=True),
                 t.pixel_icon("chevron-right", color=t.BLUE) if chosen else
                 t.text(tr('bank.its_own_game_6e5aee', 'Its own game'), 11, t.MUTED) if key == entry.game else ft.Container(),
             ], spacing=10), padding=ft.Padding(8, 6, 8, 6), border_radius=10,
@@ -939,7 +952,7 @@ class BankView:
         # One line for what several games share: a verdict on each row said the same thing five times.
         for warning, games in warnings.items():
             rows.append(ft.Container(t.badge(warning, t.AMBER, "warning-diamond"), padding=ft.Padding(8, 6, 8, 6),
-                                     tooltip="\n".join(NAMES[key] for key in games)))
+                                     tooltip="\n".join(translate(NAMES[key]) for key in games)))
         rows += [closed_games(games, translate(reason)) for reason, games in closed.items()]
         body = [ft.Column(rows, spacing=2)]
         if self.target:
@@ -947,7 +960,7 @@ class BankView:
                                 "arrows-horizontal", filled=n == 0, disabled=self.working,
                                 tooltip=tool_role(tool))
                        for n, (tool, field) in enumerate(trade_tools(self.target))]
-            body.append(t.text(tr('bank.queue_it_for_a_trade_a3f68e', 'Queue it for a {value0} trade:', value0=NAMES[self.target]), 12, t.MUTED))
+            body.append(t.text(tr('bank.queue_it_for_a_trade_a3f68e', 'Queue it for a {value0} trade:', value0=translate(NAMES[self.target])), 12, t.MUTED))
             body.append(ft.Row(buttons, spacing=8, wrap=True))
         return ft.Column(body, spacing=10)
 
@@ -958,7 +971,7 @@ class BankView:
 
     def _send(self, entry: bank.Entry, tool, field) -> None:
         self.working = True
-        self._say(tr('bank.moving_it_to_38b799', 'Moving it to {value0}...', value0=NAMES[self.target]), t.BLUE)
+        self._say(tr('bank.moving_it_to_38b799', 'Moving it to {value0}...', value0=translate(NAMES[self.target])), t.BLUE)
         self.render_detail()
         self.detail.update()
         game = self.target
@@ -1150,7 +1163,7 @@ class ImportDialog:
             detail = " · ".join(translate(part) for part in found.detail.split(" · "))
             about.append(t.text(detail, 11, t.AMBER if found.state == "refused" else t.MUTED,
                                 max_lines=2, overflow=ft.TextOverflow.ELLIPSIS, tooltip=detail))
-        status = [ft.Container(game_icon(found.game, 18), tooltip=tr('bank.kept_as_a_pokemon_8c187f', 'Kept as a {value0} Pokemon', value0=NAMES[found.game]))
+        status = [ft.Container(game_icon(found.game, 18), tooltip=tr('bank.kept_as_a_pokemon_8c187f', 'Kept as a {value0} Pokemon', value0=translate(NAMES[found.game])))
                   ] if found.game and found.state != "refused" else []
         status.append(t.chip(label, icon, color))
         if found.state == "gone" and path and found.key:
