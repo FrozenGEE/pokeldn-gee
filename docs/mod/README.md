@@ -125,6 +125,13 @@ recipe for comparing against the next release.
   only), then the older arch-less `pokeldn-android.apk`, then the same bytes as `.xapk` (the clouds'
   `.apk`/`.ipa` download block leaves `.xapk` alone; the player renames it back), then
   `pokeldn-android.zip`. Each platform takes its own asset from the same manifest.
+- **Release channels and upload names**: a file uploaded to the 123 cloud drive (123网盘) names its
+  platform, architecture, version and fork suffix: `pokeldn-<platform>-<arch>-<version>-gee.<ext>`,
+  e.g. `pokeldn-windows-x64-0.83.0-gee.zip` or `pokeldn-android-arm64-0.83.0-gee.xapk`. A build that
+  is not final adds the three characters `测试版` to the name
+  (`pokeldn-windows-x64-0.83.0-gee-测试版.zip`). OpenList is the **formal release channel**: the
+  `latest.json`, `SHA256SUMS` and GitHub-release-style asset names above carry no `测试版` marker,
+  and anything uploaded there counts as a published release.
 - **Allow non-legal** is on by default, and an illegal build never keeps the player's own ID: it is
   remade as POKELDN with IDs of all fives (55555/55555 on GBA, 055555 elsewhere) in English, its
   summary markings all red, and an effort value may run to the record's 255 past the 252/510
