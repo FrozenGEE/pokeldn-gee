@@ -3510,7 +3510,7 @@ def test_za_trade_draws_alpha_and_size_like_the_pokedex_trade_page(monkeypatch):
     segments = options._alpha_za().content.controls
     assert [c.content.value for c in segments] == ["Yes", "No"]
     tier = lambda: options._za_size_tier.content.content.controls
-    assert [c.content.value for c in tier()] == ["Random", "XS", "S", "M", "L", "XL"]
+    assert [c.content.value for c in tier()] == ["XS", "S", "M", "L", "XL"]
 
     segments[0].on_click(None)              # Yes: an Alpha is 255, and its scale stays locked
     assert options.chosen["alpha"] is True and options.chosen["size"] == 255
@@ -3520,7 +3520,7 @@ def test_za_trade_draws_alpha_and_size_like_the_pokedex_trade_page(monkeypatch):
     options._alpha_za().content.controls[1].on_click(None)   # No: the scale opens again
     assert options.chosen["alpha"] is False and not options.fields["size"]["size"].disabled
     assert tier()[0].on_click is not None
-    tier()[2].on_click(None)                # S fills its band's middle value
+    tier()[1].on_click(None)                # S fills its band's middle value
     assert options.chosen["size"] == 32 and options.fields["size"]["size"].value == "32"
     assert [c.content.value for c in tier() if c.bgcolor] == ["S"]
 
@@ -3563,10 +3563,71 @@ def test_sv_bdsp_swsh_and_lgpe_trade_draw_size_like_the_pokedex_trade_page(monke
     assert "size" not in options.chosen                     # unset until a click
     tier = lambda: options._za_size_tier.content.content.controls
     assert [c.content.value for c in tier()] == [
-        "Random", "XXXS", "XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"]
-    tier()[7].on_click(None)                                # XL fills its band's middle value
+        "XXXS", "XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"]
+    tier()[6].on_click(None)                                # XL fills its band's middle value
     assert options.chosen["size"] == 213 and options.fields["size"]["size"].value == "213"
     assert [c.content.value for c in tier() if c.bgcolor] == ["XL"]
+
+
+@pytest.mark.parametrize("game", ["za", "sv", "bdsp", "swsh", "lgpe"])
+def test_random_size_pill_sits_on_the_label_line_not_with_the_classes(monkeypatch, game):
+    """Random is a blue pill on Size's label line, as Friendship's Lowest and Highest are: the
+    segmented row below holds only size classes, so the classes are no longer squeezed together."""
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    picker = SimpleNamespace(value={"species": 4, "options": {}}, game=game,
+                             ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.control = SimpleNamespace(update=lambda: None)
+    options.head = SimpleNamespace(update=lambda: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    labeled = []
+    real_labeled = pokemon.t.labeled_control
+
+    def labeled_control(label, control, trailing=None, **kwargs):
+        labeled.append((label, trailing))
+        return real_labeled(label, control, trailing=trailing, **kwargs)
+
+    monkeypatch.setattr(pokemon.t, "labeled_control", labeled_control)
+    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
+                   "size": True, "weight": True, "held": [], "balls": [], "forms": []})
+    trailing = next(tr for label, tr in labeled if label == "Size (0-255)")
+    pill = trailing.controls[0]
+    assert isinstance(pill, ft.TextButton) and pill.content == "Random" and pill.style.color == t.BLUE
+    tier = lambda: options._za_size_tier.content.content.controls
+    assert "Random" not in [c.content.value for c in tier()]
+    pill.on_click(None)                                     # the pill still rolls any scale
+    assert 0 <= options.chosen["size"] <= 255
+    assert options.fields["size"]["size"].value == str(options.chosen["size"])
+    assert [c.content.value for c in tier() if c.bgcolor]  # and ticks the class it landed in
+
+
+def test_dex_trade_random_pill_stays_off_the_size_classes_row(monkeypatch):
+    """The Pokedex Trade page also keeps Random as a blue pill on Size's label line: the segmented
+    row holds only the classes, and a random roll ticks no class."""
+    from gui.views import item_queue as iq
+    monkeypatch.setattr(ft.TextField, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    labeled = []
+    real_labeled = t.labeled_control
+
+    def labeled_control(label, control, trailing=None, **kwargs):
+        labeled.append((label, trailing))
+        return real_labeled(label, control, trailing=trailing, **kwargs)
+
+    monkeypatch.setattr(t, "labeled_control", labeled_control)
+    app = SimpleNamespace(ui=lambda f: f(), settings=SimpleNamespace(sprites=False), page=None)
+    queue = iq.ItemQueue(app, "za", {}, lambda state: None)
+    assert queue.size_options == [("xs", "XS"), ("s", "S"), ("m", "M"), ("l", "L"), ("xl", "XL")]
+    pill = queue.size_random
+    assert isinstance(pill, ft.TextButton) and pill.content == "Random" and pill.style.color == t.BLUE
+    assert next(tr for label, tr in labeled if label == "Size (0-255)") is pill
+    pill.on_click(None)
+    assert queue.state["size_mode"] == "random" and 0 <= int(queue.state["size"]) <= 255
+    classes = queue.size_control.content.content.controls
+    assert [c.content.value for c in classes] == ["XS", "S", "M", "L", "XL"]
+    assert not [c for c in classes if c.bgcolor]
 
 
 def test_size_classes_follow_the_official_thresholds():

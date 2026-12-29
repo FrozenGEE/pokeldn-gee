@@ -3798,6 +3798,8 @@ class OfferOptions:
 
         self._za_size_locked = False
 
+        self._size_random_pill = None
+
         size_cell = (self._scale_cell("size",
                                       tr('pokemon.dex_size', 'Size (0-255)') if game_key in ("za", "sv", "bdsp", "swsh", "lgpe")
 
@@ -4389,9 +4391,11 @@ class OfferOptions:
 
         locked scale (a legendary's 128) shows the value and takes no edit. Z-A's, Scarlet/Violet's,
 
-        BDSP's, Sword/Shield's and Let's Go's Size follow the Pokedex Trade page: the box alone, then the
+        BDSP's, Sword/Shield's and Let's Go's Size keep the blue Random pill on the label line, as
 
-        size classes as a segmented row."""
+        Friendship's Lowest and Highest do, and draw the size classes as a segmented row of their own:
+
+        a Random capsule inside that row squeezes the classes on one line."""
 
         box = self._number(key, 255, hint="0-255")
 
@@ -4407,7 +4411,12 @@ class OfferOptions:
 
                 box.disabled = True        # an Alpha is the largest it can be: 255 stays put
 
-            pills = None
+            self._size_random_pill = t.pill_button(tr('pokemon.random_pill', 'Random'), self._random_size,
+                                                   tr('pokemon.weight_random_tip', "The encounter's own roll"))
+
+            self._size_random_pill.disabled = self.chosen.get("alpha") is True
+
+            pills = ft.Row([self._size_random_pill], spacing=4)
 
             self._za_size_tier = self._za_size_tier_row(bool(locked))
 
@@ -4439,11 +4448,26 @@ class OfferOptions:
 
                     pill.visible = False     # a fixed scale takes no press: no dead buttons beside it
 
-        if za_size:
-
-            return t.labeled_control(title, ft.Row([box]))
-
         return t.labeled_control(title, ft.Row([box]), trailing=pills)
+
+
+    def _random_size(self, _e=None) -> None:
+
+        """The blue Random pill on Size's label line: it rolls a scale the way it did before the
+
+        classes became a segmented row, and leaves the classes' row to the classes alone."""
+
+        if self._locked_size() or self.chosen.get("alpha") is True:
+
+            return
+
+        self._scale("size", random.randint(0, 255))
+
+        render = getattr(self, "_render_za_size_tier", None)
+
+        if render is not None:
+
+            render()
 
 
     def _za_size_tier_row(self, locked: bool) -> ft.Control:
@@ -4454,7 +4478,7 @@ class OfferOptions:
 
         (XXXS ... XXXL), from PKHeX's official thresholds. Each class fills the middle of its
 
-        band; Random rolls any scale. The row
+        band; Random is the blue pill on the Size label line, not a capsule in this row. The row
 
         takes no press while a legendary is fixed at 128 or an Alpha forces 255."""
 
@@ -4490,9 +4514,7 @@ class OfferOptions:
 
             slot.content = t.choice_field(
 
-                [("random", tr('pokemon.dex_random', 'Random'))]
-
-                + [(tier, label) for tier, label, _low, _high, _value in classes],
+                [(tier, label) for tier, label, _low, _high, _value in classes],
 
                 selected(), pick, disabled=disabled)
 
@@ -4506,9 +4528,7 @@ class OfferOptions:
 
         def pick(tier: str) -> None:
 
-            value = random.randint(0, 255) if tier == "random" else middle.get(tier, 128)
-
-            self._scale("size", value)
+            self._scale("size", middle.get(tier, 128))
 
             render()
 
@@ -4578,6 +4598,14 @@ class OfferOptions:
                 except RuntimeError:
 
                     pass
+
+            pill = getattr(self, "_size_random_pill", None)
+
+            if pill is not None:
+
+                pill.disabled = yes
+
+                t.redraw(pill)
 
             render = getattr(self, "_render_za_size_tier", None)
 

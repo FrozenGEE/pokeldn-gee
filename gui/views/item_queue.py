@@ -324,9 +324,12 @@ class ItemQueue:
             ft.Row(self.mark_buttons, spacing=8),
         ], spacing=6)
         self.size_options = [
-            ("random", tr("pokemon.random_pill", "Random")),
-            *[(key, label) for key, label, _low, _high, _value in self.size_classes],
+            (key, label) for key, label, _low, _high, _value in self.size_classes
         ]
+        self.size_random = t.pill_button(
+            tr("pokemon.random_pill", "Random"), self._size_random,
+            tr("pokemon.weight_random_tip", "The encounter's own roll"))
+        self.size_random.disabled = state["alpha"] == "yes"
         self.size_choice_slot = ft.Container(expand=True)
         self._render_size_choice()
         self.size_control = self.size_choice_slot
@@ -348,7 +351,8 @@ class ItemQueue:
             *([t.labeled_control(tr("pokemon.dex_alpha", "Alpha"), self.alpha_field, expand=True)]
               if self._has_alpha else []),
             t.labeled_control(tr("pokemon.dex_six", "6V"), self.six_field, expand=True),
-            t.labeled_control(tr("pokemon.dex_size", "Size (0-255)"), self.size_field, expand=True),
+            t.labeled_control(tr("pokemon.dex_size", "Size (0-255)"), self.size_field,
+                              trailing=self.size_random, expand=True),
         ]
         self.options = ft.Column([
             t.field_grid(cells, 150, max_columns=3),
@@ -415,6 +419,11 @@ class ItemQueue:
         except Exception:
             pass
 
+    def _size_random(self, _e=None) -> None:
+        """The blue Random pill on Size's label line: the encounter's own roll, no class ticked.
+        The capsule stays out of the classes' row so the classes are not squeezed onto one line."""
+        self._size_mode_changed("random")
+
     def _size_mode_changed(self, key: str) -> None:
         if self.state.get("alpha") == "yes":
             return
@@ -427,6 +436,7 @@ class ItemQueue:
         self.size_field.value = value
         self.size_field.update()
         self.on_change(self.state)
+        self._render_size_choice()
 
     def _size_tier(self, value: str) -> str:
         """The size class a scale value falls in for this game, or random when it is not a value at all."""
@@ -463,8 +473,10 @@ class ItemQueue:
                 self.size_field.value = size
             self.size_field.disabled = False
         self.state["alpha"] = value
+        self.size_random.disabled = value == "yes"
         self._render_size_choice()
         self.size_field.update()
+        t.redraw(self.size_random)
         self.on_change(self.state)
 
     def _six_changed(self, value) -> None:
