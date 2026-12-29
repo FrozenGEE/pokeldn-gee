@@ -65,6 +65,18 @@ and the four treasures of ruin (1542-1548), Sword/Shield's Shiny Zacian/Zamazent
 The remaining HOME Simulated cards are shiny `never` or `random`, so they are not an always-shiny
 `gift` route.
 
+**Can HOME fix the missing tracker?** Depositing one of these copies from its native game does assign
+it a real tracker: HOME issues a value on a first deposit from the game of origin, so withdrawing the
+same Pokemon back into the game clears PKHeX's `TransferTrackerMissing` and makes the record fully
+legal by the local check. That is exactly the tracked copy the helper's `ValidWithTracker` already
+judges, HOME's own changes included (`HomeSeen`: height from scale on Scarlet/Violet, height, weight
+and the Alpha mark on Z-A). It does not repair the origin story, though: an official HOME gift is
+generated inside HOME with its tracker, so one that only receives a tracker on upload is recorded as
+such on HOME's server and can be reviewed retroactively. A `made` tracker is no substitute -- HOME
+3.1.0+ rejects a value it never issued (10015), and borrowing another Pokemon's tracker trips the
+clone check. This is a step the player takes outside the exchange; the tool only hands over the
+tracker-less copy.
+
 ## Census (PKHeX 26.12.2, the game's own multi-form targets)
 
 | Game | Targets | `wild` | `gift` | `none` |
