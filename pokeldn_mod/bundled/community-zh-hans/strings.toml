@@ -2051,6 +2051,8 @@
 "settings.updates_22e2ba" = "更新"
 "settings.version_available" = "pokeldn {value0} 已可用。"
 "settings.what_the_bank_the_pokemon_builder_and_mystery_gift_simu_2ba22b" = "宝可梦银行、宝可梦生成器和神秘礼物 - 模拟在宝可梦被移动到其他游戏或通过神秘礼物收到时，写入其 HOME 追踪器的内容。PKHeX 会标记空的追踪器；HOME 会拒绝伪造的追踪器。"
+"settings.window_on_top" = "窗口始终置顶"
+"settings.window_on_top_detail" = "让 pokeldn 显示在其他程序上方。默认关闭；只有在你需要边玩游戏边看着应用时才打开。"
 "settings.your_setup_d0e2ca" = "你的配置"
 "settings.your_trainer_d70afb" = "你的训练家"
 "settings.your_trainer_detail" = "应用为你生成的每只宝可梦的初训家。填入你自己的名字、性别和 ID 使其归你所有，这样交换来的宝可梦会保留它的亲密度：火红和叶绿显示五位 ID，Switch 游戏显示六位。首次启动时 ID 是随机抽取的；「查找我的」会采用你最近一次交换所用游戏的那一组。用不同存档玩多个游戏？为每个游戏指定各自的训练家；未改动的游戏会沿用共用的那个。"

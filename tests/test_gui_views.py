@@ -3802,3 +3802,68 @@ def test_the_bank_detail_speaks_the_selected_language_for_origins_and_game_names
     bank_view.BankView.render_detail(view)
     texts = [c.value for c in walk(view.detail) if isinstance(c, ft.Text) and c.value]
     assert "在 朱/紫 中" in texts and "来源：来自存档" in texts and "My Save · 队伍第 1 位" in texts
+
+# A legendary or mythical is caught at 128 whatever the game, and no control may move it off that value.
+@pytest.mark.parametrize("game", ["sv", "za", "swsh", "bdsp", "pla", "lgpe"])
+def test_a_legendary_shows_128_locked_in_every_game_even_with_allow_non_legal(monkeypatch, game):
+    """Allow non-legal no longer frees the scale: the one legal value stays on screen and disabled."""
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", True)
+    picker = SimpleNamespace(value={"species": 150, "options": {}}, game=game,
+                             ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.control = SimpleNamespace(update=lambda: None)
+    options.head = SimpleNamespace(update=lambda: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
+                   "size": True, "weight": True, "held": [], "balls": [], "forms": []})
+    assert picker.value["options"]["size"] == 128
+    box = options.fields["size"]["size"]
+    assert box.value == "128" and box.disabled is True
+
+
+def test_a_legendary_size_classes_and_alpha_cannot_move_the_locked_scale(monkeypatch):
+    """The segmented classes take no press, and an Alpha's 255 does not overwrite a legendary's 128."""
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", True)
+    picker = SimpleNamespace(value={"species": 150, "options": {}}, game="za",
+                             ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.control = SimpleNamespace(update=lambda: None)
+    options.head = SimpleNamespace(update=lambda: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
+                   "alpha": True, "size": True, "weight": False, "held": [], "balls": [], "forms": []})
+    tier = options._za_size_tier.content.content.controls
+    assert tier and all(c.on_click is None for c in tier)
+    options._alpha_za().content.controls[0].on_click(None)      # Yes: an Alpha
+    assert options.chosen["size"] == 128 and options.fields["size"]["size"].value == "128"
+
+
+def test_an_ordinary_species_keeps_choosing_its_size_freely(monkeypatch):
+    """Only the locked species are pinned: a normal one still uses the nine classes and any value."""
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    picker = SimpleNamespace(value={"species": 4, "options": {}}, game="sv",
+                             ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.control = SimpleNamespace(update=lambda: None)
+    options.head = SimpleNamespace(update=lambda: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
+                   "size": True, "weight": True, "held": [], "balls": [], "forms": []})
+    assert options._locked_size() == 0 and options.fields["size"]["size"].disabled is False
+    tier = options._za_size_tier.content.content.controls
+    xl = next(c for c in tier if getattr(c.content, "value", None) == "XL")
+    xl.on_click(None)
+    assert options.chosen["size"] == 213
+
+
+def test_the_size_lock_covers_legendaries_the_fixed_species_and_eternal_floette():
+    """LEGENDARY_SPECIES, LOCKED_SIZE's few extras and Z-A's one fixed form, never a normal species."""
+    assert pokemon.size_is_locked("lgpe", 150, 0)       # Mewtwo: a legendary in every game
+    assert pokemon.size_is_locked("sv", 793, 0)         # an Ultra Beast is a legendary here
+    assert pokemon.size_is_locked("swsh", 132, 0)       # Ditto, fixed by PKHeX in Sword/Shield
+    assert pokemon.size_is_locked("za", 670, 5)         # Eternal Flower Floette
+    assert not pokemon.size_is_locked("sv", 4, 0)       # Charmander
+    assert not pokemon.size_is_locked("za", 670, 0)

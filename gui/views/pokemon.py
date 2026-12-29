@@ -22,7 +22,7 @@ from pokeldn import pokemon as builder
 
 from pokeldn.app.command import offers
 
-from pokeldn.app.dex_items import size_classes
+from pokeldn.app.dex_items import LEGENDARY_SPECIES, size_classes
 from pokeldn.app.settings import GEN3
 from pokeldn.app.sprite_forms import display_form
 
@@ -2238,15 +2238,17 @@ LOCKED_SIZE = {
 
 def size_is_locked(game: str, species: int, form: int) -> bool:
 
-    """Whether this game catches the species at the middle of the scale. Z-A's Eternal Flower Floette is
+    """Whether the species is caught at the middle of the scale (128), the only legal value for it.
 
-    the one form that is: its other forms and the starters take any value."""
+    Every legendary or mythical is (LEGENDARY_SPECIES); LOCKED_SIZE adds the few others PKHeX fixes
+    in one game, and Z-A's Eternal Flower Floette is the one form that is: its other forms and the
+    starters take any value. This is not lifted by Allow non-legal: the scale stays legal and locked."""
 
-    if species in LOCKED_SIZE.get(game, ()):
+    return (species in LEGENDARY_SPECIES
 
-        return True
+            or species in LOCKED_SIZE.get(game, ())
 
-    return game == "za" and species == 670 and form == 5
+            or (game == "za" and species == 670 and form == 5))
 
 
 
@@ -3779,19 +3781,16 @@ class OfferOptions:
 
                 ft.Alignment.CENTER_LEFT), expand=True)
 
-        # A species PKHeX fixes at 128 (see LOCKED_SIZE) shows Size switched to 128 and locked; Allow
-        # non-legal leaves every value free.
+        # A legendary or mythical (and any species PKHeX fixes at 128, LOCKED_SIZE) shows Size
+        # switched to 128 and locked; even Allow non-legal cannot move it off the legal value.
 
-        legendary = (not SERVICE.allow_illegal and size_is_locked(getattr(self.picker, "game", ""),
+        locked_size = self._locked_size()
 
-                                                                  int(self.picker.value.get("species") or 0),
-                                                                  int(self.chosen.get("form") or 0)))
+        if locked_size and found.get("size"):
 
-        if legendary and found.get("size"):
+            self.chosen["size"] = locked_size   # the one scale PKHeX accepts: written out so the build stays legal
 
-            self.chosen["size"] = 128       # the one scale PKHeX accepts: written out so the build stays legal
-
-            self._size_marks(128)
+            self._size_marks(locked_size)
 
         self._za_size_tier = None
 
@@ -3804,7 +3803,7 @@ class OfferOptions:
 
                                          else tr('pokemon.size', 'Size'),
 
-                                      locked=128 if legendary else int(fixed_size or 0))
+                                      locked=locked_size or int(fixed_size or 0))
 
                      if found.get("size") else None)
 
@@ -4374,6 +4373,16 @@ class OfferOptions:
 
 
 
+    def _locked_size(self) -> int:
+        """128 for a legendary, a mythical, or another species PKHeX only catches at mid-scale;
+        otherwise 0. Every way of setting Size goes through this, so the locked value cannot move."""
+        picker = getattr(self, "picker", None)
+        value = getattr(picker, "value", None) or {}
+        return (128 if size_is_locked(getattr(picker, "game", ""),
+                                      int(value.get("species") or 0),
+                                      int(self.chosen.get("form") or 0)) else 0)
+
+
     def _scale_cell(self, key: str, title: str, locked: int = 0) -> ft.Control:
 
         """Size or Weight: the box with Random (the encounter's own roll), Mid (128), Min and Max. A
@@ -4536,6 +4545,10 @@ class OfferOptions:
 
                         continue
 
+                    if field == "size" and self._locked_size():
+
+                        continue          # a legendary's scale stays at its one legal value
+
                     self.chosen[field] = 255
 
                     if box := (self.fields.get(field) or {}).get(field):
@@ -4550,7 +4563,7 @@ class OfferOptions:
 
                             pass
 
-                self._size_marks(255)
+                self._size_marks(self.chosen.get("size", 255))
 
             box = (self.fields.get("size") or {}).get("size")
 
@@ -4589,7 +4602,9 @@ class OfferOptions:
 
         else:
 
-            self.chosen[key] = int(value)
+            locked = self._locked_size() if key == "size" else 0
+
+            self.chosen[key] = locked or int(value)
 
         if key == "size":
 
@@ -4666,13 +4681,11 @@ class OfferOptions:
         """Fills the size box from a picked size mark: Mini sets 0, Jumbo sets 255. A locked species
         keeps its one legal scale."""
 
-        value = getattr(self.picker, "value", None) or {}
+        locked = self._locked_size() if (self.found or {}).get("size") else 0
 
-        if (not SERVICE.allow_illegal and (self.found or {}).get("size")
-                and size_is_locked(getattr(self.picker, "game", ""),
-                                   int(value.get("species") or 0), int(self.chosen.get("form") or 0))):
+        if locked:
 
-            size = 128
+            size = locked
 
         self.chosen["size"] = size
 

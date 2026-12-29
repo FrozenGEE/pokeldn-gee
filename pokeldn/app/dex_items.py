@@ -288,5 +288,21 @@ PLA_ALPHA_LOCKED = frozenset({
     489, 490, 492, 491,                # Phione, Manaphy, Shaymin, Darkrai
 })
 
+# Legendary and mythical species (National Dex), Ultra Beasts included. The same set as the PKHeX
+# service's GameRibbons.Legendaries. One of these is always caught at the middle of the scale (128),
+# so its Size is locked to that one legal value (gui/views/pokemon.py, size_is_locked).
+LEGENDARY_SPECIES = frozenset({
+    144, 145, 146, 150, 151,
+    243, 244, 245, 249, 250, 251,
+    377, 378, 379, 380, 381, 382, 383, 384, 385, 386,
+    480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494,
+    638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648, 649,
+    716, 717, 718, 719, 720, 721,
+    772, 773, 785, 786, 787, 788, 789, 790, 791, 792,
+    793, 794, 795, 796, 797, 798, 799, 800, 801, 802, 807, 808, 809,
+    888, 889, 890, 891, 892, 893, 894, 895, 896, 897, 898,
+    1001, 1002, 1003, 1004, 1007, 1008, 1014, 1015, 1016, 1017, 1024, 1025,
+})
+
 # The nine Legends: Arceus balls (PLA has no other balls, and no held items).
 PLA_BALL_IDS = tuple(range(28, 37))
