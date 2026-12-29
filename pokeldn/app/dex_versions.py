@@ -1,4 +1,4 @@
-"""Version-aware trainers for the Pokedex exchange (the Scarlet/Violet pilot).
+"""Version-aware trainers for the Pokedex exchange of every two-version game.
 
 A version-exclusive encounter (Miraidon in Violet, Koraidon in Scarlet) is built under that
 version's trainer ID when Settings holds one of its own. When the player owns only one cartridge,
@@ -8,12 +8,17 @@ trade teaches the app that version's real ID, Settings' own wins (docs/gui.md, A
 """
 from pokeldn.app import settings as app_settings
 
-# PKHeX's GameVersion names the encounters() reply uses (services/pkhex/Program.cs). Only the
-# pilot's two are named: the other games' Pokedex exchange does not pick a trainer by version yet.
-PKHEX_VERSION = {"scarlet": "SL", "violet": "VL"}
-# The derived ID nudges the 16-bit SID by one small step, is stable across runs, and keeps the TID:
-# the other cartridge looks like a different person while showing the same displayed trainer ID.
-DERIVED_SID_STEP = 7
+# PKHeX's GameVersion names the encounters() reply uses (services/pkhex/Program.cs), one per version
+# key in Settings.VERSIONS that has a Pokedex exchange. A single-version game (Z-A, Legends: Arceus)
+# has no other trainer to derive; those keys are absent.
+PKHEX_VERSION = {"scarlet": "SL", "violet": "VL",
+                 "sword": "SW", "shield": "SH",
+                 "bd": "BD", "sp": "SP",
+                 "pikachu": "GP", "eevee": "GE"}
+# The derived ID nudges the 16-bit SID by one, is stable across runs, and keeps the TID, name,
+# gender and language: the other cartridge looks like a different person while showing the same
+# displayed trainer ID (e.g. a played version's SID 5768 gives the other version's 5769).
+DERIVED_SID_STEP = 1
 # Versions the game itself plays, including the shared label PKHeX uses for a two-version game.
 # Anything else in encounters() is a transfer: Let's Go's GO Park carries GO as its origin, and a
 # record whose only shiny comes from there (Melmetal) was not caught or hatched in this game.

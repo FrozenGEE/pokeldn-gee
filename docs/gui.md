@@ -410,12 +410,14 @@ builder's version and its encounters, and Deoxys's sprite, and it holds for ever
 
 read off that game. Settings opens on the game edited last.
 
-Scarlet/Violet's Pokedex Trade (Host) also uses the other version's trainer. A version-exclusive
-encounter (Miraidon in Violet, Koraidon in Scarlet) is built under the ID of the version that can
-catch it; when Settings holds no ID of its own for that version, a stable one is derived from the
-played version's SID (the displayed trainer ID stays the same) and used by this exchange alone, never
-written to settings. A trade that teaches the app the other version's real ID makes Settings' own
-take over.
+Every two-version game's Pokedex Trade (Host) -- Scarlet/Violet, Sword/Shield, Brilliant
+Diamond/Shining Pearl and Let's Go, Pikachu/Eevee -- also uses the other version's trainer. A
+version-exclusive encounter (Miraidon in Violet, Koraidon in Scarlet) is built under the ID of the
+version that can catch it; when Settings holds no ID of its own for that version, a stable one is
+derived from the played version's SID (+1) and used by this exchange alone, never written to
+settings: the name, gender, language and TID stay the same, and the direction reverses when the
+other cartridge is the one played. A trade that teaches the app the other version's real ID makes
+Settings' own take over.
 Every Pokedex Trade is legal-only: its host turns off allow_illegal itself and checks every offer
 once more, so a non-legal record cannot reach the trade even when Settings allows non-legal
 Pokemon. The page's **Prefer shiny** (优先异色) switch asks for a shiny only where that game itself

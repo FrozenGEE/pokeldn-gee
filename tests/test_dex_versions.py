@@ -29,18 +29,24 @@ class Service:
 
 def test_versions_name_the_played_and_the_other_version():
     s = own()
-    assert dex_versions.versions(s, "sv") == (("scarlet", "SL"), ("violet", "VL"))
-    s.played["sv"] = "violet"
-    assert dex_versions.versions(s, "sv") == (("violet", "VL"), ("scarlet", "SL"))
+    for game, pair in (("sv", (("scarlet", "SL"), ("violet", "VL"))),
+                       ("swsh", (("sword", "SW"), ("shield", "SH"))),
+                       ("bdsp", (("bd", "BD"), ("sp", "SP"))),
+                       ("lgpe", (("pikachu", "GP"), ("eevee", "GE")))):
+        assert dex_versions.versions(s, game) == pair
+        s.played[game] = pair[1][0]
+        assert dex_versions.versions(s, game) == (pair[1], pair[0])   # the other way around
     assert dex_versions.versions(s, "za") == (("", ""), ("", ""))
+    assert dex_versions.versions(s, "pla") == (("", ""), ("", ""))
 
 
 def test_a_second_id_is_derived_only_while_settings_has_no_violet_trainer():
     s = own(per_game_trainer=True)
     current = s.trainer("scarlet")
     derived = dex_versions.alt_trainer(s, "sv")
-    assert derived["sid"] == (current["sid"] + dex_versions.DERIVED_SID_STEP) % 0x10000
-    assert derived["tid"] == current["tid"]             # the displayed trainer ID stays the same
+    assert dex_versions.DERIVED_SID_STEP == 1            # e.g. SID 5768 -> 5769
+    assert derived["sid"] == (current["sid"] + 1) % 0x10000
+    assert derived["tid"] == current["tid"]             # the TID stays the same
     assert {k: v for k, v in derived.items() if k != "sid"} == {
         k: v for k, v in current.items() if k != "sid"}
     assert derived == dex_versions.alt_trainer(s, "sv")      # stable across runs
@@ -180,13 +186,32 @@ def test_the_pokedex_exchange_shiny_census_representatives():
     assert cases("sv", {0: [("SV", False, False), ("SL", True, True)]}) == {0: "gift"}
 
 
-def test_the_sv_pokedex_host_receives_both_trainers_and_the_version_names():
-    tool = next(tool for game in GAMES for tool in game.tools if tool.key == "sv-item-host")
-    s = own(per_game_trainer=True)
-    args = build(tool, {}, {}, s)
-    parsed = parser_of(tool.script).parse_args(args)
-    assert (parsed.dex_version, parsed.dex_alt_version) == ("SL", "VL")
-    assert parsed.dex_tid == s.trainer("scarlet")["tid"]
-    assert parsed.dex_alt_tid == dex_versions.alt_trainer(s, "sv")["tid"]
-    assert parsed.dex_alt_sid == dex_versions.alt_trainer(s, "sv")["sid"]
-    assert parsed.dex_alt_ot == s.trainer("scarlet")["ot"]
+def test_every_two_version_pokedex_host_receives_both_trainers_and_the_version_names():
+    for game, key, played, other in (("sv", "sv-item-host", "SL", "VL"),
+                                     ("swsh", "swsh-item-host", "SW", "SH"),
+                                     ("bdsp", "bdsp-item-host", "BD", "SP"),
+                                     ("lgpe", "lgpe-item-host", "GP", "GE")):
+        tool = next(t for g in GAMES for t in g.tools if t.key == key)
+        s = own(per_game_trainer=True)
+        parsed = parser_of(tool.script).parse_args(build(tool, {}, {}, s))
+        assert (parsed.dex_version, parsed.dex_alt_version) == (played, other)
+        assert parsed.dex_tid == s.trainer(game)["tid"]
+        assert parsed.dex_alt_tid == dex_versions.alt_trainer(s, game)["tid"]
+        assert parsed.dex_alt_sid == dex_versions.alt_trainer(s, game)["sid"]
+        assert parsed.dex_alt_ot == s.trainer(game)["ot"]
+        assert parsed.dex_alt_gender == s.trainer(game)["gender"]
+        assert parsed.dex_alt_language == s.trainer(game)["language"]
+
+
+def test_the_derived_id_is_symmetric_and_a_real_other_id_wins_in_every_game():
+    for game, other in (("sv", "violet"), ("swsh", "shield"), ("bdsp", "sp"), ("lgpe", "eevee")):
+        s = own(per_game_trainer=True)
+        played = s.version(game)
+        assert dex_versions.alt_trainer(s, game)["sid"] == (s.trainer(played)["sid"] + 1) % 0x10000
+        s.played[game] = other
+        assert dex_versions.versions(s, game)[0][0] == other
+        assert dex_versions.alt_trainer(s, game)["sid"] == (s.trainer(other)["sid"] + 1) % 0x10000
+        real = own(per_game_trainer=True, game_trainers={other: {"tid": 999999, "sid": 1}})
+        real.played[game] = played
+        assert real.split(game) is True
+        assert dex_versions.alt_trainer(real, game) == real.trainer(other)

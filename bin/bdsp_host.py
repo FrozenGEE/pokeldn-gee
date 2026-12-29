@@ -137,6 +137,14 @@ def build_parser():
     ap.add_argument("--dex-sid", type=int, default=0)
     ap.add_argument("--dex-language", type=int, default=2)
     ap.add_argument("--dex-gender", type=int, default=0)
+    # The Pokedex exchange's other version: a version-exclusive encounter is built under its ID.
+    ap.add_argument("--dex-version", default="", help="PKHeX's name of the played version (BD or SP)")
+    ap.add_argument("--dex-alt-version", default="", help="PKHeX's name of the other version")
+    ap.add_argument("--dex-alt-ot", default="")
+    ap.add_argument("--dex-alt-tid", type=int, default=0)
+    ap.add_argument("--dex-alt-sid", type=int, default=0)
+    ap.add_argument("--dex-alt-language", type=int, default=2)
+    ap.add_argument("--dex-alt-gender", type=int, default=0)
     return ap
 
 
@@ -174,6 +182,9 @@ def build_dex_offers(args):
         ot = parts[0] if len(parts) == 3 else str(args.trainer)
     trainer = {"ot": ot, "tid": args.dex_tid,
                "sid": args.dex_sid, "language": args.dex_language, "gender": args.dex_gender}
+    alt_trainer = {"ot": args.dex_alt_ot or trainer["ot"], "tid": args.dex_alt_tid,
+                   "sid": args.dex_alt_sid, "language": args.dex_alt_language,
+                   "gender": args.dex_alt_gender}
     six_ivs = {"hp": 31, "atk": 31, "def": 31, "spa": 31, "spd": 31, "spe": 31}
     marks = {"none": [0] * 6, "blue": [1] * 6, "red": [2] * 6}.get(args.dex_marks)
     if marks is None and isinstance(args.dex_marks, str):
@@ -220,6 +231,11 @@ def build_dex_offers(args):
         levels = [] if min_level_mode else [int(args.dex_level or 0)]
         if levels and levels[0]:
             levels.append(0)
+        # A version-exclusive species is built under the other version's ID (Settings' own when it
+        # has one, else a stable one derived from the played version's SID for this exchange alone).
+        carrier_trainer = dex_versions.trainer_for(
+            pokemon_service.SERVICE, "bdsp", species, trainer, alt_trainer,
+            args.dex_version, args.dex_alt_version)
         # A shiny is offered only where this game itself gives one (docs/dex_shiny_routes.md):
         # its own catchable/hatchable encounter first, this generation's card only when there is
         # none, and a plain legal Pokemon wherever no shiny has a released native way.
@@ -239,7 +255,7 @@ def build_dex_offers(args):
 
         def try_make(lv, opts, sh):
             try:
-                info = pokemon_service.SERVICE.make("bdsp", species, trainer, lv, sh, "",
+                info = pokemon_service.SERVICE.make("bdsp", species, carrier_trainer, lv, sh, "",
                                                     "", opts, wear_ribbons=False)
                 if not info.get("legal"):
                     return None

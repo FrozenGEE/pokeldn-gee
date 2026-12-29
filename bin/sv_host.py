@@ -368,7 +368,7 @@ def build_parser():
     ap.add_argument("--dex-language", type=int, default=2)
     ap.add_argument("--dex-gender", type=int, default=0)
     # The Pokedex exchange's other version: a version-exclusive encounter is built under its ID.
-    ap.add_argument("--dex-version", default="", help="PKHeX's name of the played version (SL or VL)")
+    ap.add_argument("--dex-version", default="", help="PKHeX's name of the played version (e.g. SL or VL)")
     ap.add_argument("--dex-alt-version", default="", help="PKHeX's name of the other version")
     ap.add_argument("--dex-alt-ot", default="")
     ap.add_argument("--dex-alt-tid", type=int, default=0)
