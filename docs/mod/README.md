@@ -131,7 +131,10 @@ recipe for comparing against the next release.
   is not final adds the three characters `测试版` to the name
   (`pokeldn-windows-x64-0.83.0-gee-测试版.zip`). OpenList is the **formal release channel**: the
   `latest.json`, `SHA256SUMS` and GitHub-release-style asset names above carry no `测试版` marker,
-  and anything uploaded there counts as a published release.
+  and anything uploaded there counts as a published release. The 123 cloud drive keeps **only the
+  newest build**: once a new version is uploaded, delete the older dated packages (and any fixed-name
+  leftovers) from its release folder. OpenList keeps its fixed asset names as originally set up --
+  they are overwritten in place on each release, never renamed or versioned.
 - **Allow non-legal** is on by default, and an illegal build never keeps the player's own ID: it is
   remade as POKELDN with IDs of all fives (55555/55555 on GBA, 055555 elsewhere) in English, its
   summary markings all red, and an effort value may run to the record's 255 past the 252/510
