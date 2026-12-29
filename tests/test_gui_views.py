@@ -758,28 +758,52 @@ def test_a_phone_build_card_wraps_its_summary_beside_the_verdict(monkeypatch):
     assert "★" in shown and "Holding Mind Plate" in shown and "♂" in shown
 
 
-def test_allow_non_legal_turns_the_result_card_into_an_amber_triangle(monkeypatch):
-    """Allow non-legal on: the card reads Allow non-legal with an amber warning triangle, even when the
-    record itself passes PKHeX, so a flagged build is never shown as an ordinary Legal one."""
-    from gui.views import pokemon as view
-    monkeypatch.setattr(view.t, "compact", True)
-    monkeypatch.setattr(view.SERVICE, "allow_illegal", True)
-    picker = view.PokemonPicker.__new__(view.PokemonPicker)
+def _built_result_card(monkeypatch, allowed, legal, **extra):
+    monkeypatch.setattr(pokemon.t, "compact", True)
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", allowed)
+    picker = pokemon.PokemonPicker.__new__(pokemon.PokemonPicker)
     picker.on_duplicate = None
-    picker.value = {"file": "built.pk9", "legal": True, "gender": 0,
+    picker.value = {"file": "built.pk9", "legal": legal, "gender": 0,
                     "summary": "Pikachu · level 100 · Adamant · Static · Poke Ball",
-                    "encounter": "Egg", "place": "South Province", "moves": ["Discharge"]}
+                    "encounter": "Egg", "place": "South Province", "moves": ["Discharge"], **extra}
     for name in ("retrain_row", "clear_button", "export_button", "duplicate_button", "ribbons", "result"):
         setattr(picker, name, SimpleNamespace(visible=False, content=None))
     picker.ribbons.refresh = lambda: None
     picker._show_result()
-    header, verdict = picker.result.content.content.controls[:2]
+    return picker.result.content
+
+
+@pytest.mark.parametrize("allowed,legal,label,icon,color,badge_icon", [
+    (False, True, "Legal", "shield", t.GREEN, "check"),
+    (True, True, "Legal", "shield", t.GREEN, "check"),
+    (False, False, "Not legal", "warning-diamond", t.RED, "warning-diamond"),
+    (True, False, "Allow non-legal", "warning-triangle", t.AMBER, "warning-triangle"),
+])
+def test_result_card_reports_the_records_own_legality(monkeypatch, allowed, legal, label, icon, color, badge_icon):
+    """Allow non-legal only colours the card amber when PKHeX actually flagged the record; a legal
+    build stays green Legal with the switch on or off."""
+    card = _built_result_card(monkeypatch, allowed, legal)
+    header, verdict = card.content.controls[:2]
     badge = verdict.controls[0]
-    assert header.controls[0].src == "icons/warning-triangle.svg"
-    assert header.controls[0].color == view.t.AMBER
-    assert badge.controls[0].src == "icons/warning-triangle.svg"
-    assert badge.controls[0].color == view.t.AMBER
-    assert badge.controls[1].value == "Allow non-legal"
+    assert header.controls[0].src == f"icons/{icon}.svg"
+    assert header.controls[0].color == color
+    assert badge.controls[0].src == f"icons/{badge_icon}.svg"
+    assert badge.controls[0].color == color
+    assert badge.controls[1].value == label
+    assert card.bgcolor == ft.Colors.with_opacity(0.07, color)
+
+
+def test_a_missing_home_tracker_keeps_its_warning_beside_the_legal_verdict(monkeypatch):
+    """A legal record with a missing HOME tracker is still Legal: its own amber HOME warning stays
+    as a separate line, and Allow non-legal does not replace the green verdict."""
+    card = _built_result_card(monkeypatch, True, True, home_tracker="empty")
+    header, verdict = card.content.controls[:2]
+    assert header.controls[0].src == "icons/shield.svg" and header.controls[0].color == t.GREEN
+    assert verdict.controls[0].controls[1].value == "Legal"
+    warning = pokemon.builder.HOME_TRACKER_WARNINGS["empty"]
+    assert any(isinstance(c, ft.Row) and len(c.controls) >= 2
+               and c.controls[0].color == t.AMBER and c.controls[1].value == warning
+               for c in card.content.controls[2:])
 
 
 def popup_page(monkeypatch):

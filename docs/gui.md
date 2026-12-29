@@ -794,11 +794,13 @@ listing reaches other players, and an illegal Pokemon can crash the game drawing
 
 The first launch of this release turns both non-legal switches off once, whatever the saved file
 
-said (`Settings.legal_off_once`); turning them on again afterwards sticks. While Allow non-legal is
+said (`Settings.legal_off_once`); turning them on again afterwards sticks. A built record's card
 
-on, a built record's card shows an amber warning triangle and Allow non-legal instead of the green
+shows the green Legal check whenever PKHeX passes the record, with Allow non-legal on or off; only
 
-Legal check, even when PKHeX passes the record.
+a record PKHeX actually flags shows the amber warning triangle and Allow non-legal while that switch
+
+is on (and Not legal while it is off). A missing HOME tracker keeps its own warning alongside Legal.
 
 
 

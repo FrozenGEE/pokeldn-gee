@@ -1748,10 +1748,10 @@ class PokemonPicker:
 
         legal = self.value.get("legal", False)
 
-        if SERVICE.allow_illegal:
+        # Allow non-legal is only a verdict when PKHeX actually flagged this record. A legal build stays
+        # green Legal with the switch on or off; HOME tracker warnings are shown separately below.
 
-            # With Allow non-legal on, the card says so in amber whatever PKHeX found: a record built or
-            # kept under that setting must not read as an ordinary Legal one.
+        if SERVICE.allow_illegal and not legal:
 
             verdict = t.badge(tr('pokemon.allow_illegal_badge_6f2a1c', 'Allow non-legal'),
 
