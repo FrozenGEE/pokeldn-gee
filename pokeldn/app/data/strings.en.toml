@@ -2506,6 +2506,8 @@
 "settings.updates_22e2ba" = "Updates"
 "settings.version_available" = "pokeldn {value0} is available."
 "settings.what_the_bank_the_pokemon_builder_and_mystery_gift_simu_2ba22b" = "PKHeX flags an empty tracker; Pokemon HOME refuses a generated one."
+"settings.window_on_top" = "Keep the window on top"
+"settings.window_on_top_detail" = "Show pokeldn above other windows. Off by default; turn it on only when you need the app in front while you play."
 "settings.your_setup_d0e2ca" = "Your setup"
 "settings.your_trainer_d70afb" = "Your trainer"
 "settings.your_trainer_detail" = "Original trainer (OT) and IDs for Pokemon pokeldn builds."

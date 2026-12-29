@@ -105,6 +105,15 @@ class SettingsView:
         setattr(self.app.settings, name, value)
         self.app.settings.save()
 
+    def _window_on_top(self, e) -> None:
+        """The switch takes effect at once, and the launch reads the saved value (gui/main.py)."""
+        on = bool(e.control.value)
+        self.save("window_on_top", on)
+        page = self.app.page
+        if page is not None:
+            page.window.always_on_top = on
+            page.update()
+
     def _remember_raid_reward(self, on: bool) -> None:
         s = self.app.settings
         s.remember_raid_reward = on
@@ -202,6 +211,9 @@ class SettingsView:
                   trailing=t.switch(s.remember_raid_reward, lambda e: self._remember_raid_reward(e.control.value))),
             switch("larger_text", tr('settings.larger_text', 'Larger text'),
                    tr('settings.larger_text_detail', 'Requires restart.')),
+            entry(tr('settings.window_on_top', 'Keep the window on top'), None,
+                  tr('settings.window_on_top_detail', 'Show pokeldn above other windows. Off by default; turn it on only when you need the app in front while you play.'),
+                  trailing=t.switch(s.window_on_top, self._window_on_top)),
             switch("board_screen", tr('settings.board_screen', "Show the board's screen"),
                    tr('settings.board_screen_detail', "Show the board's status display in the Session panel.")),
             entry(tr('settings.received_pokemon_1d657d', 'Received Pokemon'), ft.Row([ft.Container(received.control, expand=True),

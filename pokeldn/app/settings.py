@@ -69,6 +69,7 @@ class Settings:
     board_trace: bool = False
     board_screen: bool = False   # draw the board's screen in the Session panel (pokeldn.app.screen_render)
     larger_text: bool = False    # every text 15 % larger (gui/theme.py text_scale); read at launch
+    window_on_top: bool = False  # keep the window above other apps (gui/main.py, Settings); off by default
     retry_trades: bool = True    # a trade run that failed starts again on the trades left (gui/views/games.py)
     sprites: bool = True    # download Pokemon sprites from PokeAPI; the cache is read either way
     check_updates: bool = True   # ask GitHub for a newer release at launch

@@ -1429,6 +1429,13 @@ The faintest text colour, `#98989D`, keeps 4.8:1 contrast on the lightest surfac
 
 
 
+## One window, and the window on top
+
+Only one GUI window opens per desktop session: starting `gui/main.py` again while the app runs prints a
+note and leaves (`gui/instance.py`), instead of stacking another full-size window on the screen.
+Settings, Keep the window on top is off by default; the switch changes `always_on_top` at once and is
+read again at the next launch. Turn it off to let other apps cover pokeldn.
+
 ## Performance
 
 

@@ -46,7 +46,7 @@ select(_launch_settings.app_language)
 
 import flet as ft  # noqa: E402
 
-from gui import board, drop, flet_client, screen, theme as t  # noqa: E402
+from gui import board, drop, flet_client, instance, screen, theme as t  # noqa: E402
 t.text_scale = 1.15 if _launch_settings.larger_text else 1.0
 from gui.app import App, keys_found  # noqa: E402
 from gui.localization import flet_locale  # noqa: E402
@@ -92,6 +92,9 @@ def main(page: ft.Page) -> None:
     page.window.min_width, page.window.min_height = min_width, min_height
     page.window.width, page.window.height = width, height
     page.window.bgcolor = t.BG
+    # Off unless the player turns it on in Settings; never let a second window or a leftover
+    # client state leave the app pinned above everything else on the desktop.
+    page.window.always_on_top = _launch_settings.window_on_top
     if not page.web:
         page.window.title_bar_hidden = True
         page.window.title_bar_buttons_hidden = False
@@ -633,6 +636,12 @@ def run() -> None:
         ft.run(main, assets_dir=assets, view=ft.AppView.WEB_BROWSER, no_cdn=True,
                port=int(os.environ["POKELDN_GUI_WEB"]))
     else:
+        # One window at a time: a start while the app is already running used to stack another
+        # full-size window on the desktop (gui/instance.py).
+        if not instance.acquire():
+            print("pokeldn is already open; restore its window from the task bar instead of "
+                  "opening a second one.", flush=True)
+            return
         # Flet 1.1's client renders with Impeller, slower than Skia on weak GPUs (docs/gui.md, Performance)
         os.environ.setdefault("FLET_NO_IMPELLER", "true")
         ft.run(t.shown_on_failure(main), assets_dir=assets, view=ft.AppView.FLET_APP_HIDDEN)
