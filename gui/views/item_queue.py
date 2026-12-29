@@ -169,6 +169,9 @@ class ItemQueue:
                                   if size_text.isdigit() and int(size_text) <= 255 else "random") or "random"
         if state["size_mode"] == "random" and not str(state.get("size") or "").strip():
             state["size"] = str(random.randint(0, 255))
+        # Whatever produced the scale (a roll, a saved value, Alpha's 255), the class row always
+        # ticks the class that scale actually falls in.
+        state["size_mode"] = self._size_tier(str(state.get("size") or ""))
         if state["gender"] not in ("male", "female", "random"):
             state["gender"] = "male"
         if self.is_pla:
@@ -420,17 +423,24 @@ class ItemQueue:
             pass
 
     def _size_random(self, _e=None) -> None:
-        """The blue Random pill on Size's label line: the encounter's own roll, no class ticked.
+        """The blue Random pill on Size's label line rolls a scale and ticks the class it lands in.
         The capsule stays out of the classes' row so the classes are not squeezed onto one line."""
-        self._size_mode_changed("random")
+        if self.state.get("alpha") == "yes":
+            return
+        value = str(random.randint(0, 255))
+        self.state["size"] = value
+        self.state["size_mode"] = self._size_tier(value)
+        self.size_field.value = value
+        self.size_field.update()
+        self.on_change(self.state)
+        self._render_size_choice()
 
     def _size_mode_changed(self, key: str) -> None:
         if self.state.get("alpha") == "yes":
             return
         if key == "random":
-            value = str(random.randint(0, 255))
-        else:
-            value = str(self.size_values.get(key, ""))
+            return self._size_random()
+        value = str(self.size_values.get(key, ""))
         self.state["size_mode"] = key
         self.state["size"] = value
         self.size_field.value = value
@@ -445,7 +455,7 @@ class ItemQueue:
         return size_class_of(self.game, int(value)) or "random"
 
     def _size_field_changed(self, e) -> None:
-        """Typing a scale ticks the matching size class; Random keeps no class selected."""
+        """Typing a scale ticks the matching size class, as pressing Random does for its roll."""
         if self.state.get("alpha") == "yes":
             return
         raw = (e.control.value or "").strip()

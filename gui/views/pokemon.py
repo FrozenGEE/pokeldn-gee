@@ -4394,6 +4394,12 @@ class OfferOptions:
 
                 t.mark_invalid(box, False)
 
+        # Every way of setting Size (typing, Random, Min/Max, a class button, Alpha, a loaded
+        # encounter) ends here, so the class row below always ticks the class the value falls in.
+        render = getattr(self, "_render_za_size_tier", None)
+        if render is not None:
+            render()
+
         self._label()
 
         self.control.update()
@@ -4491,12 +4497,6 @@ class OfferOptions:
 
         self._scale("size", random.randint(0, 255))
 
-        render = getattr(self, "_render_za_size_tier", None)
-
-        if render is not None:
-
-            render()
-
 
     def _za_size_tier_row(self, locked: bool) -> ft.Control:
 
@@ -4557,8 +4557,6 @@ class OfferOptions:
         def pick(tier: str) -> None:
 
             self._scale("size", middle.get(tier, 128))
-
-            render()
 
         render()
 
@@ -4777,12 +4775,6 @@ class OfferOptions:
         self._fill_fields()
 
         self._size_marks(size)
-
-        render = getattr(self, "_render_za_size_tier", None)
-
-        if render is not None:
-
-            render()
 
 
 

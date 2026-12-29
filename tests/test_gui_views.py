@@ -3650,10 +3650,15 @@ def test_random_size_pill_sits_on_the_label_line_not_with_the_classes(monkeypatc
     assert isinstance(pill, ft.TextButton) and pill.content == "Random" and pill.style.color == t.BLUE
     tier = lambda: options._za_size_tier.content.content.controls
     assert "Random" not in [c.content.value for c in tier()]
+    from pokeldn.app.dex_items import size_class_of
     pill.on_click(None)                                     # the pill still rolls any scale
     assert 0 <= options.chosen["size"] <= 255
     assert options.fields["size"]["size"].value == str(options.chosen["size"])
-    assert [c.content.value for c in tier() if c.bgcolor]  # and ticks the class it landed in
+    assert [c.content.value for c in tier() if c.bgcolor] == [size_class_of(game, options.chosen["size"]).upper()]
+    box = options.fields["size"]["size"]
+    box.value = "177"                                       # typing a number ticks its class too
+    box.on_change(SimpleNamespace(control=box))
+    assert [c.content.value for c in tier() if c.bgcolor] == [size_class_of(game, 177).upper()]
 
 
 def test_pla_form_puts_friendship_after_ball_and_alpha_beside_size(monkeypatch):
@@ -3713,9 +3718,10 @@ def test_pla_alpha_still_writes_both_scalars_without_a_weight_box(monkeypatch):
 
 
 def test_dex_trade_random_pill_stays_off_the_size_classes_row(monkeypatch):
-    """The Pokedex Trade page also keeps Random as a blue pill on Size's label line: the segmented
-    row holds only the classes, and a random roll ticks no class."""
+    """The Pokedex Trade page keeps Random as a blue pill on Size's label line: the segmented row
+    holds only the classes, and both a random roll and a typed scale tick the class they land in."""
     from gui.views import item_queue as iq
+    from pokeldn.app.dex_items import size_class_of
     monkeypatch.setattr(ft.TextField, "update", lambda self, *a, **k: None)
     monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
     monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
@@ -3733,11 +3739,35 @@ def test_dex_trade_random_pill_stays_off_the_size_classes_row(monkeypatch):
     pill = queue.size_random
     assert isinstance(pill, ft.TextButton) and pill.content == "Random" and pill.style.color == t.BLUE
     assert next(tr for label, tr in labeled if label == "Size (0-255)") is pill
+    ticked = lambda: [c.content.value for c in queue.size_control.content.content.controls if c.bgcolor]
+
     pill.on_click(None)
-    assert queue.state["size_mode"] == "random" and 0 <= int(queue.state["size"]) <= 255
-    classes = queue.size_control.content.content.controls
-    assert [c.content.value for c in classes] == ["XS", "S", "M", "L", "XL"]
-    assert not [c for c in classes if c.bgcolor]
+    roll = int(queue.state["size"])
+    assert 0 <= roll <= 255
+    assert queue.state["size_mode"] == size_class_of("za", roll)
+    assert ticked() == [queue.state["size_mode"].upper()]
+
+    queue.size_field.value = "10"                              # XS in Z-A
+    queue._size_field_changed(SimpleNamespace(control=queue.size_field))
+    assert queue.state["size_mode"] == "xs" and ticked() == ["XS"]
+    queue.size_field.value = "250"                             # XL in Z-A
+    queue._size_field_changed(SimpleNamespace(control=queue.size_field))
+    assert queue.state["size_mode"] == "xl" and ticked() == ["XL"]
+    queue._size_mode_changed("m")                              # clicking a class writes its value
+    assert queue.state["size"] == "128" and ticked() == ["M"]
+
+
+def test_dex_trade_restored_scale_ticks_its_class(monkeypatch):
+    """A restored Size (0-255) ticks the class that scale falls in, even if the saved mode was
+    still the old 'random' placeholder."""
+    from gui.views import item_queue as iq
+    monkeypatch.setattr(ft.TextField, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    app = SimpleNamespace(ui=lambda f: f(), settings=SimpleNamespace(sprites=False), page=None)
+    queue = iq.ItemQueue(app, "sv", {"size": "177", "size_mode": "random"}, lambda state: None)
+    assert queue.state["size_mode"] == "l"
+    assert [c.content.value for c in queue.size_control.content.content.controls if c.bgcolor] == ["L"]
 
 
 def test_size_classes_follow_the_official_thresholds():

@@ -433,6 +433,12 @@ them: [the HOME gift caveat](dex_shiny_routes.md#the-home-gift-caveat) names eve
 
 ### The Pokedex trade's size
 
+On both the Pokedex Trade page and the builder's Size form, the blue **Random** pill rolls a 0-255
+scale and typing a number sets that scale; the class row below always ticks the size class the
+current value falls in (`size_class_of` in `pokeldn/app/dex_items.py`), and clicking a class writes
+its representative scale back into the box. Random stays on Size's label line so the classes keep
+one full-width row.
+
 Legends: Arceus is the only game whose record keeps height and weight as two separate scalars
 (`PA8`, [the PA8 layout](pla.md)); every other game writes the same scale to both. Its builder
 shows the same Size (0-255) look as the Pokedex Trade page -- a blue Random pill on the label line
