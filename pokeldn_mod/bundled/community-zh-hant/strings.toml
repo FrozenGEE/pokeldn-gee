@@ -2493,7 +2493,7 @@
 "pokemon.dex_level_toggle" = "等級"
 "pokemon.dex_marks" = "標記"
 "pokemon.dex_gender" = "性別"
-"pokemon.dex_shiny" = "異色"
+"pokemon.dex_shiny" = "優先異色"
 "pokemon.dex_gender_diffs" = "啟用雌雄差異補充"
 "pokemon.dex_multi_form" = "啟用多形態補充"
 "pokemon.dex_random" = "隨機"

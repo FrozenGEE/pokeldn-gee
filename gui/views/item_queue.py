@@ -281,7 +281,7 @@ class ItemQueue:
         ], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         self.shiny_field = _Toggle(bool(state.get("shiny")), self._shiny_changed)
         self.shiny_control = ft.Row([
-            t.text(tr("pokemon.dex_shiny", "Shiny"), 11, t.MUTED),
+            t.text(tr("pokemon.dex_shiny", "Prefer shiny"), 11, t.MUTED),
             self.shiny_field,
         ], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         self.note = t.text("", 12, t.RED)
