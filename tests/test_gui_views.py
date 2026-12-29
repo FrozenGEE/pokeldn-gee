@@ -3569,6 +3569,38 @@ def test_sv_bdsp_swsh_and_lgpe_trade_draw_size_like_the_pokedex_trade_page(monke
     assert [c.content.value for c in tier() if c.bgcolor] == ["XL"]
 
 
+def test_pla_size_presets_weight_to_the_lowest_scale_of_the_class(monkeypatch):
+    """Legends: Arceus keeps height and weight as two scalars: however Size is set, Weight takes
+    the lowest scale of that size class (docs/gui.md, The Pokedex trade's size)."""
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    picker = SimpleNamespace(value={"species": 25, "options": {}}, game="pla",
+                             ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.control = SimpleNamespace(update=lambda: None)
+    options.head = SimpleNamespace(update=lambda: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.TextField, "update", lambda self, *a, **k: None)
+    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
+                   "alpha": True, "size": True, "weight": True, "held": [], "balls": [], "forms": []})
+    size = options.fields["size"]["size"]
+    weight = options.fields["weight"]["weight"]
+    options._max("size")
+    assert (options.chosen["size"], options.chosen["weight"]) == (255, 255)
+    assert (size.value, weight.value) == ("255", "255")
+    options._scale("size", 213)
+    assert (options.chosen["size"], options.chosen["weight"]) == (213, 196)
+    assert weight.value == "196"
+    size.value = "128"
+    size.on_change(SimpleNamespace(control=size))
+    assert (options.chosen["size"], options.chosen["weight"]) == (128, 100)
+    assert weight.value == "100"
+    options._min("size")
+    assert (options.chosen["size"], options.chosen["weight"]) == (0, 0)
+    options._scale("size", None)
+    assert "weight" not in options.chosen and weight.value == ""
+
+
 @pytest.mark.parametrize("game", ["za", "sv", "bdsp", "swsh", "lgpe"])
 def test_random_size_pill_sits_on_the_label_line_not_with_the_classes(monkeypatch, game):
     """Random is a blue pill on Size's label line, as Friendship's Lowest and Highest are: the

@@ -22,7 +22,7 @@ from pokeldn import pokemon as builder
 
 from pokeldn.app.command import offers
 
-from pokeldn.app.dex_items import LEGENDARY_SPECIES, size_classes
+from pokeldn.app.dex_items import LEGENDARY_SPECIES, size_classes, size_floor
 from pokeldn.app.settings import GEN3
 from pokeldn.app.sprite_forms import display_form
 
@@ -4188,6 +4188,7 @@ class OfferOptions:
             self.chosen["size"] = 255
 
             self._size_marks(255)
+            self._sync_pla_weight()
 
         else:
 
@@ -4400,6 +4401,9 @@ class OfferOptions:
         box = self._number(key, 255, hint="0-255")
 
         box.expand = True      # the box fills its cell, as Friendship's does
+
+        if key == "weight":
+            self._sync_pla_weight()   # a size already chosen (or locked) presets PA8's weight scalar
 
         za_size = key == "size" and getattr(self.picker, "game", "") in ("za", "sv", "bdsp", "swsh", "lgpe")
 
@@ -4622,6 +4626,31 @@ class OfferOptions:
                               "yes" if self.chosen.get("alpha") is True else "no", picked)
 
 
+    def _sync_pla_weight(self) -> None:
+        """Legends: Arceus keeps height and weight as separate scalars: setting Size presets the
+        lowest scale of that size class into Weight too, so the build meets the chosen class
+        without maxing either (docs/gui.md, The Pokedex trade's size)."""
+        if getattr(self.picker, "game", "") != "pla":
+            return
+        box = (self.fields.get("weight") or {}).get("weight")
+        if box is None:
+            return
+        size = self.chosen.get("size")
+        if size is None:
+            self.chosen.pop("weight", None)
+            box.value = ""
+            box.hint_text = tr('pokemon.random_pill', 'Random')
+        else:
+            floor = size_floor("pla", int(size))
+            self.chosen["weight"] = floor
+            box.value = str(floor)
+            box.hint_text = "0-255"
+        t.mark_invalid(box, False)
+        try:
+            box.update()
+        except (RuntimeError, AttributeError):
+            pass
+
     def _scale(self, key: str, value) -> None:
 
         if value is None:
@@ -4637,6 +4666,7 @@ class OfferOptions:
         if key == "size":
 
             self._size_marks(self.chosen.get("size"))
+            self._sync_pla_weight()
 
         self._fill_fields()
 
@@ -4673,6 +4703,7 @@ class OfferOptions:
         if group == "size":
 
             self._size_marks(self.chosen.get("size"))
+            self._sync_pla_weight()
 
         self._fill_fields()
 
@@ -5318,6 +5349,7 @@ class OfferOptions:
             if key == "size":
 
                 self._size_marks(self.chosen.get("size"))
+                self._sync_pla_weight()
 
                 render = getattr(self, "_render_za_size_tier", None)
 

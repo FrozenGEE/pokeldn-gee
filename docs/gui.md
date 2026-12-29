@@ -431,6 +431,20 @@ Z-A's transferred fallback never supply a shiny; the per-game lists are in
 so PKHeX flags them as technically incomplete even though the exchange and Pokemon HOME accept
 them: [the HOME gift caveat](dex_shiny_routes.md#the-home-gift-caveat) names every such card.
 
+### The Pokedex trade's size
+
+Legends: Arceus is the only game whose record keeps height and weight as two separate scalars
+(`PA8`, [the PA8 layout](pla.md)); every other game writes the same scale to both. Its builder
+therefore offers a **Weight** box beside **Size (0-255)**. Setting Size -- typing a value, pressing
+a pill or picking a size class -- presets Weight to the lowest scale of that size class
+(`size_floor` in `pokeldn/app/dex_items.py`): the smallest number that still meets the class, so
+neither scalar is maxed unnecessarily. Clearing Size leaves Weight to the encounter's own roll.
+The Pokedex Trade (Host) does the same: `command.py` sends the chosen class's lower bound as both
+`--dex-size` and `--dex-weight` to `bin/pla_host.py`, and the host steps back to the encounter's own
+weight if that choice cannot build. PKHeX accepts any 0-255 pair for PA8, and only Size (the height
+scalar, equal to Scale) reaches Scarlet/Violet as Scale through HOME: a preset of XXXL 255 ->
+255/255 is a legal Arceus record that is XXXL in Scarlet/Violet as well.
+
 
 
 `settings.json` sits in the data folder, apart from the program files, so an update leaves it in place.

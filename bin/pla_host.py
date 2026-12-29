@@ -286,6 +286,8 @@ def build_parser():
                     help="Alpha preference for every carrier (random by default)")
     ap.add_argument("--dex-size", type=int, default=None,
                     help="size/scale 0-255 for every carrier (random when omitted)")
+    ap.add_argument("--dex-weight", type=int, default=None,
+                    help="PA8 weight scalar 0-255; the Pokedex trade sends the size class's lowest scale")
     ap.add_argument("--dex-six", action="store_true",
                     help="give every carrier all six IVs at 31")
     ap.add_argument("--dex-level", type=int, default=0,
@@ -354,6 +356,7 @@ def prepare_dex(args):
     gender = {"male": 0, "female": 1}.get(args.dex_pokemon_gender)
     alpha_pref = {"yes": True, "no": False}.get(args.dex_alpha)
     user_size = int(args.dex_size) if args.dex_size is not None else None
+    user_weight = int(args.dex_weight) if args.dex_weight is not None else None
     _keep_gender = object()
 
     def carrier_options(form, alpha, gender_value):
@@ -371,6 +374,8 @@ def prepare_dex(args):
             opts["size"] = 255
         elif user_size is not None:
             opts["size"] = user_size
+        if user_weight is not None:
+            opts["weight"] = user_weight
         if args.dex_six:
             opts["ivs"] = dict(six_ivs)
         if marks is not None:
@@ -400,7 +405,7 @@ def prepare_dex(args):
         for base_opts in stages:
             current = dict(base_opts)
             opts_steps.append(dict(current))
-            for key in ("ball", "gender", "ivs", "markings", "size"):
+            for key in ("ball", "gender", "ivs", "markings", "size", "weight"):
                 if key not in current or (current.get("alpha") is True and key == "size"):
                     continue
                 current = dict(current)
@@ -589,6 +594,8 @@ def main():
     args = ap.parse_args()
     if args.dex_size is not None and not 0 <= args.dex_size <= 255:
         ap.error("--dex-size goes from 0 to 255")
+    if args.dex_weight is not None and not 0 <= args.dex_weight <= 255:
+        ap.error("--dex-weight goes from 0 to 255")
     if not -1 <= args.dex_level <= 100:
         ap.error("--dex-level goes from -1 to 100 (-1 lowest legal, 0 random, 1-100 fixed)")
     if not 0 <= args.dex_single_count <= 999:

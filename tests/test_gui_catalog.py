@@ -4,6 +4,7 @@ import pytest
 
 from pokeldn.app.catalog import GAMES, activities, check_variant
 from pokeldn.app.command import accepted, build, missing_offer
+from pokeldn.app.dex_items import size_class_of, size_floor
 from pokeldn.app.introspect import parser_of
 from pokeldn.app.settings import Settings
 
@@ -376,6 +377,33 @@ def test_every_game_lists_its_activities_in_one_order():
     for game in GAMES:
         rows = [a.key for a in activities(game)]
         assert rows[:2] == ["trade", "gift"] and rows == sorted(rows, key=order.index), (game.key, rows)
+
+
+@pytest.mark.parametrize("value, floor", [(0, 0), (42, 25), (100, 100), (128, 100),
+                                          (213, 196), (243, 231), (255, 255)])
+def test_size_floor_is_the_lowest_scale_of_the_chosen_class(value, floor):
+    """The lowest standard of a size class is its lower bound, and it stays in that class."""
+    assert size_floor("pla", value) == floor
+    assert size_class_of("pla", floor) == size_class_of("pla", value)
+
+
+@pytest.mark.parametrize("size, floor", [(213, 196), (255, 255), (128, 100)])
+def test_the_pla_pokedex_trade_presets_the_lowest_size_and_weight(size, floor):
+    """Legends: Arceus keeps height and weight as two scalars: the chosen size class presets its
+    lowest scale into both the host's --dex-size and --dex-weight (docs/gui.md)."""
+    tool = next(t for game in GAMES for t in game.tools if t.key == "pla-item-host")
+    field = next(f for f in tool.fields if f.kind == "itemqueue")
+    args = build(tool, {field.key: {"size": str(size)}}, {}, Settings())
+    parsed = parser_of(tool.script).parse_args(args)
+    assert (parsed.dex_size, parsed.dex_weight) == (floor, floor)
+
+
+def test_other_games_keep_their_own_size_and_take_no_weight():
+    tool = next(t for game in GAMES for t in game.tools if t.key == "sv-item-host")
+    field = next(f for f in tool.fields if f.kind == "itemqueue")
+    args = build(tool, {field.key: {"size": "213"}}, {}, Settings())
+    assert "--dex-weight" not in args
+    assert parser_of(tool.script).parse_args(args).dex_size == 213
 
 
 @pytest.mark.parametrize("game", GAMES, ids=[g.key for g in GAMES])

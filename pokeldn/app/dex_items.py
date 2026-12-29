@@ -67,6 +67,17 @@ def size_class_of(game: str, value: int):
             return key
     return None
 
+
+def size_floor(game: str, value: int) -> int:
+    """The lowest scale of the size class `value` falls in: the smallest number that still meets
+    the chosen class (XXXL 255 -> 255, XXL 231-254 -> 231, M 100-155 -> 100). Legends: Arceus
+    keeps height and weight as separate scalars, so picking a size presets this lower bound into
+    both (docs/gui.md, The Pokedex trade's size)."""
+    for _key, _label, low, high, _middle in size_classes(game):
+        if low <= value <= high:
+            return low
+    return max(0, min(255, int(value)))
+
 # Dropdown order: Hyper Berries first, ordered by how useful their Sweet and
 # Sour flavors are (Shiny/Alpha/Humungo/Teensy prefer Sweet; berry/item
 # farming prefers Sour), then the Apricorn balls and Master Ball, then the

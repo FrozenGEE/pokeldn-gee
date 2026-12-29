@@ -6,7 +6,7 @@ import json
 from functools import cache
 
 from pokeldn import gen9
-from pokeldn.app import dex_versions, events_gallery, gift_builder
+from pokeldn.app import dex_items, dex_versions, events_gallery, gift_builder
 from pokeldn.app.catalog import Field, Tool
 from pokeldn.app.i18n import t as tr
 from pokeldn.app.introspect import flags_of
@@ -144,7 +144,13 @@ def _args(field: Field, value, tool: Tool, receiver_owns: bool = False) -> list[
         try:
             size = int(str(state.get("size") or "").strip())
             if 0 <= size <= 255:
-                out += ["--dex-size", str(size)]
+                if game == "pla":
+                    # Legends: Arceus keeps height and weight as two scalars: the chosen size class
+                    # presets the lowest scale that still meets it into both (docs/gui.md).
+                    floor = dex_items.size_floor("pla", size)
+                    out += ["--dex-size", str(floor), "--dex-weight", str(floor)]
+                else:
+                    out += ["--dex-size", str(size)]
         except ValueError:
             pass
         if state.get("six"):
