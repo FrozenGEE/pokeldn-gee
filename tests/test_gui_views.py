@@ -3595,7 +3595,7 @@ def test_sv_bdsp_swsh_and_lgpe_trade_draw_size_like_the_pokedex_trade_page(monke
 
 def test_pla_size_presets_weight_to_the_lowest_scale_of_the_class(monkeypatch):
     """Legends: Arceus keeps height and weight as two scalars: however Size is set, Weight takes
-    the lowest scale of that size class (docs/gui.md, The Pokedex trade's size)."""
+    the lowest scale of that size class, silently now that the Weight box is hidden."""
     monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
     picker = SimpleNamespace(value={"species": 25, "options": {}}, game="pla",
                              ribbons=SimpleNamespace(redraw=lambda: None))
@@ -3607,25 +3607,23 @@ def test_pla_size_presets_weight_to_the_lowest_scale_of_the_class(monkeypatch):
     monkeypatch.setattr(ft.TextField, "update", lambda self, *a, **k: None)
     options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
                    "alpha": True, "size": True, "weight": True, "held": [], "balls": [], "forms": []})
+    assert "weight" not in options.fields
     size = options.fields["size"]["size"]
-    weight = options.fields["weight"]["weight"]
     options._max("size")
     assert (options.chosen["size"], options.chosen["weight"]) == (255, 255)
-    assert (size.value, weight.value) == ("255", "255")
+    assert size.value == "255"
     options._scale("size", 213)
     assert (options.chosen["size"], options.chosen["weight"]) == (213, 196)
-    assert weight.value == "196"
     size.value = "128"
     size.on_change(SimpleNamespace(control=size))
     assert (options.chosen["size"], options.chosen["weight"]) == (128, 100)
-    assert weight.value == "100"
     options._min("size")
     assert (options.chosen["size"], options.chosen["weight"]) == (0, 0)
     options._scale("size", None)
-    assert "weight" not in options.chosen and weight.value == ""
+    assert "weight" not in options.chosen
 
 
-@pytest.mark.parametrize("game", ["za", "sv", "bdsp", "swsh", "lgpe"])
+@pytest.mark.parametrize("game", ["za", "sv", "bdsp", "swsh", "lgpe", "pla"])
 def test_random_size_pill_sits_on_the_label_line_not_with_the_classes(monkeypatch, game):
     """Random is a blue pill on Size's label line, as Friendship's Lowest and Highest are: the
     segmented row below holds only size classes, so the classes are no longer squeezed together."""
@@ -3656,6 +3654,62 @@ def test_random_size_pill_sits_on_the_label_line_not_with_the_classes(monkeypatc
     assert 0 <= options.chosen["size"] <= 255
     assert options.fields["size"]["size"].value == str(options.chosen["size"])
     assert [c.content.value for c in tier() if c.bgcolor]  # and ticks the class it landed in
+
+
+def test_pla_form_puts_friendship_after_ball_and_alpha_beside_size(monkeypatch):
+    """Legends: Arceus follows the Pokedex Trade look: Ball, then Friendship on its own row, then
+    Alpha beside Size (0-255) with its blue Random pill, then the nine classes as one full-width
+    row. The Weight box is hidden (its scalar is preset silently)."""
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    picker = SimpleNamespace(value={"species": 25, "options": {}}, game="pla",
+                             ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.control = SimpleNamespace(update=lambda: None)
+    options.head = SimpleNamespace(update=lambda: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.TextField, "update", lambda self, *a, **k: None)
+    labels, rows = {}, []
+    real_labeled, real_grid = pokemon.t.labeled_control, pokemon.t.field_grid
+
+    def labeled_control(label, control, trailing=None, **kwargs):
+        made = real_labeled(label, control, trailing=trailing, **kwargs)
+        labels[id(made)] = label
+        return made
+
+    def field_grid(controls, *args, **kwargs):
+        rows.append([labels.get(id(cell)) for cell in controls])
+        return real_grid(controls, *args, **kwargs)
+
+    monkeypatch.setattr(pokemon.t, "labeled_control", labeled_control)
+    monkeypatch.setattr(pokemon.t, "field_grid", field_grid)
+    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
+                   "alpha": True, "size": True, "weight": True, "held": [], "balls": [], "forms": []})
+    assert rows[0][-1] == "Ball"
+    assert rows[1] == ["Friendship"]
+    assert rows[2] == ["Alpha", "Size (0-255)"]
+    assert all("Weight" not in row for row in rows)
+    assert [c.content.value for c in options._za_size_tier.content.content.controls] == [
+        "XXXS", "XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"]
+
+
+def test_pla_alpha_still_writes_both_scalars_without_a_weight_box(monkeypatch):
+    """An Alpha is the largest of both scalars in Legends: Arceus even when the Weight box is hidden."""
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    picker = SimpleNamespace(value={"species": 25, "options": {}}, game="pla",
+                             ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.control = SimpleNamespace(update=lambda: None)
+    options.head = SimpleNamespace(update=lambda: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.TextField, "update", lambda self, *a, **k: None)
+    options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
+                   "alpha": True, "size": True, "weight": True, "held": [], "balls": [], "forms": []})
+    assert "weight" not in options.fields
+    yes = next(c for c in options._yes_no("alpha").content.controls if c.content.value == "Yes")
+    yes.on_click(None)
+    assert (options.chosen["size"], options.chosen["weight"]) == (255, 255)
 
 
 def test_dex_trade_random_pill_stays_off_the_size_classes_row(monkeypatch):

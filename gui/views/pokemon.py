@@ -3761,9 +3761,10 @@ class OfferOptions:
 
             second.append(t.labeled_control(tr('pokemon.dynamax_level', 'Dynamax level (0-10)'), dynamax))
 
-        # Alpha, Size, Weight and Friendship keep their own rows: Alpha first, then Size, then Weight
-
-        # beside Friendship on a desktop; a phone gives Weight and Friendship a row each.
+        # Alpha, Size, Weight and Friendship are laid out per game below: the Pokedex Trade look
+        # (Z-A, Scarlet/Violet, BDSP, Sword/Shield, Let's Go, Legends: Arceus) puts the blue Random
+        # pill on Size's label line and the size classes on their own full-width row; Legends: Arceus
+        # hides Weight (its scalar is preset silently) and puts Friendship right after Ball.
 
         alpha_cell = None
 
@@ -3801,7 +3802,7 @@ class OfferOptions:
         self._size_random_pill = None
 
         size_cell = (self._scale_cell("size",
-                                      tr('pokemon.dex_size', 'Size (0-255)') if game_key in ("za", "sv", "bdsp", "swsh", "lgpe")
+                                      tr('pokemon.dex_size', 'Size (0-255)') if game_key in ("za", "sv", "bdsp", "swsh", "lgpe", "pla")
 
                                          else tr('pokemon.size', 'Size'),
 
@@ -3809,7 +3810,12 @@ class OfferOptions:
 
                      if found.get("size") else None)
 
-        weight_cell = self._scale_cell("weight", tr('pokemon.weight', 'Weight')) if found.get("weight") else None
+        # Legends: Arceus has a separate Weight scalar, but its box is hidden: _sync_pla_weight()
+        # presets it silently from the chosen size class (docs/gui.md, The Pokedex trade's size).
+
+        weight_cell = (self._scale_cell("weight", tr('pokemon.weight', 'Weight'))
+
+                       if found.get("weight") and game_key != "pla" else None)
 
         if found["held"]:
 
@@ -3853,10 +3859,19 @@ class OfferOptions:
 
             sv_layout = game_key in ("sv", "bdsp", "swsh", "lgpe") and size_cell is not None
 
-            za_tier = getattr(self, "_za_size_tier", None) if game_key in ("za", "sv", "bdsp", "swsh", "lgpe") else None
+            pla_layout = game_key == "pla" and size_cell is not None
+
+            za_tier = getattr(self, "_za_size_tier", None) if game_key in ("za", "sv", "bdsp", "swsh", "lgpe", "pla") else None
 
             if t.compact:      # a phone's width: keep the same order as on a desktop
-                if sv_layout:
+                if pla_layout:
+                    # Legends: Arceus: Friendship, Alpha, Size (0-255) and its classes, one row each.
+                    for cell in (friendship_cell, *first_row):
+                        if cell is not None:
+                            grids.append(t.field_grid([cell], 150, max_columns=1))
+                    if za_tier is not None:
+                        grids.append(t.field_grid([za_tier], 260, max_columns=1))
+                elif sv_layout:
                                 # A phone gives Friendship, Size (0-255) and its classes a row each (SV, BDSP,
                     # Sword/Shield, Let's Go).
                     for cell in (friendship_cell, size_cell):
@@ -3879,7 +3894,16 @@ class OfferOptions:
 
                     grids.append(t.field_grid(pair_row, 260, max_columns=2))
 
-                if sv_layout:
+                if pla_layout:
+                    # Legends: Arceus: Friendship right after Ball, then Alpha beside Size (0-255)
+                    # with its blue Random pill, then the nine size classes as one full-width row.
+                    if friendship_cell is not None:
+                        grids.append(t.field_grid([friendship_cell], 150, max_columns=1))
+                    if first_row:
+                        grids.append(t.field_grid(first_row, 150, max_columns=2))
+                    if za_tier is not None:
+                        grids.append(t.field_grid([za_tier], 260, max_columns=1))
+                elif sv_layout:
                     # The Pokedex Trade page's look without an Alpha (Scarlet/Violet, BDSP, Sword/Shield,
                     # Let's Go): Friendship and Size (0-255) share one row, over the size classes as one
                     # full-width row.
@@ -4392,11 +4416,11 @@ class OfferOptions:
 
         locked scale (a legendary's 128) shows the value and takes no edit. Z-A's, Scarlet/Violet's,
 
-        BDSP's, Sword/Shield's and Let's Go's Size keep the blue Random pill on the label line, as
+        BDSP's, Sword/Shield's, Let's Go's and Legends: Arceus' Size keep the blue Random pill on the
 
-        Friendship's Lowest and Highest do, and draw the size classes as a segmented row of their own:
+        label line, as Friendship's Lowest and Highest do, and draw the size classes as a segmented
 
-        a Random capsule inside that row squeezes the classes on one line."""
+        row of their own: a Random capsule inside that row squeezes the classes on one line."""
 
         box = self._number(key, 255, hint="0-255")
 
@@ -4405,7 +4429,7 @@ class OfferOptions:
         if key == "weight":
             self._sync_pla_weight()   # a size already chosen (or locked) presets PA8's weight scalar
 
-        za_size = key == "size" and getattr(self.picker, "game", "") in ("za", "sv", "bdsp", "swsh", "lgpe")
+        za_size = key == "size" and getattr(self.picker, "game", "") in ("za", "sv", "bdsp", "swsh", "lgpe", "pla")
 
         if za_size:
 
@@ -4476,15 +4500,15 @@ class OfferOptions:
 
     def _za_size_tier_row(self, locked: bool) -> ft.Control:
 
-        """Z-A's, Scarlet/Violet's, BDSP's, Sword/Shield's and Let's Go's Size classes as one segmented
+        """The Size classes as one segmented row, the way the Pokedex Trade page draws them: Z-A's
 
-        row, the way the Pokedex Trade page draws them: Z-A's five (XS ... XL) or Scarlet/Violet's nine
+        five (XS ... XL) or Scarlet/Violet's nine (XXXS ... XXXL, shared by BDSP, Sword/Shield,
 
-        (XXXS ... XXXL), from PKHeX's official thresholds. Each class fills the middle of its
+        Let's Go and Legends: Arceus), from PKHeX's official thresholds. Each class fills the middle
 
-        band; Random is the blue pill on the Size label line, not a capsule in this row. The row
+        of its band; Random is the blue pill on the Size label line, not a capsule in this row. The
 
-        takes no press while a legendary is fixed at 128 or an Alpha forces 255."""
+        row takes no press while a legendary is fixed at 128 or an Alpha forces 255."""
 
         slot = ft.Container(expand=True)
 
@@ -4629,27 +4653,29 @@ class OfferOptions:
     def _sync_pla_weight(self) -> None:
         """Legends: Arceus keeps height and weight as separate scalars: setting Size presets the
         lowest scale of that size class into Weight too, so the build meets the chosen class
-        without maxing either (docs/gui.md, The Pokedex trade's size)."""
+        without maxing either (docs/gui.md, The Pokedex trade's size). The Weight box is hidden in
+        the builder, so the preset applies to the build silently."""
         if getattr(self.picker, "game", "") != "pla":
             return
         box = (self.fields.get("weight") or {}).get("weight")
-        if box is None:
-            return
         size = self.chosen.get("size")
         if size is None:
             self.chosen.pop("weight", None)
-            box.value = ""
-            box.hint_text = tr('pokemon.random_pill', 'Random')
+            if box is not None:
+                box.value = ""
+                box.hint_text = tr('pokemon.random_pill', 'Random')
         else:
             floor = size_floor("pla", int(size))
             self.chosen["weight"] = floor
-            box.value = str(floor)
-            box.hint_text = "0-255"
-        t.mark_invalid(box, False)
-        try:
-            box.update()
-        except (RuntimeError, AttributeError):
-            pass
+            if box is not None:
+                box.value = str(floor)
+                box.hint_text = "0-255"
+        if box is not None:
+            t.mark_invalid(box, False)
+            try:
+                box.update()
+            except (RuntimeError, AttributeError):
+                pass
 
     def _scale(self, key: str, value) -> None:
 
@@ -5254,7 +5280,9 @@ class OfferOptions:
 
                 for field in ("size", "weight"):
 
-                    if field == "weight" and not (self.fields.get("weight")):
+                    # Legends: Arceus hides the Weight box but still needs its scalar at 255 for an Alpha.
+
+                    if field == "weight" and not (self.fields.get("weight")) and getattr(self.picker, "game", "") != "pla":
 
                         continue
 
