@@ -27,10 +27,12 @@ the hosts turn off `allow_illegal` themselves, so Settings' "allow non-legal" ca
 
 **Not native**: Let's Go's GO Park records carry `version=GO` (a transfer from Pokemon GO) and are
 excluded, so Melmetal's GO-only shiny is not offered. Z-A's fallback that `move`s a copy from SV or
-SWSH when PKHeX has no Z-A encounter (Scatterbug, Zygarde, Milotic, ...) is never built shiny. A
-form whose only shiny comes from an older game (Vivillon patterns, Pikachu caps, Arceus' plates,
-Wormadam's cloaks, ...) has no native shiny encounter and lands in `none`. Plain (non-shiny)
-builds are unrestricted because their legality does not depend on where a shiny was released.
+SWSH when no Z-A encounter can build the species (Scatterbug, Zygarde, Milotic, ...) is never
+built shiny. Milotic's `encounters()` does list two native Feebas encounters, Standard and
+Hyperspace, but no `make` can land on either. A form whose only shiny comes from an older game
+(SV's Vivillon patterns, Pikachu caps, Arceus' plates, Wormadam's cloaks, ...) has no native
+shiny encounter and lands in `none`. Plain (non-shiny) builds are unrestricted because their
+legality does not depend on where a shiny was released.
 
 ## Census (PKHeX 26.12.2, the game's own multi-form targets)
 
@@ -49,13 +51,25 @@ on. `gift` targets are the only ones that may use a card.
 
 ## Z-A
 
-`gift` (3): 716:0 Xerneas, 717:0 Yveltal, 721:0 Volcanion.
+`gift` (3): 716:0 Xerneas, 717:0 Yveltal, 721:0 Volcanion. These are this generation's own WA9
+cards: Shiny Xerneas (1613) and Shiny Yveltal (1614), two recent distributions, and the HOME Gift
+(9034) for the Mythical Volcanion. Every other native shiny comes from Z-A's own encounters,
+including `Wild Encounter Hyperspace` in Hyperspace Lumiose: those are `version=ZA`, so most
+ordinary species get a shiny caught in the game rather than a card or a transfer.
 
-`none` (86): 664:0-19 Scatterbug, 665:0-19 Spewpa, 666:0-19 Vivillon (the listed patterns),
-670:5 Floette, 658:1 Greninja, 718:0-4 Zygarde, 719:0 Diancie, 150:0 Mewtwo, 999:1 Gimmighoul,
-485:0 Heatran, 647:0-1 Keldeo, 648:0-1 Meloetta, 649:0-4 Genesect, 720:0-1 Hoopa, 802:0
-Marshadow, 808:0 Meltan, 809:0 Melmetal, 491:0 Darkrai, 382:0 Kyogre, 383:0 Groudon, 384:0
-Rayquaza, 801:0-1 Magearna, 807:0 Zeraora.
+`none` (86): 664/665/666 forms 0-3, 5, 7-19 (Scatterbug, Spewpa, Vivillon), 670:5 Floette,
+658:1 Greninja, 718:0-4 Zygarde, 719:0 Diancie, 150:0 Mewtwo, 999:1 Gimmighoul, 485:0 Heatran,
+647:0-1 Keldeo, 648:0-1 Meloetta, 649:0-4 Genesect, 720:0-1 Hoopa, 802:0 Marshadow, 808:0
+Meltan, 809:0 Melmetal, 491:0 Darkrai, 382:0 Kyogre, 383:0 Groudon, 384:0 Rayquaza,
+801:0-1 Magearna, 807:0 Zeraora.
+
+Vivillon, Scatterbug and Spewpa: only forms 4 (Hyperspace Lumiose) and 6 (the ordinary wild
+areas) have a native shiny encounter and are `wild`. Form 8 is the Lumiose Museum's single
+`Gift Encounter` (the Ocean pattern) and form 19 the Poke Ball pattern's WA9 card; the other
+16 patterns come from the non-shiny `Spewpa Gift` cards. All 18 are `none`. 718:0-4 Zygarde has
+only non-shiny static encounters, and every Legendary or Mythical whose only shiny would be an
+older-game transfer is `none` as well: `shiny_rounds("none", True)` never tries a shiny build, so
+Prefer shiny hands over a plain legal Pokemon rather than one transferred in.
 
 ## Sword/Shield
 
