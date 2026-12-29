@@ -589,6 +589,8 @@ class PokemonPicker:
 
         chosen.pop("encounter", None)       # a form has its own encounters, abilities and types
 
+        self._forget_result()
+
         self.show_sprite()
 
         self.options._label()
@@ -635,6 +637,24 @@ class PokemonPicker:
 
 
 
+    def _forget_result(self) -> None:
+
+        """A changed species or form leaves the last built record behind: drop its card and file so the
+        trade cannot send a Pokemon of the old form under the new selection."""
+
+        had = bool(self.value.get("file"))
+
+        for key in ("file", "summary", "legal", "encounter", "moves", "place", "report",
+                    "home_tracker", "ribbon_names", "ribbons_left_off", "note"):
+
+            self.value.pop(key, None)
+
+        if had:
+
+            self._show_result()
+
+            self.on_change(dict(self.value))
+
     def _pick(self, e) -> None:
 
         self.value["species"] = int(e.control.value)
@@ -644,6 +664,8 @@ class PokemonPicker:
         for key in ("form", "moves", "encounter", "sweet"):
 
             self.options.chosen.pop(key, None)
+
+        self._forget_result()
 
         self.options._default_friendship()
 

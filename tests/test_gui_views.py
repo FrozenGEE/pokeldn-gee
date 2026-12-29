@@ -1295,6 +1295,28 @@ def test_trade_preview_keeps_the_selected_form_when_shiny_changes_and_resets_on_
     assert shown == [(25, False, 9), (25, True, 9), (25, True, 0)]
 
 
+def test_switching_species_or_form_drops_the_stale_built_record(monkeypatch):
+    monkeypatch.setattr(ft.BaseControl, "update", lambda self: None)
+    saved = []
+    picker = pokemon.PokemonPicker.__new__(pokemon.PokemonPicker)
+    picker.value = {"species": 146, "file": "old-moltres.pk8", "summary": "Pressure", "legal": True,
+                    "options": {"form": 0}}
+    picker.on_change = saved.append
+    picker.on_duplicate = None
+    picker.clear_button = picker.export_button = picker.duplicate_button = SimpleNamespace(visible=False)
+    picker.ribbons = SimpleNamespace(refresh=lambda: None)
+    picker.result = SimpleNamespace(content="stale", update=lambda: None)
+    picker.control = SimpleNamespace(update=lambda: None)
+    picker.sprite = SimpleNamespace(show=lambda *a, **k: None)
+    picker.options = OfferOptions(picker)
+    picker.load_variants = lambda: None
+    picker._form(SimpleNamespace(control=SimpleNamespace(value="1")))
+    assert picker.options.chosen["form"] == 1
+    assert "file" not in picker.value and "summary" not in picker.value
+    assert picker.result.content is None
+    assert saved and "file" not in saved[-1]
+
+
 def test_gift_form_replies_cannot_change_another_editor_or_a_newer_request(monkeypatch):
     from gui.views import gifts as view_module
     from pokeldn.swsh import gift_builder
