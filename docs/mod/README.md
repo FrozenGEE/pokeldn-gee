@@ -127,7 +127,7 @@ recipe for comparing against the next release.
   `pokeldn-android.zip`. Each platform takes its own asset from the same manifest.
 - **Release channels and upload names**: a file uploaded to the 123 cloud drive (123网盘) names its
   platform, architecture, version and fork suffix: `pokeldn-<platform>-<arch>-<version>-gee.<ext>`,
-  e.g. `pokeldn-windows-x64-0.83.0-gee.zip` or `pokeldn-android-arm64-0.83.0-gee.xapk`. A build that
+  e.g. `pokeldn-windows-x64-0.83.0-gee.zip` or `pokeldn-android-arm64-0.83.0-gee.apk`. A build that
   is not final adds the three characters `测试版` to the name
   (`pokeldn-windows-x64-0.83.0-gee-测试版.zip`). OpenList is the **formal release channel**: the
   `latest.json`, `SHA256SUMS` and GitHub-release-style asset names above carry no `测试版` marker,
