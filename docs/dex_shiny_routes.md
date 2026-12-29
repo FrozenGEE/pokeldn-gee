@@ -34,6 +34,37 @@ Hyperspace, but no `make` can land on either. A form whose only shiny comes from
 shiny encounter and lands in `none`. Plain (non-shiny) builds are unrestricted because their
 legality does not depend on where a shiny was released.
 
+## The HOME gift caveat
+
+A `gift` route is a real distribution of that generation and counts as obtainable in that game, so
+Z-A's HOME Gift (9034) for Volcanion (721:0) stays in the list, as do the equivalent cards of the
+other games. Some of those cards are PKHeX's **HOME Simulated** gifts (card ids 9000 and up,
+`home_tracker=empty`): the console creates the Pokemon instead of HOME, so the record carries no
+HOME tracker (the "后码"). PKHeX reports `Invalid: Pokémon HOME Transfer Tracker is missing.` on
+such a build, yet `legal=True`, because the helper judges it with a tracked copy (`MendGift`,
+`ValidWithTracker`) and Pokemon HOME currently accepts it. It is therefore **not fully legal** in
+the strict sense. Each host's second `check_bytes` passes on `legal`, so Prefer shiny does hand these
+cards over; a `made` tracker cannot repair them either, since HOME 3.1.0+ refuses a tracker it did
+not issue (error 10015, [The HOME tracker setting](gui.md#the-home-tracker-setting)).
+
+| Game | `gift` cards without a HOME tracker |
+| --- | --- |
+| Z-A | 9034 Volcanion (721:0) |
+| Sword/Shield | 9029 Keldeo (647), 9011 Zeraora (807:0) |
+| Brilliant Diamond/Shining Pearl | 9026 Manaphy (490:0) |
+| Legends: Arceus | 9027 Enamorus (905:0) |
+| Scarlet/Violet | 9024 Meloetta (648:0) |
+
+Let's Go's 9028 Meltan is a HOME gift too, but that game is the exception: its records keep no
+tracker and it is received as `GO Encounter (GO)`, so it is not in the table -- and
+`shiny_encounter_ok` refuses that GO record for a `gift` route, so Prefer shiny falls back to a
+plain Meltan there. The other `gift` cards -- Z-A's Shiny Xerneas/Yveltal (1613/1614),
+Scarlet/Violet's Shiny Koraidon/Miraidon (1540)
+and the four treasures of ruin (1542-1548), Sword/Shield's Shiny Zacian/Zamazenta/Eternatus
+(1639/1640/1643), the Galarian birds and Celebi -- are ordinary Mystery Gifts and miss no tracker.
+The remaining HOME Simulated cards are shiny `never` or `random`, so they are not an always-shiny
+`gift` route.
+
 ## Census (PKHeX 26.12.2, the game's own multi-form targets)
 
 | Game | Targets | `wild` | `gift` | `none` |

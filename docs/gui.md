@@ -427,7 +427,9 @@ can, and no shiny at all for a species or form whose shiny has no released nativ
 shiny is legal it falls back to a plain legal Pokemon. GO Park records, older-game transfers and
 Z-A's transferred fallback never supply a shiny; the per-game lists are in
 [dex_shiny_routes.md](dex_shiny_routes.md) (`pokeldn/app/dex_versions.py`,
-`tests/test_dex_versions.py`).
+`tests/test_dex_versions.py`). The always-shiny cards that came through HOME carry no HOME tracker,
+so PKHeX flags them as technically incomplete even though the exchange and Pokemon HOME accept
+them: [the HOME gift caveat](dex_shiny_routes.md#the-home-gift-caveat) names every such card.
 
 
 
