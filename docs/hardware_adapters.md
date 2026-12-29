@@ -23,20 +23,23 @@ ldnd runs the adapter's Linux driver inside the Linux kernel library and lends p
 sockets over the named pipe `\\.\pipe\ldnd`, so the bundled LDN library scans, joins and hosts
 through it as it does on a Linux card. Switch keys still come from pokeldn's Settings.
 
-In the app, open **Plugins** and pick **USB Wi-Fi adapter (Windows)** under **Radio**. Its card
-walks through the setup:
+ldnd.exe 0.0.5, the matching linux-firmware files (Realtek/MediaTek/Atheros USB Wi-Fi) and
+[Zadig 2.9](https://zadig.akeo.ie/) are bundled in the app under `ldnd/`, so there is nothing to
+download. In the app, open **Plugins** and pick **USB Wi-Fi adapter (Windows)** under **Radio**.
+Its card walks through the only setup left:
 
-1. Download ldnd.exe, [Zadig](https://zadig.akeo.ie/) and a
-   [linux-firmware](https://gitlab.com/kernel-firmware/linux-firmware/-/tags) release. Put ldnd.exe in
-   the `ldnd` folder of pokeldn's data folder (`%APPDATA%\pokeldn\ldnd`; **Open the ldnd folder**
-   opens it) and unzip linux-firmware there. Updates never touch that folder. Any other place works:
-   choose ldnd.exe and the firmware folder on the card instead.
-2. In Zadig, choose **Options, List All Devices**, pick the adapter and **Replace Driver** with WinUSB,
-   then replug the adapter. Windows then has no Wi-Fi from that adapter until its original driver is
-   restored in Device Manager.
-3. Pick the adapter on the card. pokeldn lists the USB devices on WinUSB, and network adapters
+1. Click **Open Zadig (install WinUSB)** to launch the bundled Zadig. Choose **Options, List All
+   Devices**, pick the adapter and **Replace Driver** with WinUSB, then replug the adapter. Windows
+   then has no Wi-Fi from that adapter until its original driver is restored in Device Manager.
+2. Pick the adapter on the card. pokeldn lists the USB devices on WinUSB, and network adapters
    still on their Windows driver (marked as such); its USB ID (`VID:PID`, as Zadig shows it) can also
    be typed.
+
+A newer ldnd.exe or full linux-firmware release can be placed in the `ldnd` folder of pokeldn's
+data folder (portable builds: `data/ldnd` beside `pokeldn.exe`; otherwise
+`%APPDATA%\pokeldn\ldnd`), which an update never touches. Any other place works: choose ldnd.exe
+and the firmware folder on the card instead. Both fields show **Built in** when the bundled files
+are used.
 
 With **Start ldnd.exe for me when a session needs it** on, pressing Start on a session starts
 `ldnd.exe --usb VID:PID --firmware DIR` when its pipe is not open, and the session waits up to 30

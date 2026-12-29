@@ -1,11 +1,12 @@
-"""The Plugins page's USB Wi-Fi adapter card: ldnd.exe 0.0.5, set up here and started by pokeldn.
+"""The Plugins page's USB Wi-Fi adapter card: ldnd.exe 0.0.5, bundled and started by pokeldn.
 
-The player downloads ldnd.exe, Zadig and linux-firmware, gives the adapter Zadig's WinUSB driver, and puts ldnd.exe
-and the unpacked firmware in the ``ldnd`` folder of pokeldn's data folder, where pokeldn finds them; any path can be
-chosen instead. A session on the adapter starts ldnd.exe when its pipe is not open (gui/views/games.py,
-App.start_ldnd; pokeldn/ldn/ldnd_daemon.py).
+ldnd.exe, the matching linux-firmware files and Zadig ship inside the app, so the only setup left is giving the
+adapter Zadig's WinUSB driver once. A data folder's ``ldnd`` folder or a path chosen here can override the bundled
+files. A session on the adapter starts ldnd.exe when its pipe is not open (gui/views/games.py, App.start_ldnd;
+pokeldn/ldn/ldnd_daemon.py).
 """
 from pokeldn.app.i18n import t as tr
+import subprocess
 import threading
 from pathlib import Path
 
@@ -64,24 +65,24 @@ class LdndRadio:
         if self.devices is None and not self.looking:
             self._look()
         label, color, icon = self._state(setup)
+        zadig = ld.find_zadig()
         rows: list[ft.Control] = [
-            t.text(tr('ldnd.intro', 'Trade and host through a USB Wi-Fi adapter instead of an ESP32 board. pokeldn '
-                      'starts ldnd.exe for you when a session needs it; you download three things once.'), 12, t.MUTED),
+            t.text(tr('ldnd.intro_bundled', 'Trade and host through a USB Wi-Fi adapter instead of an ESP32 board. '
+                      'ldnd.exe 0.0.5, linux-firmware and Zadig are built in: install WinUSB once, then pokeldn '
+                      'starts ldnd.exe for you when a session needs it.'), 12, t.MUTED),
             ft.Row([
-                t.secondary_button(tr('ldnd.get_ldnd', 'ldnd.exe 0.0.5'), lambda e: self._open(ld.LDND_URL), "download"),
-                t.secondary_button(tr('ldnd.get_zadig', 'Zadig'), lambda e: self._open(ld.ZADIG_URL), "download"),
-                t.secondary_button(tr('ldnd.get_firmware', 'linux-firmware'), lambda e: self._open(ld.FIRMWARE_URL), "download"),
+                (t.secondary_button(tr('ldnd.open_zadig', 'Open Zadig (install WinUSB)'),
+                                    lambda e: self._open_zadig(zadig), "download") if zadig else
+                 t.secondary_button(tr('ldnd.get_zadig', 'Zadig'), lambda e: self._open(ld.ZADIG_URL), "download")),
+                t.secondary_button(tr('ldnd.open_folder', 'Open the ldnd folder'),
+                                   lambda e: open_folder(str(ld.folder())), "folder"),
             ], spacing=8, wrap=True),
             t.step_list([
-                tr('ldnd.step_folder', 'Put ldnd.exe in the ldnd folder, and unzip linux-firmware there so it holds a '
-                   'linux-firmware-... folder. Updates never touch it. Anywhere else works too: choose the paths below.'),
                 tr('ldnd.step_zadig', 'In Zadig, choose Options, List All Devices, pick the adapter (unplug it to see which '
                    'entry goes), then Replace Driver with WinUSB and replug the adapter. Windows cannot use it for Wi-Fi '
                    'again until you restore its driver in Device Manager.'),
                 tr('ldnd.step_adapter', 'Pick the adapter below, then Start, or just start a session.'),
             ]),
-            ft.Row([t.secondary_button(tr('ldnd.open_folder', 'Open the ldnd folder'),
-                                       lambda e: open_folder(str(ld.folder())), "folder")], spacing=8),
         ]
         packed = ld.packed_firmware() if setup.firmware is None else None
         if packed is not None:
@@ -131,7 +132,9 @@ class LdndRadio:
         field = t.field(label, str(value) if value else "", hint=tr('ldnd.in_folder_hint', 'in the ldnd folder'),
                         mono=True, expand=True, on_blur=lambda e, k=key: self._typed_path(k, e),
                         on_submit=lambda e, k=key: self._typed_path(k, e))
-        hint = (tr('ldnd.found_in_folder', 'Found in the ldnd folder') if found else
+        bundled = value is not None and value.parent == ld.bundled()
+        hint = (tr('ldnd.bundled', 'Built in') if bundled else
+                tr('ldnd.found_in_folder', 'Found in the ldnd folder') if found else
                 tr('ldnd.chosen', 'Chosen') if chosen else "")
         return ft.Column([
             ft.Row([field, t.secondary_button(tr('ldnd.choose', 'Choose...'), pick, "folder")],
@@ -180,6 +183,17 @@ class LdndRadio:
 
     def _open(self, url: str) -> None:
         self.app.page.run_task(self.app.open_url, url)
+
+    def _open_zadig(self, path: Path | None) -> None:
+        path = path or ld.find_zadig()
+        if path is None:
+            self._open(ld.ZADIG_URL)
+            return
+        try:
+            subprocess.Popen([str(path)], cwd=str(path.parent))
+        except OSError as error:
+            self._say(tr('ldnd.could_not_open_zadig', 'Could not open Zadig: {error}', error=error), t.RED)
+            self.view.render(update=True)
 
     def _say(self, text: str, color: str = t.BLUE) -> None:
         self.message, self.message_color = text, color

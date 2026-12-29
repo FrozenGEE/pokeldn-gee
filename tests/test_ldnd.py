@@ -383,6 +383,7 @@ def _app(tmp_path, monkeypatch, **chosen):
     monkeypatch.setattr(ldnd_daemon, "usb_devices", lambda: [
         ldnd_daemon.UsbDevice("0BDA:B812", "Realtek 8812BU", "WinUSB", False)])
     monkeypatch.setattr(ldnd_daemon, "folder", lambda: tmp_path / "ldnd")
+    monkeypatch.setattr(ldnd_daemon, "bundled", lambda: tmp_path / "bundled")
     monkeypatch.setattr(radios.sys, "platform", "win32")
     s = settings.Settings(radio="ldnd", **chosen)
     return SimpleNamespace(settings=s, navigate=lambda *a, **k: None, ui=lambda f: f(), plugin_updates={},
@@ -399,10 +400,28 @@ def test_the_plugins_page_walks_through_the_adapter_setup(tmp_path, monkeypatch)
     _wait_for_lookup()
     texts = _texts(page.column)
     assert "USB Wi-Fi adapter" in texts and "Not set up" in texts
-    assert "ldnd.exe 0.0.5" in texts and "Zadig" in texts and "linux-firmware" in texts
     assert any(t.startswith("No ldnd.exe yet") for t in texts)
     assert app.settings.ldnd_usb == "0BDA:B812"      # the one adapter on WinUSB is picked for the player
     assert app.ldnd_listeners                         # ldnd's output re-renders the card
+
+
+def test_the_plugins_page_is_ready_out_of_the_box_with_bundled_ldnd(tmp_path, monkeypatch):
+    from gui.views import plugins as view
+    bundled = tmp_path / "bundled"
+    bundled.mkdir()
+    (bundled / "ldnd.exe").write_bytes(b"MZ")
+    (bundled / "Zadig.exe").write_bytes(b"MZ")
+    fw = bundled / "linux-firmware-20261224"
+    fw.mkdir()
+    (fw / "WHENCE").write_text("")
+    app = _app(tmp_path, monkeypatch, ldnd_usb="0BDA:B812")
+    monkeypatch.setattr(ldnd_daemon, "bundled", lambda: bundled)
+    page = view.PluginsView(app)
+    _wait_for_lookup()
+    texts = _texts(page.column)
+    assert "USB Wi-Fi adapter" in texts and "Ready to start" in texts
+    assert "Open Zadig (install WinUSB)" in texts and "Built in" in texts
+    assert not any(t.startswith("No ldnd.exe") or t.startswith("No linux-firmware") for t in texts)
 
 
 def test_the_checklist_says_start_opens_ldnd_once_it_is_set_up(tmp_path, monkeypatch):
@@ -488,3 +507,22 @@ def test_stopping_while_starting_does_not_overwrite_stopped_message(tmp_path, mo
         if thread.name == "ldnd-wait":
             thread.join(5)
     assert stop_called and page.ldnd.message == "Stopped ldnd.exe."
+
+
+def test_setup_falls_back_to_the_bundled_ldnd_and_firmware(tmp_path, monkeypatch):
+    bundled = tmp_path / "bundled"
+    bundled.mkdir()
+    (bundled / "ldnd.exe").write_bytes(b"MZ")
+    (bundled / "Zadig.exe").write_bytes(b"MZ")
+    fw = bundled / "linux-firmware-20261224"
+    fw.mkdir(parents=True)
+    (fw / "WHENCE").write_text("")
+    monkeypatch.setattr(ldnd_daemon, "bundled", lambda: bundled)
+    data = tmp_path / "data"
+    monkeypatch.setattr(ldnd_daemon, "folder", lambda: data)
+    chosen = SimpleNamespace(ldnd_exe="", ldnd_firmware="", ldnd_usb="0bda:b812")
+    setup = ldnd_daemon.Setup.of(chosen)
+    assert setup.exe == bundled / "ldnd.exe"
+    assert setup.firmware == fw
+    assert setup.problems() == []
+    assert ldnd_daemon.find_zadig() == bundled / "Zadig.exe"

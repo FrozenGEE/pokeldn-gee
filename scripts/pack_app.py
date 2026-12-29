@@ -60,7 +60,8 @@ def runtime_files() -> list[str]:
     # .gitignore hides the folder, so it is tracked here with `git add -f`.
     folders = ("bin/", "pokeldn/", "pokeldn_mod/", "vendor/LDN/ldn/", "docs/", "gui/assets/")
     return [name for name in tracked if (name.startswith(folders) or name in
-            ("config/host.toml", "gui/guide.md", "LICENSE", "vendor/LDN/LICENSE")) and (ROOT / name).is_file()]
+            ("config/host.toml", "gui/guide.md", "LICENSE", "vendor/LDN/LICENSE")
+            or name.startswith("assets/ldnd/")) and (ROOT / name).is_file()]
 
 
 def platform_excludes():
@@ -205,6 +206,7 @@ def main() -> int:
         data = [(stage / name, name) for name in
                 ("bin", "pokeldn", "pokeldn_mod", "vendor/LDN/ldn", "docs", "config", "gui/assets")]
         data += [(stage / "gui/guide.md", "gui"), (executable, "services/pkhex/dist")]
+        data += [(ROOT / "assets/ldnd", "ldnd")]      # ldnd.exe, Zadig and linux-firmware for USB Wi-Fi adapters
         data += [(stage / "LICENSE", "."), (stage / "vendor/LDN/LICENSE", "vendor/LDN")]
         data += [(path, "gui/firmware") for path in firmware]
         # scripts/build_unicorn.py's ARM-only library, not the wheel's; unicorn looks in its own lib/.

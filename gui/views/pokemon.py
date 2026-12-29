@@ -645,7 +645,7 @@ class PokemonPicker:
         had = bool(self.value.get("file"))
 
         for key in ("file", "summary", "legal", "encounter", "moves", "place", "report",
-                    "home_tracker", "ribbon_names", "ribbons_left_off", "note"):
+                    "home_tracker", "ribbon_names", "ribbons_left_off", "note", "size_note"):
 
             self.value.pop(key, None)
 
@@ -1244,6 +1244,7 @@ class PokemonPicker:
 
                 refused = None
                 dropped_ball = False
+                size_dropped = False
 
                 if info is None:
 
@@ -1262,6 +1263,7 @@ class PokemonPicker:
                         had_ball = options.get("ball") is not None
                         retry = dict(options)
                         retried = False
+                        dropped_size = False
                         if had_ball:
                             # A ball left over from another encounter (for example a gift card)
                             # is not a choice for the new one. Retry with its default ball.
@@ -1273,6 +1275,14 @@ class PokemonPicker:
                             # Its original-trainer friendship is fixed; the field is the handler's.
                             retry["handling_friendship"] = retry.pop("friendship")
                             retried = True
+                        if options.get("size") is not None and "PID" in str(exc):
+                            # A scripted encounter keeps its PID, encryption constant, IVs and sizes
+                            # together (Crown Tundra's Galarian birds): writing any scale onto it makes
+                            # PKHeX report an Encounter Type PID mismatch. Leave the scale to the encounter.
+                            dropped_size = True
+                            retry.pop("size", None)
+                            retry.pop("weight", None)
+                            retried = True
                         if retried:
                             try:
                                 info = SERVICE.make(self.game, self.value["species"], self.owner(),
@@ -1283,6 +1293,7 @@ class PokemonPicker:
                                 refused = None
                                 options = retry
                                 dropped_ball = had_ball and "ball" not in retry
+                                size_dropped = dropped_size
                             except Exception as again:
                                 refused, info = again, None
 
@@ -1363,6 +1374,14 @@ class PokemonPicker:
                                   ribbon_names=worn_names(self.game, info["file"]),
 
                                   ribbons_left_off=[self.ribbons.name(r) for r in dropped])
+
+                if size_dropped:
+                    self.value["size_note"] = tr('pokemon.size_fixed_by_encounter',
+                                                 'This encounter fixes its size: the size choice was left off '
+                                                 'so the Pokemon stays legal.')
+                    self.options.chosen.pop("size", None)
+                else:
+                    self.value.pop("size_note", None)
 
                 self.value.pop("source", None)    # built for the player: nobody else's trainer to replace
 
@@ -1650,7 +1669,7 @@ class PokemonPicker:
 
         for key in ("file", "summary", "legal", "encounter", "place", "moves", "report", "home_tracker", "gender",
 
-                    "ribbon_names", "ribbons_left_off"):
+                    "ribbon_names", "ribbons_left_off", "size_note"):
 
             self.value.pop(key, None)
 
@@ -1836,6 +1855,10 @@ class PokemonPicker:
         if self.value.get("report"):
 
             lines.append(t.text(self.value["report"], 12, t.RED, selectable=True))
+
+        if self.value.get("size_note"):
+
+            lines.append(t.text(self.value["size_note"], 12, t.AMBER))
 
         if self.value.get("note") and self.value.get("source"):
 
@@ -2152,7 +2175,7 @@ class OfferQueue:
 
             for key in ("file", "summary", "legal", "encounter", "place", "moves", "report", "home_tracker", "gender",
 
-                    "ribbon_names", "ribbons_left_off"):
+                    "ribbon_names", "ribbons_left_off", "size_note"):
 
                 value.pop(key, None)
 

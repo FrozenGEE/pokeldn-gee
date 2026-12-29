@@ -15,8 +15,9 @@
 !/.github/
 # ESP32 radio firmware sources; the ESP-IDF build output stays local.
 !/firmware/
-# The desktop app.
+# The desktop app and the bundled Windows USB Wi-Fi adapter (ldnd.exe, Zadig, linux-firmware).
 !/gui/
+!/assets/
 !/services/
 # Example plugins for authors (docs/plugins.md); not bundled into the app.
 !/examples/

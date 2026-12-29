@@ -82,6 +82,9 @@ def check() -> None:
     assert not (root / "scratchpad").exists()
     assert (root / "LICENSE").is_file()
     assert (root / "vendor/LDN/LICENSE").is_file()
+    assert (root / "ldnd/ldnd.exe").is_file()
+    assert (root / "ldnd/Zadig.exe").is_file()
+    assert (root / "ldnd/linux-firmware-20261224/WHENCE").is_file()
     from pokeldn.frlg.rom import custom_code
     # mov r0, #1; bx lr: Check offline runs it under the bundled Unicorn.
     assert custom_code.check(bytes.fromhex("0100a0e31eff2fe1")).frames == 1

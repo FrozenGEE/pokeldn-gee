@@ -5,9 +5,11 @@ unpacked linux-firmware release, and the pipe (``\\\\.\\pipe\\ldnd`` when left o
 and makes the pipe only after that, so the pipe being there means ldnd is ready; a bad id or firmware ends it
 before any pipe appears.
 
-The player puts ldnd.exe and the unpacked firmware in the ``ldnd`` folder of pokeldn's data folder, which an
-update never touches; pokeldn finds them there. Paths chosen on the Plugins page win over that folder. The
-adapter itself needs Zadig's WinUSB driver first, which ``usb_devices`` can tell from the registry.
+ldnd.exe 0.0.5, the matching linux-firmware files and Zadig are bundled under the app's ``ldnd`` folder, so a
+fresh install needs no downloads: the Plugins page can open the bundled Zadig to install WinUSB once. The
+``ldnd`` folder of pokeldn's data folder (which an update never touches) wins when it holds a newer ldnd.exe or
+firmware; paths chosen on the Plugins page win over both. ``usb_devices`` tells from the registry whether the
+adapter still needs Zadig's WinUSB driver.
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ from pokeldn.ldn.ldnd import DEFAULT_PIPE, pipe_exists
 from pokeldn.windowless import NO_WINDOW
 
 EXE = "ldnd.exe"
+ZADIG_EXE = "Zadig.exe"
 FIRMWARE_GLOB = "linux-firmware*"
 FIRMWARE_MARK = "WHENCE"                 # every linux-firmware release has it at its root
 USB_ID = re.compile(r"^([0-9A-Fa-f]{4}):([0-9A-Fa-f]{4})$")
@@ -58,15 +61,32 @@ def folder() -> Path:
     return DATA / "ldnd"
 
 
-def find_exe(where: Path | None = None) -> Path | None:
-    """ldnd.exe in the folder (or a renamed copy such as ``ldnd (1).exe``); None when there is none."""
-    where = folder() if where is None else where
-    if (where / EXE).is_file():
-        return where / EXE
+def bundled() -> Path:
+    """The bundled ``ldnd`` folder inside the app (or the checkout's assets/ldnd from source)."""
+    from pokeldn.app.paths import ROOT
+    return Path(ROOT) / "ldnd"
+
+
+def _in(where: Path, name: str, glob: str) -> Path | None:
+    if (where / name).is_file():
+        return where / name
     try:
-        return next(iter(sorted(p for p in where.glob("ldnd*.exe") if p.is_file())), None)
+        return next(iter(sorted(p for p in where.glob(glob) if p.is_file())), None)
     except OSError:
         return None
+
+
+def find_exe(where: Path | None = None) -> Path | None:
+    """ldnd.exe (or a renamed copy such as ``ldnd (1).exe``) in the data folder, else the bundled one."""
+    where = folder() if where is None else where
+    if found := _in(where, EXE, "ldnd*.exe"):
+        return found
+    return _in(bundled(), EXE, "ldnd*.exe") if where == folder() else None
+
+
+def find_zadig() -> Path | None:
+    """The bundled Zadig.exe, or one placed in the data folder's ldnd folder."""
+    return _in(folder(), ZADIG_EXE, "zadig*.exe") or _in(bundled(), ZADIG_EXE, "zadig*.exe")
 
 
 def firmware_root(path: Path) -> Path:
@@ -81,12 +101,18 @@ def firmware_root(path: Path) -> Path:
 
 
 def find_firmware(where: Path | None = None) -> Path | None:
-    """The newest unpacked ``linux-firmware*`` folder in the folder; None when there is none."""
+    """The newest unpacked ``linux-firmware*`` folder in the data folder, else the bundled one."""
     where = folder() if where is None else where
     try:
         found = sorted((p for p in where.glob(FIRMWARE_GLOB) if p.is_dir()), key=lambda p: p.name, reverse=True)
     except OSError:
-        return None
+        found = []
+    if not found and where == folder():
+        try:
+            found = sorted((p for p in bundled().glob(FIRMWARE_GLOB) if p.is_dir()),
+                           key=lambda p: p.name, reverse=True)
+        except OSError:
+            found = []
     return firmware_root(found[0]) if found else None
 
 

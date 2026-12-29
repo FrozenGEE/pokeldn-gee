@@ -4096,3 +4096,43 @@ def test_the_size_lock_covers_legendaries_the_fixed_species_and_eternal_floette(
     assert pokemon.size_is_locked("za", 670, 5)         # Eternal Flower Floette
     assert not pokemon.size_is_locked("sv", 4, 0)       # Charmander
     assert not pokemon.size_is_locked("za", 670, 0)
+
+
+def test_a_scripted_encounter_drops_the_size_choice_that_breaks_its_pid(monkeypatch):
+    """Crown Tundra's Galarian birds fix PID, EC, IVs and sizes together: writing any scale makes
+    PKHeX report an Encounter Type PID mismatch, so Generate retries without the size choice."""
+    import flet as ft
+    from pokeldn.app.settings import Settings
+    calls = []
+
+    def make(game, species, trainer, level, shiny, nickname, version, options, wear_ribbons=True):
+        calls.append(dict(options))
+        if len(calls) == 1:
+            raise ValueError("No legal 火焰鸟 with these choices. 非法： 相遇类型与 PID 不一致。")
+        return {"file": f"f{len(calls)}.pk8", "species": "Moltres", "level": 100,
+                "legal": True, "report": "合法！", "encounter": "Static Encounter", "moves": [],
+                "canonical": {"encounter": "Static Encounter", "moves": []}}
+    monkeypatch.setattr(pokemon.SERVICE, "make", make)
+    monkeypatch.setitem(pokemon.SERVICE.__dict__, "gift_events", lambda game, who: [])
+    monkeypatch.setattr(pokemon.SERVICE, "species", lambda game: [{"id": 146, "name": "Moltres"}])
+    monkeypatch.setattr(pokemon.threading, "Thread",
+                        lambda target, daemon=None, args=None, **_: SimpleNamespace(start=target))
+    monkeypatch.setattr(ft.Control, "update", lambda self: None, raising=False)
+    monkeypatch.setattr(pokemon.Path, "unlink", lambda self, missing_ok=False: None)
+    settings = Settings()
+    app = SimpleNamespace(settings=settings, ui=lambda fn: fn(), page=SimpleNamespace(run_task=lambda fn: None))
+    picker = pokemon.PokemonPicker(app, "swsh", {}, lambda v: None)
+    picker.control = SimpleNamespace(update=lambda: None)
+    picker.owner = lambda: {"ot": "GEE", "tid": 12345, "sid": 54321, "language": 2, "gender": 0}
+    picker.show_sprite = picker.load_variants = lambda *a, **k: None
+    picker.ribbons.control.update = picker.options.head.update = lambda: None
+    picker.options.found = {"markings": {"count": 6, "mode": "color"}, "effort": {"kind": "evs", "max": 252}}
+    picker.value.update(species=146, level="100", shiny=False, nickname="",
+                        options={"form": 1, "size": 128,
+                                 "encounter": "EncounterStatic8|SWSH|146|1|164|Static Encounter"})
+    picker.options.chosen["size"] = 128
+    picker._build(None)
+    assert len(calls) == 2
+    assert calls[0]["size"] == 128 and "size" not in calls[1]
+    assert picker.value.get("size_note")
+    assert "size" not in picker.options.chosen
