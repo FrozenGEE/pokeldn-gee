@@ -410,6 +410,14 @@ builder's version and its encounters, and Deoxys's sprite, and it holds for ever
 
 read off that game. Settings opens on the game edited last.
 
+Scarlet/Violet's Pokedex Trade (Host) also uses the other version's trainer. A version-exclusive
+encounter (Miraidon in Violet, Koraidon in Scarlet) is built under the ID of the version that can
+catch it; when Settings holds no ID of its own for that version, a stable one is derived from the
+played version's TID and used by this exchange alone, never written to settings. A trade that teaches
+the app the other version's real ID makes Settings' own take over. A Mystery Gift whose card is always
+shiny is tried before a plain build whatever the Shiny switch says: PKHeX's encounter search reaches
+the card itself (`pokeldn/app/dex_versions.py`, `tests/test_dex_versions.py`).
+
 
 
 `settings.json` sits in the data folder, apart from the program files, so an update leaves it in place.

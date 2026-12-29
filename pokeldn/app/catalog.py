@@ -970,6 +970,12 @@ def _with_dex_preview(game: Game) -> Game:
         fixed = tuple(base) + ("--trade-dex", "--dex-ot", "{ot}", "--dex-tid", "{tid}",
                                "--dex-sid", "{sid}", "--dex-language", "{language}",
                                "--dex-gender", "{gender}",
+                               "--dex-version", "{dex_version}",
+                               "--dex-alt-version", "{dex_alt_version}",
+                               "--dex-alt-ot", "{dex_alt_ot}", "--dex-alt-tid", "{dex_alt_tid}",
+                               "--dex-alt-sid", "{dex_alt_sid}",
+                               "--dex-alt-language", "{dex_alt_language}",
+                               "--dex-alt-gender", "{dex_alt_gender}",
                                "--dex-progress", "{data}/sv-dex-progress.json",
                                "--offer-out", "{received}/sv-dex-{stamp}.pk9")
         tool = Tool("sv-item-host", tr('catalog.item_trade_host', 'Pokedex Trade (Host)'),

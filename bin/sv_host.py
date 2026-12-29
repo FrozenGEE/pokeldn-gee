@@ -36,6 +36,7 @@ from pokeldn.ldn import hold_after_trade_over, left_after_trade, show_done, time
 from pokeldn.online import session as online
 from pokeldn.app import screen
 from pokeldn.app import dex_progress
+from pokeldn.app import dex_versions
 from pokeldn.app import atomic
 
 
@@ -366,6 +367,14 @@ def build_parser():
     ap.add_argument("--dex-sid", type=int, default=0)
     ap.add_argument("--dex-language", type=int, default=2)
     ap.add_argument("--dex-gender", type=int, default=0)
+    # The Pokedex exchange's other version: a version-exclusive encounter is built under its ID.
+    ap.add_argument("--dex-version", default="", help="PKHeX's name of the played version (SL or VL)")
+    ap.add_argument("--dex-alt-version", default="", help="PKHeX's name of the other version")
+    ap.add_argument("--dex-alt-ot", default="")
+    ap.add_argument("--dex-alt-tid", type=int, default=0)
+    ap.add_argument("--dex-alt-sid", type=int, default=0)
+    ap.add_argument("--dex-alt-language", type=int, default=2)
+    ap.add_argument("--dex-alt-gender", type=int, default=0)
     ap.add_argument("--offer-set", action="append", metavar="FIELD=VALUE", default=[],
                     help="a field written into the offered record before it is sealed, by its "
                          "pokeldn.sv.pokemon name: nickname=SHINY, species=906, level=50, "
@@ -558,6 +567,12 @@ def build_dex_offers(args):
     traded = set(traded_list)
     trainer = {"ot": args.dex_ot or args.trainer_name, "tid": args.dex_tid,
                "sid": args.dex_sid, "language": args.dex_language, "gender": args.dex_gender}
+    alt_trainer = {"ot": args.dex_alt_ot or trainer["ot"], "tid": args.dex_alt_tid,
+                   "sid": args.dex_alt_sid, "language": args.dex_alt_language,
+                   "gender": args.dex_alt_gender}
+    # A card that is always shiny is the only legal shiny of its species: the Shiny switch does not
+    # have to be on, PKHeX's encounter search reaches the card when shiny=True is tried first.
+    shiny_gifts = dex_versions.shiny_gift_species(pokemon_service.SERVICE, "sv", trainer)
     six_ivs = {"hp": 31, "atk": 31, "def": 31, "spa": 31, "spd": 31, "spe": 31}
     marks = {"none": [0] * 6, "blue": [1] * 6, "red": [2] * 6}.get(args.dex_marks)
     if marks is None and isinstance(args.dex_marks, str):
@@ -604,7 +619,13 @@ def build_dex_offers(args):
         levels = [] if min_level_mode else [int(args.dex_level or 0)]
         if levels and levels[0]:
             levels.append(0)
-        shiny_choices = (True, False) if args.dex_shiny else (False,)
+        # A version-exclusive species (Miraidon in Violet, Koraidon in Scarlet) is built under that
+        # version's ID; a card-only shiny is tried before every plain build, whatever the switch says.
+        carrier_trainer = dex_versions.trainer_for(
+            pokemon_service.SERVICE, "sv", species, trainer, alt_trainer,
+            args.dex_version, args.dex_alt_version)
+        shiny_rounds = (((True,), (False,)) if int(species) in shiny_gifts else
+                        (((True, False),) if args.dex_shiny else ((False,),)))
 
         def make_offer(info):
             if not info.get("legal"):
@@ -615,7 +636,7 @@ def build_dex_offers(args):
 
         def try_make(lv, opts, sh):
             try:
-                info = pokemon_service.SERVICE.make("sv", species, trainer, lv, sh, "",
+                info = pokemon_service.SERVICE.make("sv", species, carrier_trainer, lv, sh, "",
                                                     "", opts, wear_ribbons=False)
                 if not info.get("legal"):
                     return None
@@ -649,19 +670,20 @@ def build_dex_offers(args):
             opts_steps.append(dict(current))
 
         def candidates():
-            if min_level_mode:
+            for shiny_choices in shiny_rounds:
+                if min_level_mode:
+                    for opts in opts_steps:
+                        for sh in shiny_choices:
+                            info = lowest_info(opts, sh)
+                            if info is not None:
+                                yield info
+                    continue
                 for opts in opts_steps:
-                    for sh in shiny_choices:
-                        info = lowest_info(opts, sh)
-                        if info is not None:
-                            yield info
-                return
-            for opts in opts_steps:
-                for lv in levels:
-                    for sh in shiny_choices:
-                        info = try_make(lv, opts, sh)
-                        if info is not None:
-                            yield info
+                    for lv in levels:
+                        for sh in shiny_choices:
+                            info = try_make(lv, opts, sh)
+                            if info is not None:
+                                yield info
 
         for info in candidates():
             try:

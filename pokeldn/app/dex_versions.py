@@ -1,0 +1,67 @@
+"""Version-aware trainers for the Pokedex exchange (the Scarlet/Violet pilot).
+
+A version-exclusive encounter (Miraidon in Violet, Koraidon in Scarlet) is built under that
+version's trainer ID when Settings holds one of its own. When the player owns only one cartridge,
+the other version's ID is derived from the one they do have: a small, stable change used only by
+the Pokedex exchange, never written to Settings and never shown to another tool. As soon as a
+trade teaches the app that version's real ID, Settings' own wins (docs/gui.md, A trainer per game).
+"""
+from pokeldn.app import settings as app_settings
+
+# PKHeX's GameVersion names the encounters() reply uses (services/pkhex/Program.cs). Only the
+# pilot's two are named: the other games' Pokedex exchange does not pick a trainer by version yet.
+PKHEX_VERSION = {"scarlet": "SL", "violet": "VL"}
+# The derived ID nudges the 16-bit TID by one small step, is stable across runs, and keeps the SID.
+DERIVED_TID_STEP = 7
+
+
+def versions(settings, game: str) -> tuple[tuple[str, str], tuple[str, str]]:
+    """((played version key, its PKHeX name), (the other version key, its name)); empty strings for a
+    game with no two versions or no named PKHeX version."""
+    keys = [key for key, _ in app_settings.VERSIONS.get(game, ())]
+    if len(keys) != 2:
+        return ("", ""), ("", "")
+    current = settings.version(game)
+    other = next((key for key in keys if key != current), "")
+    return (current, PKHEX_VERSION.get(current, "")), (other, PKHEX_VERSION.get(other, ""))
+
+
+def alt_trainer(settings, game: str) -> dict:
+    """The other version's trainer for the Pokedex exchange: Settings' own when the two versions
+    hold different trainers, else one derived from the played version's."""
+    current, (other_key, _) = versions(settings, game)
+    own = settings.trainer(current[0] or game)
+    if not other_key:
+        return own
+    if settings.split(game):
+        return settings.trainer(other_key)
+    derived = dict(own)
+    derived["tid"] = (int(own["tid"]) + DERIVED_TID_STEP) % 0x10000
+    return derived
+
+
+def trainer_for(service, game: str, species: int, trainer: dict, alt: dict,
+                played_version: str, alt_version: str) -> dict:
+    """The trainer that builds `species`: the other version's when every catchable encounter belongs
+    to that version alone. Mystery Gift cards reach both versions' saves and are the shiny fallback,
+    so they do not count; a shared encounter (PKHeX's SV) or an unreadable list keeps the played one."""
+    if not alt_version or not played_version:
+        return trainer
+    try:
+        encounters = service.encounters(game, species, trainer) or []
+    except Exception:                       # a dead helper must not stop the exchange
+        return trainer
+    found = {str(item.get("version") or "") for item in encounters if not item.get("gift")}
+    return alt if found and found <= {alt_version} else trainer
+
+
+def shiny_gift_species(service, game: str, trainer: dict) -> set[int]:
+    """Species with a legal Mystery Gift whose card is always shiny. PKHeX's encounter search reaches
+    those cards itself, so trying shiny=True first is enough to offer the event Pokemon."""
+    try:
+        events = service.gift_events(game, trainer) or []
+    except Exception:
+        return set()
+    return {int(item["species_id"]) for item in events
+            if item.get("shiny") == "always" and item.get("legal") and not item.get("refused")
+            and item.get("species_id")}

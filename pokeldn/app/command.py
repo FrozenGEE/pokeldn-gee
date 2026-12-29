@@ -6,7 +6,7 @@ import json
 from functools import cache
 
 from pokeldn import gen9
-from pokeldn.app import events_gallery, gift_builder
+from pokeldn.app import dex_versions, events_gallery, gift_builder
 from pokeldn.app.catalog import Field, Tool
 from pokeldn.app.i18n import t as tr
 from pokeldn.app.introspect import flags_of
@@ -299,6 +299,10 @@ def build(tool: Tool, values: dict, extra: dict, settings, stamp: str | None = N
     game = tool.key.split("-")[0]
     tid, sid = settings.ids(game)
     trainer = settings.own(game)
+    # The Pokedex exchange alone can use the other version's trainer: a real one from Settings, or a
+    # stable derived ID for a cartridge the player does not own (pokeldn/app/dex_versions.py).
+    played, other = dex_versions.versions(settings, game)
+    alt = dex_versions.alt_trainer(settings, game)
     received = os.path.expanduser(settings.received)
     ot = settings.name(game)
     language_field = next((f for f in tool.fields if f.key == "--language"), None)
@@ -314,6 +318,10 @@ def build(tool: Tool, values: dict, extra: dict, settings, stamp: str | None = N
               "{src_var}": f"0x{random.getrandbits(32):08x}",
               "{ot}": ot, "{tid}": str(tid), "{sid}": str(sid),
               "{language}": str(trainer["language"]), "{gender}": str(trainer["gender"]),
+              "{dex_version}": played[1], "{dex_alt_version}": other[1],
+              "{dex_alt_ot}": alt["ot"], "{dex_alt_tid}": str(alt["tid"]),
+              "{dex_alt_sid}": str(alt["sid"]), "{dex_alt_language}": str(alt["language"]),
+              "{dex_alt_gender}": str(alt["gender"]),
               "{gba_language}": GBA_LANGUAGES.get(trainer["language"], "english"),
               "{keys}": os.path.expanduser(settings.keys)}
     # A banked Pokemon keeps its PID and encryption constant: they are who it is [docs/gui.md, The bank].
