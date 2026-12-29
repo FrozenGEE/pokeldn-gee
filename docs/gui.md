@@ -442,8 +442,8 @@ one full-width row.
 Legends: Arceus is the only game whose record keeps height and weight as two separate scalars
 (`PA8`, [the PA8 layout](pla.md)); every other game writes the same scale to both. Its builder
 shows the same Size (0-255) look as the Pokedex Trade page -- a blue Random pill on the label line
-and the nine classes as one full-width row below, with Friendship right after the Ball and Alpha
-beside Size -- and hides the Weight box: setting Size (typing a value, pressing Random or a size
+and the nine classes as one full-width row below, with Ball and Friendship sharing one half-and-half
+row and Alpha beside Size -- and hides the Weight box: setting Size (typing a value, pressing Random or a size
 class) silently presets Weight to the lowest scale of that size class (`size_floor` in
 `pokeldn/app/dex_items.py`), the smallest number that still meets the class so neither scalar is
 maxed unnecessarily. Choosing an Alpha writes 255 to both. Clearing Size leaves Weight to the

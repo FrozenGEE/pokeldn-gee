@@ -3662,9 +3662,9 @@ def test_random_size_pill_sits_on_the_label_line_not_with_the_classes(monkeypatc
 
 
 def test_pla_form_puts_friendship_after_ball_and_alpha_beside_size(monkeypatch):
-    """Legends: Arceus follows the Pokedex Trade look: Ball, then Friendship on its own row, then
-    Alpha beside Size (0-255) with its blue Random pill, then the nine classes as one full-width
-    row. The Weight box is hidden (its scalar is preset silently)."""
+    """Legends: Arceus follows the Pokedex Trade look: Ball and Friendship share one half-and-half
+    row, then Alpha beside Size (0-255) with its blue Random pill, then the nine classes as one
+    full-width row. The Weight box is hidden (its scalar is preset silently)."""
     monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
     picker = SimpleNamespace(value={"species": 25, "options": {}}, game="pla",
                              ribbons=SimpleNamespace(redraw=lambda: None))
@@ -3690,8 +3690,8 @@ def test_pla_form_puts_friendship_after_ball_and_alpha_beside_size(monkeypatch):
     monkeypatch.setattr(pokemon.t, "field_grid", field_grid)
     options._form({**FOUND, "effort": {"kind": "evs", "max": 252}, "markings": {"count": 6},
                    "alpha": True, "size": True, "weight": True, "held": [], "balls": [], "forms": []})
-    assert rows[0][-1] == "Ball"
-    assert rows[1] == ["Friendship"]
+    assert "Ball" not in rows[0]
+    assert rows[1] == ["Ball", "Friendship"]
     assert rows[2] == ["Alpha", "Size (0-255)"]
     assert all("Weight" not in row for row in rows)
     assert [c.content.value for c in options._za_size_tier.content.content.controls] == [
@@ -3803,6 +3803,9 @@ def test_a_size_locked_species_shows_128_locked_instead_of_hiding_the_size_box(m
     assert picker.value["options"]["size"] == 128
     box = options.fields["size"]["size"]
     assert box.value == "128" and box.disabled is True
+    pill = getattr(options, "_size_random_pill", None)
+    if pill is not None:                       # games with the size-classes row keep the pill in place
+        assert pill.visible is True and pill.disabled is True
 
 
 def test_a_size_mark_cannot_move_a_locked_species_off_128(monkeypatch):
@@ -4021,6 +4024,9 @@ def test_a_legendary_shows_128_locked_in_every_game_even_with_allow_non_legal(mo
     assert picker.value["options"]["size"] == 128
     box = options.fields["size"]["size"]
     assert box.value == "128" and box.disabled is True
+    pill = getattr(options, "_size_random_pill", None)
+    if pill is not None:                       # games with the size-classes row keep the pill in place
+        assert pill.visible is True and pill.disabled is True
 
 
 def test_a_legendary_size_classes_and_alpha_cannot_move_the_locked_scale(monkeypatch):

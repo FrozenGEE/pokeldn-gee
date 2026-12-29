@@ -3720,8 +3720,9 @@ class OfferOptions:
             ball_choice.disabled = True
         game_key = getattr(self.picker, "game", "")
         frlg_pair = game_key in ("frlg", "za") and not raid
+        pla_ball_pair = game_key == "pla" and not raid
         ball_cell = t.labeled_control(tr('pokemon.ball_ae5859', 'Ball'), ball_choice, expand=True)
-        second = [] if frlg_pair else [ball_cell]
+        second = [] if (frlg_pair or pla_ball_pair) else [ball_cell]
 
         # Friendship keeps a row of its own: its label and the Min/Max pills do not fit a half-width cell on
 
@@ -3865,8 +3866,8 @@ class OfferOptions:
 
             if t.compact:      # a phone's width: keep the same order as on a desktop
                 if pla_layout:
-                    # Legends: Arceus: Friendship, Alpha, Size (0-255) and its classes, one row each.
-                    for cell in (friendship_cell, *first_row):
+                    # A phone's width: Ball, Friendship, Alpha, Size (0-255) and its classes, one row each.
+                    for cell in (ball_cell, friendship_cell, *first_row):
                         if cell is not None:
                             grids.append(t.field_grid([cell], 150, max_columns=1))
                     if za_tier is not None:
@@ -3895,10 +3896,11 @@ class OfferOptions:
                     grids.append(t.field_grid(pair_row, 260, max_columns=2))
 
                 if pla_layout:
-                    # Legends: Arceus: Friendship right after Ball, then Alpha beside Size (0-255)
-                    # with its blue Random pill, then the nine size classes as one full-width row.
-                    if friendship_cell is not None:
-                        grids.append(t.field_grid([friendship_cell], 150, max_columns=1))
+                    # Legends: Arceus: Ball and Friendship share one half-and-half row, then Alpha
+                    # beside Size (0-255) with its blue Random pill, then the nine size classes.
+                    row = [cell for cell in (ball_cell, friendship_cell) if cell is not None]
+                    if row:
+                        grids.append(t.field_grid(row, 150, max_columns=2))
                     if first_row:
                         grids.append(t.field_grid(first_row, 150, max_columns=2))
                     if za_tier is not None:
@@ -4480,7 +4482,8 @@ class OfferOptions:
 
                 for pill in pills.controls:
 
-                    pill.visible = False     # a fixed scale takes no press: no dead buttons beside it
+                    pill.disabled = True     # a fixed scale takes no press, but the blue Random pill
+                                             # still sits on the label line, as it does for an Alpha
 
         return t.labeled_control(title, ft.Row([box]), trailing=pills)
 
@@ -4629,7 +4632,7 @@ class OfferOptions:
 
             if pill is not None:
 
-                pill.disabled = yes
+                pill.disabled = yes or getattr(self, "_za_size_locked", False)
 
                 t.redraw(pill)
 
