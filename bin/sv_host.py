@@ -621,15 +621,14 @@ def build_dex_offers(args):
         if levels and levels[0]:
             levels.append(0)
         # A version-exclusive species (Miraidon in Violet, Koraidon in Scarlet) is built under that
-        # version's ID. A card-only shiny is tried first whatever the switch says; a species with a
-        # shiny encounter of its own follows the switch; one with no legal shiny never tries it.
+        # version's ID. The Shiny switch asks for a shiny where the game gives a legal one: its own
+        # encounter first, an always-shiny card only when there is none, and a plain legal Pokemon as
+        # the fallback wherever the species has no released shiny at all.
         carrier_trainer = dex_versions.trainer_for(
             pokemon_service.SERVICE, "sv", species, trainer, alt_trainer,
             args.dex_version, args.dex_alt_version)
-        shiny_route = dex_versions.shiny_route(pokemon_service.SERVICE, "sv", species, trainer)
-        shiny_rounds = (((True,), (False,)) if shiny_route == "gift" else
-                        (((True, False),) if shiny_route == "wild" and args.dex_shiny
-                         else ((False,),)))
+        route = dex_versions.shiny_route(pokemon_service.SERVICE, "sv", species, trainer)
+        rounds = dex_versions.shiny_rounds(route, args.dex_shiny)
 
         def make_offer(info):
             if not info.get("legal"):
@@ -651,7 +650,7 @@ def build_dex_offers(args):
                     return None
                 # A shiny the player could have caught or hatched beats a card: when the game has its
                 # own shiny encounter, a build that fell through to an Event Gift is not an offer.
-                if sh and shiny_route != "gift" and "Event Gift" in str(info.get("encounter") or ""):
+                if sh and route != "gift" and "Event Gift" in str(info.get("encounter") or ""):
                     return None
                 return info
             except Exception:
@@ -683,7 +682,7 @@ def build_dex_offers(args):
             opts_steps.append(dict(current))
 
         def candidates():
-            for shiny_choices in shiny_rounds:
+            for shiny_choices in rounds:
                 if min_level_mode:
                     for opts in opts_steps:
                         for sh in shiny_choices:

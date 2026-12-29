@@ -11,8 +11,9 @@ from pokeldn.app import settings as app_settings
 # PKHeX's GameVersion names the encounters() reply uses (services/pkhex/Program.cs). Only the
 # pilot's two are named: the other games' Pokedex exchange does not pick a trainer by version yet.
 PKHEX_VERSION = {"scarlet": "SL", "violet": "VL"}
-# The derived ID nudges the 16-bit TID by one small step, is stable across runs, and keeps the SID.
-DERIVED_TID_STEP = 7
+# The derived ID nudges the 16-bit SID by one small step, is stable across runs, and keeps the TID:
+# the other cartridge looks like a different person while showing the same displayed trainer ID.
+DERIVED_SID_STEP = 7
 
 
 def versions(settings, game: str) -> tuple[tuple[str, str], tuple[str, str]]:
@@ -36,7 +37,7 @@ def alt_trainer(settings, game: str) -> dict:
     if settings.split(game):
         return settings.trainer(other_key)
     derived = dict(own)
-    derived["tid"] = (int(own["tid"]) + DERIVED_TID_STEP) % 0x10000
+    derived["sid"] = (int(own["sid"]) + DERIVED_SID_STEP) % 0x10000
     return derived
 
 
@@ -75,6 +76,23 @@ def shiny_route(service, game: str, species: int, trainer: dict) -> str:
     if any(item.get("shiny") and item.get("gift") for item in encounters):
         return "gift"
     return "none"
+
+
+def shiny_rounds(route: str, want_shiny: bool) -> tuple[tuple[bool, ...], ...]:
+    """The Shiny switch's candidate rounds for a species of `shiny_route`.
+
+    ``wild``: try the game's own shiny and plain build side by side, so a plain one is the fallback.
+    ``gift``: the always-shiny card is the only legal shiny, so try it first, then the plain build.
+    ``none``: no legal shiny exists, so the switch asks for a shiny and gets a legal plain Pokemon
+    instead. With the switch off, every route offers only the plain build.
+    """
+    if not want_shiny:
+        return ((False,),)
+    if route == "wild":
+        return ((True, False),)
+    if route == "gift":
+        return ((True,), (False,))
+    return ((False,),)
 
 
 def shiny_gift_species(service, game: str, trainer: dict) -> set[int]:

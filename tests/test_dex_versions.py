@@ -39,12 +39,13 @@ def test_a_second_id_is_derived_only_while_settings_has_no_violet_trainer():
     s = own(per_game_trainer=True)
     current = s.trainer("scarlet")
     derived = dex_versions.alt_trainer(s, "sv")
-    assert derived["tid"] == (current["tid"] + dex_versions.DERIVED_TID_STEP) % 0x10000
-    assert {k: v for k, v in derived.items() if k != "tid"} == {
-        k: v for k, v in current.items() if k != "tid"}
+    assert derived["sid"] == (current["sid"] + dex_versions.DERIVED_SID_STEP) % 0x10000
+    assert derived["tid"] == current["tid"]             # the displayed trainer ID stays the same
+    assert {k: v for k, v in derived.items() if k != "sid"} == {
+        k: v for k, v in current.items() if k != "sid"}
     assert derived == dex_versions.alt_trainer(s, "sv")      # stable across runs
     assert s.split("sv") is False                          # Settings itself is untouched
-    assert derived["tid"] != current["tid"]
+    assert derived["sid"] != current["sid"]
 
 
 def test_a_real_violet_id_from_settings_wins_over_the_derived_one():
@@ -99,6 +100,19 @@ def test_a_shiny_comes_from_the_games_own_encounter_before_a_card_or_nowhere():
     assert dex_versions.shiny_route(Service(fail=True), "sv", 25, {}) == "none"
 
 
+def test_the_shiny_switch_falls_back_to_a_plain_legal_pokemon():
+    rounds = dex_versions.shiny_rounds
+    # Off: every route gives only a plain build.
+    for route in ("wild", "gift", "none"):
+        assert rounds(route, False) == ((False,),)
+    # Terapagos: asking for a shiny where none is legal yields a plain Pokemon instead.
+    assert rounds("none", True) == ((False,),)
+    # Lucario: the game's own shiny and its plain build compete, no card is accepted.
+    assert rounds("wild", True) == ((True, False),)
+    # Miraidon: the always-shiny card is the only legal shiny, and a plain build follows it.
+    assert rounds("gift", True) == ((True,), (False,))
+
+
 def test_the_sv_pokedex_host_receives_both_trainers_and_the_version_names():
     tool = next(tool for game in GAMES for tool in game.tools if tool.key == "sv-item-host")
     s = own(per_game_trainer=True)
@@ -107,4 +121,5 @@ def test_the_sv_pokedex_host_receives_both_trainers_and_the_version_names():
     assert (parsed.dex_version, parsed.dex_alt_version) == ("SL", "VL")
     assert parsed.dex_tid == s.trainer("scarlet")["tid"]
     assert parsed.dex_alt_tid == dex_versions.alt_trainer(s, "sv")["tid"]
+    assert parsed.dex_alt_sid == dex_versions.alt_trainer(s, "sv")["sid"]
     assert parsed.dex_alt_ot == s.trainer("scarlet")["ot"]

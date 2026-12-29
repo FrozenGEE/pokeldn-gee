@@ -413,16 +413,17 @@ read off that game. Settings opens on the game edited last.
 Scarlet/Violet's Pokedex Trade (Host) also uses the other version's trainer. A version-exclusive
 encounter (Miraidon in Violet, Koraidon in Scarlet) is built under the ID of the version that can
 catch it; when Settings holds no ID of its own for that version, a stable one is derived from the
-played version's TID and used by this exchange alone, never written to settings. A trade that teaches
-the app the other version's real ID makes Settings' own take over.
+played version's SID (the displayed trainer ID stays the same) and used by this exchange alone, never
+written to settings. A trade that teaches the app the other version's real ID makes Settings' own
+take over.
 The exchange is legal-only: its builder turns off allow_illegal itself and checks every offer once
 more, so a non-legal record cannot reach the trade even when Settings allows non-legal Pokemon. A
 shiny is offered only where the game gives one: one of its own wild, egg, static or raid encounters
 first (never a card when such an encounter can be shiny), an always-shiny Mystery Gift only when no
 such encounter can, and none at all for a species whose shiny has no released legal way (Terapagos,
-Pecharunt, Ogerpon, the old Mythicals). The Shiny switch asks for a shiny of the first kind; a
-card-only shiny is tried whatever the switch says (`pokeldn/app/dex_versions.py`,
-`tests/test_dex_versions.py`).
+Pecharunt, Ogerpon, the old Mythicals). The Shiny switch asks for a shiny of the first kind or for
+the card of the second; where no shiny is legal, it falls back to a plain legal Pokemon instead
+(`pokeldn/app/dex_versions.py`, `tests/test_dex_versions.py`).
 
 
 
