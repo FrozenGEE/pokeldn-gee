@@ -55,6 +55,28 @@ def trainer_for(service, game: str, species: int, trainer: dict, alt: dict,
     return alt if found and found <= {alt_version} else trainer
 
 
+def shiny_route(service, game: str, species: int, trainer: dict) -> str:
+    """How the Pokedex exchange may offer a shiny `species`.
+
+    ``wild``: one of the game's own encounters (wild, egg, static or raid) can be shiny. Those come
+    before Mystery Gifts in PKHeX's encounter order, so a shiny built here is one the player could
+    have caught or hatched; no card is used. ``gift``: no such encounter can be shiny, but an
+    always-shiny Mystery Gift card can, so that card is the only legal way (Miraidon, Meloetta).
+    ``none``: the game has no legal shiny encounter at all, card included (Terapagos, Pecharunt,
+    Ogerpon, the old Mythicals). A species with data but no released shiny never gets one, whatever
+    the Shiny switch says.
+    """
+    try:
+        encounters = service.encounters(game, species, trainer) or []
+    except Exception:                       # no verdict means no shiny
+        return "none"
+    if any(item.get("shiny") and not item.get("gift") for item in encounters):
+        return "wild"
+    if any(item.get("shiny") and item.get("gift") for item in encounters):
+        return "gift"
+    return "none"
+
+
 def shiny_gift_species(service, game: str, trainer: dict) -> set[int]:
     """Species with a legal Mystery Gift whose card is always shiny. PKHeX's encounter search reaches
     those cards itself, so trying shiny=True first is enough to offer the event Pokemon."""

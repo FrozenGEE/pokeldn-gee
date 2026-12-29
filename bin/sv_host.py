@@ -570,9 +570,10 @@ def build_dex_offers(args):
     alt_trainer = {"ot": args.dex_alt_ot or trainer["ot"], "tid": args.dex_alt_tid,
                    "sid": args.dex_alt_sid, "language": args.dex_alt_language,
                    "gender": args.dex_alt_gender}
-    # A card that is always shiny is the only legal shiny of its species: the Shiny switch does not
-    # have to be on, PKHeX's encounter search reaches the card when shiny=True is tried first.
-    shiny_gifts = dex_versions.shiny_gift_species(pokemon_service.SERVICE, "sv", trainer)
+    # The exchange is legal-only: the launcher's allow_illegal never reaches a builder here, and every
+    # offer is checked once more before it is queued. A shiny is built only where the game itself gives
+    # one: its own catchable/hatchable encounter first, an always-shiny card only when there is none,
+    # and never for a species whose shiny has no released legal way (docs/gui.md, Pokedex exchange).
     six_ivs = {"hp": 31, "atk": 31, "def": 31, "spa": 31, "spd": 31, "spe": 31}
     marks = {"none": [0] * 6, "blue": [1] * 6, "red": [2] * 6}.get(args.dex_marks)
     if marks is None and isinstance(args.dex_marks, str):
@@ -620,25 +621,37 @@ def build_dex_offers(args):
         if levels and levels[0]:
             levels.append(0)
         # A version-exclusive species (Miraidon in Violet, Koraidon in Scarlet) is built under that
-        # version's ID; a card-only shiny is tried before every plain build, whatever the switch says.
+        # version's ID. A card-only shiny is tried first whatever the switch says; a species with a
+        # shiny encounter of its own follows the switch; one with no legal shiny never tries it.
         carrier_trainer = dex_versions.trainer_for(
             pokemon_service.SERVICE, "sv", species, trainer, alt_trainer,
             args.dex_version, args.dex_alt_version)
-        shiny_rounds = (((True,), (False,)) if int(species) in shiny_gifts else
-                        (((True, False),) if args.dex_shiny else ((False,),)))
+        shiny_route = dex_versions.shiny_route(pokemon_service.SERVICE, "sv", species, trainer)
+        shiny_rounds = (((True,), (False,)) if shiny_route == "gift" else
+                        (((True, False),) if shiny_route == "wild" and args.dex_shiny
+                         else ((False,),)))
 
         def make_offer(info):
             if not info.get("legal"):
                 raise pokemon_service.BuilderError(str(info.get("error") or "not legal"))
             path = pokemon_service.prepare_file("sv", info["file"], fresh=True)
             with open(path, "rb") as fh:
-                return fh.read()
+                raw = fh.read()
+            verdict = pokemon_service.SERVICE.check_bytes("sv", raw)
+            if not verdict.get("legal"):
+                raise pokemon_service.BuilderError(
+                    str(verdict.get("problems") or verdict.get("report") or "not legal"))
+            return raw
 
         def try_make(lv, opts, sh):
             try:
                 info = pokemon_service.SERVICE.make("sv", species, carrier_trainer, lv, sh, "",
                                                     "", opts, wear_ribbons=False)
                 if not info.get("legal"):
+                    return None
+                # A shiny the player could have caught or hatched beats a card: when the game has its
+                # own shiny encounter, a build that fell through to an Event Gift is not an offer.
+                if sh and shiny_route != "gift" and "Event Gift" in str(info.get("encounter") or ""):
                     return None
                 return info
             except Exception:

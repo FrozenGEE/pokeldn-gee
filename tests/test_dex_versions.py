@@ -84,6 +84,21 @@ def test_only_legal_always_shiny_cards_count():
     assert dex_versions.shiny_gift_species(Service(fail=True), "sv", {}) == set()
 
 
+def test_a_shiny_comes_from_the_games_own_encounter_before_a_card_or_nowhere():
+    route = lambda enc: dex_versions.shiny_route(Service(enc), "sv", 448, {})
+    # Lucario and Pelipper: wild and egg encounters can be shiny, even if a card also exists.
+    assert route([{"shiny": True, "gift": False}, {"shiny": False, "gift": False}]) == "wild"
+    assert route([{"shiny": True, "gift": False}, {"shiny": True, "gift": True}]) == "wild"
+    # Miraidon and Meloetta: the only legal shiny is an always-shiny Mystery Gift card.
+    assert route([{"shiny": False, "gift": False}, {"shiny": True, "gift": True}]) == "gift"
+    # Terapagos, Pecharunt and Ogerpon: no released shiny way at all.
+    assert route([{"shiny": False, "gift": False}]) == "none"
+    # The old Mythicals: their cards are never shiny either.
+    assert route([{"shiny": False, "gift": True}, {"shiny": False, "gift": True}]) == "none"
+    assert route([]) == "none"
+    assert dex_versions.shiny_route(Service(fail=True), "sv", 25, {}) == "none"
+
+
 def test_the_sv_pokedex_host_receives_both_trainers_and_the_version_names():
     tool = next(tool for game in GAMES for tool in game.tools if tool.key == "sv-item-host")
     s = own(per_game_trainer=True)
