@@ -416,14 +416,16 @@ catch it; when Settings holds no ID of its own for that version, a stable one is
 played version's SID (the displayed trainer ID stays the same) and used by this exchange alone, never
 written to settings. A trade that teaches the app the other version's real ID makes Settings' own
 take over.
-The exchange is legal-only: its builder turns off allow_illegal itself and checks every offer once
-more, so a non-legal record cannot reach the trade even when Settings allows non-legal Pokemon. A
-shiny is offered only where the game gives one: one of its own wild, egg, static or raid encounters
-first (never a card when such an encounter can be shiny), an always-shiny Mystery Gift only when no
-such encounter can, and none at all for a species whose shiny has no released legal way (Terapagos,
-Pecharunt, Ogerpon, the old Mythicals). The Shiny switch asks for a shiny of the first kind or for
-the card of the second; where no shiny is legal, it falls back to a plain legal Pokemon instead
-(`pokeldn/app/dex_versions.py`, `tests/test_dex_versions.py`).
+Every Pokedex Trade is legal-only: its host turns off allow_illegal itself and checks every offer
+once more, so a non-legal record cannot reach the trade even when Settings allows non-legal
+Pokemon. The page's **Prefer shiny** (优先异色) switch asks for a shiny only where that game itself
+gives one: one of its own wild, egg, static or raid encounters first (never a card when such an
+encounter can be shiny), this generation's always-shiny Mystery Gift only when no such encounter
+can, and no shiny at all for a species or form whose shiny has no released native way. Where no
+shiny is legal it falls back to a plain legal Pokemon. GO Park records, older-game transfers and
+Z-A's transferred fallback never supply a shiny; the per-game lists are in
+[dex_shiny_routes.md](dex_shiny_routes.md) (`pokeldn/app/dex_versions.py`,
+`tests/test_dex_versions.py`).
 
 
 

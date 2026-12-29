@@ -14,6 +14,30 @@ PKHEX_VERSION = {"scarlet": "SL", "violet": "VL"}
 # The derived ID nudges the 16-bit SID by one small step, is stable across runs, and keeps the TID:
 # the other cartridge looks like a different person while showing the same displayed trainer ID.
 DERIVED_SID_STEP = 7
+# Versions the game itself plays, including the shared label PKHeX uses for a two-version game.
+# Anything else in encounters() is a transfer: Let's Go's GO Park carries GO as its origin, and a
+# record whose only shiny comes from there (Melmetal) was not caught or hatched in this game.
+NATIVE_VERSIONS = {
+    "za": frozenset({"ZA"}),
+    "swsh": frozenset({"SW", "SH", "SWSH"}),
+    "bdsp": frozenset({"BD", "SP", "BDSP"}),
+    "lgpe": frozenset({"GP", "GE", "GG"}),
+    "pla": frozenset({"PLA"}),
+    "sv": frozenset({"SL", "VL", "SV"}),
+}
+
+
+def native_encounters(service, game: str, species: int, trainer: dict, form: int = 0) -> list[dict]:
+    """Encounters of this species and form whose version the game itself plays. A GO Park record,
+    an old-generation transfer or an unreadable helper contributes no shiny to the exchange."""
+    try:
+        encounters = service.encounters(game, species, trainer, form=int(form or 0)) or []
+    except Exception:                       # a dead helper must not stop the exchange
+        return []
+    native = NATIVE_VERSIONS.get(game)
+    if not native:
+        return []
+    return [item for item in encounters if str(item.get("version") or "") in native]
 
 
 def versions(settings, game: str) -> tuple[tuple[str, str], tuple[str, str]]:
@@ -48,34 +72,46 @@ def trainer_for(service, game: str, species: int, trainer: dict, alt: dict,
     so they do not count; a shared encounter (PKHeX's SV) or an unreadable list keeps the played one."""
     if not alt_version or not played_version:
         return trainer
-    try:
-        encounters = service.encounters(game, species, trainer) or []
-    except Exception:                       # a dead helper must not stop the exchange
-        return trainer
-    found = {str(item.get("version") or "") for item in encounters if not item.get("gift")}
+    # A Mystery Gift reaches the other version's saves too, so it is not a reason to switch trainer.
+    found = {str(item.get("version") or "")
+             for item in native_encounters(service, game, species, trainer) if not item.get("gift")}
     return alt if found and found <= {alt_version} else trainer
 
 
-def shiny_route(service, game: str, species: int, trainer: dict) -> str:
-    """How the Pokedex exchange may offer a shiny `species`.
+def shiny_route(service, game: str, species: int, trainer: dict, form: int = 0) -> str:
+    """How the Pokedex exchange may offer a shiny `species` of `form`, in this game alone.
 
     ``wild``: one of the game's own encounters (wild, egg, static or raid) can be shiny. Those come
     before Mystery Gifts in PKHeX's encounter order, so a shiny built here is one the player could
-    have caught or hatched; no card is used. ``gift``: no such encounter can be shiny, but an
-    always-shiny Mystery Gift card can, so that card is the only legal way (Miraidon, Meloetta).
-    ``none``: the game has no legal shiny encounter at all, card included (Terapagos, Pecharunt,
-    Ogerpon, the old Mythicals). A species with data but no released shiny never gets one, whatever
-    the Shiny switch says.
+    have caught or hatched; no card or transfer is used. ``gift``: no such encounter can be shiny,
+    but an always-shiny Mystery Gift card from this generation can, so that card is the only legal
+    way. ``none``: no native legal shiny encounter at all, card included (Terapagos, Pecharunt,
+    Ogerpon, the old Mythicals, Vivillon's transferred patterns, Pikachu's caps, ...). A species or
+    form with data but no released shiny never gets one, whatever the Prefer shiny switch says.
     """
-    try:
-        encounters = service.encounters(game, species, trainer) or []
-    except Exception:                       # no verdict means no shiny
-        return "none"
+    encounters = native_encounters(service, game, species, trainer, form)
     if any(item.get("shiny") and not item.get("gift") for item in encounters):
         return "wild"
     if any(item.get("shiny") and item.get("gift") for item in encounters):
         return "gift"
     return "none"
+
+
+def shiny_encounter_ok(route: str, info: dict) -> bool:
+    """Whether a shiny build really came from the route's native source.
+
+    PKHeX's Make can fall through to a Mystery Gift or, in Let's Go, to a GO Park record whose
+    LongName carries a date. Refuse those: a wild-route shiny must be caught or hatched in the game,
+    and a gift-route shiny must be the generation's own card.
+    """
+    encounter = str(info.get("encounter") or "")
+    if route == "gift":
+        return (encounter.startswith("Event Gift") or encounter in
+                ("Gift Encounter", "Starter Encounter"))
+    if route == "wild":
+        return not (encounter.startswith("Event Gift") or encounter.startswith("GO Encounter")
+                    or encounter.startswith("Gift Encounter") or "Transfer" in encounter)
+    return False
 
 
 def shiny_rounds(route: str, want_shiny: bool) -> tuple[tuple[bool, ...], ...]:

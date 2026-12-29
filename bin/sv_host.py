@@ -627,7 +627,7 @@ def build_dex_offers(args):
         carrier_trainer = dex_versions.trainer_for(
             pokemon_service.SERVICE, "sv", species, trainer, alt_trainer,
             args.dex_version, args.dex_alt_version)
-        route = dex_versions.shiny_route(pokemon_service.SERVICE, "sv", species, trainer)
+        route = dex_versions.shiny_route(pokemon_service.SERVICE, "sv", species, trainer, form)
         rounds = dex_versions.shiny_rounds(route, args.dex_shiny)
 
         def make_offer(info):
@@ -648,9 +648,9 @@ def build_dex_offers(args):
                                                     "", opts, wear_ribbons=False)
                 if not info.get("legal"):
                     return None
-                # A shiny the player could have caught or hatched beats a card: when the game has its
-                # own shiny encounter, a build that fell through to an Event Gift is not an offer.
-                if sh and route != "gift" and "Event Gift" in str(info.get("encounter") or ""):
+                # A shiny must come from the route's own source: a native encounter when one can be
+                # shiny, this generation's Mystery Gift only when none can (docs/dex_shiny_routes.md).
+                if sh and not dex_versions.shiny_encounter_ok(route, info):
                     return None
                 return info
             except Exception:

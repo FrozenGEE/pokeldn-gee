@@ -24,6 +24,7 @@ from pokeldn import launcher
 from pokeldn import pokemon as pokemon_service
 from pokeldn.app import dex_progress
 from pokeldn.app import atomic
+from pokeldn.app import dex_versions
 from pokeldn.ldn import clone, pia3, pia4, reliable3, station4, station9, sync_clock
 from pokeldn.lgpe import pb7
 from pokeldn.lgpe.trade import (keep_received, keep_shown, TRADE_IN_PROGRESS, _answer_offer, _send_step,
@@ -305,18 +306,31 @@ def build_dex_offers(args):
         levels = [] if min_level_mode else [int(args.dex_level or 0)]
         if levels and levels[0]:
             levels.append(0)
-        shiny_choices = (True, False) if args.dex_shiny else (False,)
+        # A shiny is offered only where this game itself gives one (docs/dex_shiny_routes.md):
+        # its own catchable/hatchable encounter first, this generation's card only when there is
+        # none, and a plain legal Pokemon wherever no shiny has a released native way. GO Park's
+        # GO encounters are transfers from GO, so they never justify a shiny here.
+        route = dex_versions.shiny_route(pokemon_service.SERVICE, "lgpe", species, trainer, form)
+        rounds = dex_versions.shiny_rounds(route, args.dex_shiny)
 
         def make_offer(info):
             if not info.get("legal"):
                 raise pokemon_service.BuilderError(str(info.get("error") or "not legal"))
-            return pokemon_service.prepare_file("lgpe", info["file"], fresh=True)
+            path = pokemon_service.prepare_file("lgpe", info["file"], fresh=True)
+            with open(path, "rb") as fh:
+                verdict = pokemon_service.SERVICE.check_bytes("lgpe", fh.read())
+            if not verdict.get("legal"):
+                raise pokemon_service.BuilderError(
+                    str(verdict.get("problems") or verdict.get("report") or "not legal"))
+            return path
 
         def try_make(lv, opts, sh):
             try:
                 info = pokemon_service.SERVICE.make("lgpe", species, trainer, lv, sh, "",
                                                     "", opts, wear_ribbons=False)
                 if not info.get("legal"):
+                    return None
+                if sh and not dex_versions.shiny_encounter_ok(route, info):
                     return None
                 return info
             except Exception:
@@ -348,19 +362,20 @@ def build_dex_offers(args):
             opts_steps.append(dict(current))
 
         def candidates():
-            if min_level_mode:
+            for shiny_choices in rounds:
+                if min_level_mode:
+                    for opts in opts_steps:
+                        for sh in shiny_choices:
+                            info = lowest_info(opts, sh)
+                            if info is not None:
+                                yield info
+                    continue
                 for opts in opts_steps:
-                    for sh in shiny_choices:
-                        info = lowest_info(opts, sh)
-                        if info is not None:
-                            yield info
-                return
-            for opts in opts_steps:
-                for lv in levels:
-                    for sh in shiny_choices:
-                        info = try_make(lv, opts, sh)
-                        if info is not None:
-                            yield info
+                    for lv in levels:
+                        for sh in shiny_choices:
+                            info = try_make(lv, opts, sh)
+                            if info is not None:
+                                yield info
 
         for info in candidates():
             try:

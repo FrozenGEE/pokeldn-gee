@@ -30,6 +30,7 @@ from pokeldn.ldn import channel_table
 from pokeldn import for_receiver, trade_back
 from pokeldn.app import screen
 from pokeldn.app import atomic
+from pokeldn.app import dex_versions
 from pokeldn.online import session as online
 from pokeldn.pla import data_exchange, game_channel, trade_box
 from pokeldn.pla import pokemon as pla_pokemon
@@ -381,7 +382,11 @@ def prepare_dex(args):
         levels = [] if min_level_mode else [int(args.dex_level or 0)]
         if levels and levels[0]:
             levels.append(0)
-        shiny_choices = (True, False) if args.dex_shiny else (False,)
+        # A shiny is offered only where this game itself gives one (docs/dex_shiny_routes.md):
+        # its own catchable/hatchable encounter first, this generation's card only when there is
+        # none, and a plain legal Pokemon wherever no shiny has a released native way.
+        route = dex_versions.shiny_route(pokemon_service.SERVICE, "pla", species, trainer, form)
+        rounds = dex_versions.shiny_rounds(route, args.dex_shiny)
         stages = []
         if alpha_pref is True:
             if species not in PLA_ALPHA_LOCKED:
@@ -401,12 +406,18 @@ def prepare_dex(args):
                 current = dict(current)
                 current.pop(key, None)
                 opts_steps.append(dict(current))
-        if args.dex_level == -1:
-            attempts = ((opts, lv, sh) for lv in levels for opts in opts_steps
-                        for sh in shiny_choices)
-        else:
-            attempts = ((opts, lv, sh) for opts in opts_steps for lv in levels
-                        for sh in shiny_choices)
+        def attempts():
+            for shiny_choices in rounds:
+                if args.dex_level == -1:
+                    for lv in levels:
+                        for opts in opts_steps:
+                            for sh in shiny_choices:
+                                yield opts, lv, sh
+                else:
+                    for opts in opts_steps:
+                        for lv in levels:
+                            for sh in shiny_choices:
+                                yield opts, lv, sh
 
         def discard_probe(info):
             path = info.get("file") if isinstance(info, dict) else None
@@ -421,6 +432,8 @@ def prepare_dex(args):
                 info = pokemon_service.SERVICE.make(
                     "pla", species, trainer, lv, sh, "", "", opts, wear_ribbons=False)
                 if not info.get("legal") and not pokemon_service.SERVICE.allow_illegal:
+                    return None
+                if sh and not dex_versions.shiny_encounter_ok(route, info):
                     return None
                 return info
             except Exception:
@@ -445,13 +458,14 @@ def prepare_dex(args):
 
         def candidates():
             if min_level_mode:
-                for opts in opts_steps:
-                    for sh in shiny_choices:
-                        info = lowest_info(opts, sh)
-                        if info is not None:
-                            yield info
+                for shiny_choices in rounds:
+                    for opts in opts_steps:
+                        for sh in shiny_choices:
+                            info = lowest_info(opts, sh)
+                            if info is not None:
+                                yield info
                 return
-            for opts, lv, sh in attempts:
+            for opts, lv, sh in attempts():
                 info = try_make(lv, opts, sh)
                 if info is not None:
                     yield info
@@ -460,6 +474,10 @@ def prepare_dex(args):
             try:
                 raw = pokemon_service.prepare_offer(
                     "pla", base64.b64decode(info["data"]), fresh=True)
+                verdict = pokemon_service.SERVICE.check_bytes("pla", raw)
+                if not verdict.get("legal"):
+                    raise pokemon_service.BuilderError(
+                        str(verdict.get("problems") or verdict.get("report") or "not legal"))
                 encrypted = pla_pokemon.encrypt(raw)
                 actual_form = int(info.get("form_id", form) or 0)
                 actual_gender = info.get("gender")

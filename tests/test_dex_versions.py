@@ -86,17 +86,20 @@ def test_only_legal_always_shiny_cards_count():
 
 
 def test_a_shiny_comes_from_the_games_own_encounter_before_a_card_or_nowhere():
+    native = lambda shiny, gift: {"version": "SV", "shiny": shiny, "gift": gift}
     route = lambda enc: dex_versions.shiny_route(Service(enc), "sv", 448, {})
     # Lucario and Pelipper: wild and egg encounters can be shiny, even if a card also exists.
-    assert route([{"shiny": True, "gift": False}, {"shiny": False, "gift": False}]) == "wild"
-    assert route([{"shiny": True, "gift": False}, {"shiny": True, "gift": True}]) == "wild"
+    assert route([native(True, False), native(False, False)]) == "wild"
+    assert route([native(True, False), native(True, True)]) == "wild"
     # Miraidon and Meloetta: the only legal shiny is an always-shiny Mystery Gift card.
-    assert route([{"shiny": False, "gift": False}, {"shiny": True, "gift": True}]) == "gift"
+    assert route([native(False, False), native(True, True)]) == "gift"
     # Terapagos, Pecharunt and Ogerpon: no released shiny way at all.
-    assert route([{"shiny": False, "gift": False}]) == "none"
+    assert route([native(False, False)]) == "none"
     # The old Mythicals: their cards are never shiny either.
-    assert route([{"shiny": False, "gift": True}, {"shiny": False, "gift": True}]) == "none"
+    assert route([native(False, True), native(False, True)]) == "none"
     assert route([]) == "none"
+    # A shiny from another game's version is not a shiny this exchange may offer.
+    assert route([{"version": "GO", "shiny": True, "gift": False}]) == "none"
     assert dex_versions.shiny_route(Service(fail=True), "sv", 25, {}) == "none"
 
 
@@ -111,6 +114,70 @@ def test_the_shiny_switch_falls_back_to_a_plain_legal_pokemon():
     assert rounds("wild", True) == ((True, False),)
     # Miraidon: the always-shiny card is the only legal shiny, and a plain build follows it.
     assert rounds("gift", True) == ((True,), (False,))
+
+
+def test_only_native_versions_count_toward_a_shiny():
+    service = Service([
+        {"version": "GP", "shiny": True, "gift": False},
+        {"version": "GO", "shiny": True, "gift": False},   # GO Park, a transfer from Pokemon GO
+        {"version": "FRX", "shiny": True, "gift": True},  # not a version Let's Go plays
+    ])
+    native = dex_versions.native_encounters(service, "lgpe", 809, {}, 0)
+    assert [item["version"] for item in native] == ["GP"]
+    assert service.asked[-1] == ("lgpe", 809, {})
+    assert dex_versions.native_encounters(Service(fail=True), "lgpe", 809, {}, 0) == []
+    assert dex_versions.native_encounters(service, "unknown", 809, {}, 0) == []
+    assert dex_versions.NATIVE_VERSIONS["sv"] == frozenset({"SL", "VL", "SV"})
+
+
+def test_the_route_is_per_form_and_needs_a_native_shiny():
+    service = Service([
+        {"version": "SW", "shiny": True, "gift": False},
+        {"version": "SWSH", "shiny": True, "gift": True},
+    ])
+    route = lambda form: dex_versions.shiny_route(service, "swsh", 25, {}, form)
+    assert route(0) == "wild"
+    assert service.asked[-1] == ("swsh", 25, {})
+    # A form whose encounters cannot be shiny is a separate target, never a shiny offer.
+    assert dex_versions.shiny_route(Service([{"version": "SW", "shiny": False, "gift": False}]),
+                                    "swsh", 25, {}, 1) == "none"
+    assert dex_versions.shiny_route(Service([{"version": "SW", "shiny": True, "gift": True}]),
+                                    "swsh", 25, {}, 1) == "gift"
+    assert dex_versions.shiny_route(Service(fail=True), "swsh", 25, {}, 1) == "none"
+
+
+def test_a_shiny_build_must_come_from_its_routes_own_source():
+    ok = dex_versions.shiny_encounter_ok
+    assert ok("wild", {"encounter": "Wild Encounter (BD) Grass"})
+    assert ok("wild", {"encounter": "Egg"})
+    assert not ok("wild", {"encounter": "Event Gift (WC8)"})
+    assert not ok("wild", {"encounter": "GO Encounter (GO) (Wild): 2018.11.16-X"})
+    assert not ok("wild", {"encounter": "Gift Encounter"})
+    assert not ok("wild", {"encounter": "Transfer Encounter"})
+    assert ok("gift", {"encounter": "Event Gift (WA9)"})
+    assert ok("gift", {"encounter": "Starter Encounter"})
+    assert not ok("gift", {"encounter": "GO Encounter (GO) (Wild): 2018.11.16-X"})
+    assert not ok("none", {"encounter": "Wild Encounter (PLA) Standard"})
+
+
+def test_the_pokedex_exchange_shiny_census_representatives():
+    """Pinned cases from docs/dex_shiny_routes.md: forms whose only shiny is a transfer, a card or
+    none at all. A real helper is not started here; the census itself is in that document."""
+    def cases(game, rows):
+        return {form: dex_versions.shiny_route(
+            Service([{"version": v, "shiny": sh, "gift": g} for v, sh, g in enc]),
+            game, 25, {}, form) for form, enc in rows.items()}
+    assert cases("lgpe", {
+        0: [("GP", True, False), ("GO", True, False)],           # Bulbasaur: caught in the game
+        8: [("GG", False, False), ("GO", True, False)],          # partner Pikachu: GO-only shiny
+    }) == {0: "wild", 8: "none"}
+    assert cases("za", {0: [("ZA", False, False)]}) == {0: "none"}
+    assert cases("swsh", {1: [("SWSH", False, False)],
+                          2: [("SWSH", False, False), ("SWSH", True, True)]}) == {
+        1: "none", 2: "gift"}
+    assert cases("bdsp", {1: [("BD", False, False)]}) == {1: "none"}
+    assert cases("pla", {0: [("PLA", False, False)]}) == {0: "none"}
+    assert cases("sv", {0: [("SV", False, False), ("SL", True, True)]}) == {0: "gift"}
 
 
 def test_the_sv_pokedex_host_receives_both_trainers_and_the_version_names():

@@ -39,6 +39,7 @@ from pokeldn.host_support import resolve_keys, needs_root
 from pokeldn import launcher
 from pokeldn.app import screen
 from pokeldn.app import atomic
+from pokeldn.app import dex_versions
 
 
 # The departure's longest path (docs/za.md, A host leaving), plus a second.
@@ -398,7 +399,11 @@ def main(argv=None):
             levels = [] if min_level_mode else [int(args.dex_level or 0)]
             if levels and levels[0]:
                 levels.append(0)
-            shiny_choices = (True, False) if args.dex_shiny else (False,)
+            # A shiny is offered only where this game itself gives one (docs/dex_shiny_routes.md):
+            # its own catchable/hatchable encounter first, this generation's card only when there is
+            # none, and a plain legal Pokemon wherever no shiny has a released native way.
+            route = dex_versions.shiny_route(pokemon_service.SERVICE, "za", species, trainer, form)
+            rounds = dex_versions.shiny_rounds(route, args.dex_shiny)
 
             def make_offer(info):
                 legal = bool(info.get("legal"))
@@ -417,7 +422,12 @@ def main(argv=None):
                     return pokemon_service.offer_bytes("za", base64.b64decode(forced["data"]))
                 path = pokemon_service.prepare_file("za", info["file"], fresh=True)
                 with open(path, "rb") as offer_file:
-                    return offer_file.read()
+                    raw = offer_file.read()
+                verdict = pokemon_service.SERVICE.check_bytes("za", raw)
+                if not verdict.get("legal"):
+                    raise pokemon_service.BuilderError(
+                        str(verdict.get("problems") or verdict.get("report") or "not legal"))
+                return raw
 
             # A shiny-locked species falls back to non-shiny with the same choices
             # first. Only then drop a preference that cannot be met.
@@ -441,12 +451,18 @@ def main(argv=None):
                     current = dict(current)
                     current.pop(key, None)
                     opts_steps.append(dict(current))
-            if args.dex_level == -1:
-                attempts = ((opts, lv, sh) for lv in levels for opts in opts_steps
-                            for sh in shiny_choices)
-            else:
-                attempts = ((opts, lv, sh) for opts in opts_steps for lv in levels
-                            for sh in shiny_choices)
+            def attempts():
+                for shiny_choices in rounds:
+                    if args.dex_level == -1:
+                        for lv in levels:
+                            for opts in opts_steps:
+                                for sh in shiny_choices:
+                                    yield opts, lv, sh
+                    else:
+                        for opts in opts_steps:
+                            for lv in levels:
+                                for sh in shiny_choices:
+                                    yield opts, lv, sh
 
             def discard_probe(info):
                 path = info.get("file") if isinstance(info, dict) else None
@@ -461,6 +477,8 @@ def main(argv=None):
                     info = pokemon_service.SERVICE.make("za", species, trainer, lv, sh, "",
                                                         "", opts, wear_ribbons=False)
                     if not info.get("legal") and not pokemon_service.SERVICE.allow_illegal:
+                        return None
+                    if sh and not dex_versions.shiny_encounter_ok(route, info):
                         return None
                     return info
                 except Exception:
@@ -484,15 +502,16 @@ def main(argv=None):
                         low = mid + 1
                 return top
 
-            def candidates():
-                if min_level_mode:
+        def candidates():
+            if min_level_mode:
+                for shiny_choices in rounds:
                     for opts in opts_steps:
                         for sh in shiny_choices:
                             info = lowest_info(opts, sh)
                             if info is not None:
                                 yield info
-                    return
-                for opts, lv, sh in attempts:
+                return
+            for opts, lv, sh in attempts():
                     info = try_make(lv, opts, sh)
                     if info is not None:
                         yield info
@@ -509,8 +528,9 @@ def main(argv=None):
                     continue
             # A few species have no direct Z-A encounter in PKHeX: send a legal copy
             # transferred from another game instead (e.g. Scatterbug, Zygarde, Milotic).
+            # Such a transfer is never offered shiny: the shiny was not obtained in this game.
             for source, fallback_level in (("sv", 50), ("swsh", 70)):
-                for sh in shiny_choices:
+                for sh in (False,):
                     try:
                         built = pokemon_service.SERVICE.make(source, species, trainer, fallback_level,
                                                               sh, "", "",
