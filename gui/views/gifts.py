@@ -734,8 +734,8 @@ class GiftBuilder:
         rows = [pokemon_header(self.pokemon_preview(self.state, size=SIZE), header, spacing=10), self.forms]
         self._load_forms()
         if not egg:
-            rows += [ft.Row([self.name_field(tr('gifts.held_item_6af4a4', 'Held item'), "bag", "item", exclude={16}),
-                             self.name_field(tr('gifts.ball_ae5859', 'Ball'), "ball", "ball", exclude={16})],
+            rows += [ft.Row([self.name_field(tr('gifts.held_item_6af4a4', 'Held item'), "bag", "item", exclude={16, 1771, 1785}),
+                             self.name_field(tr('gifts.ball_ae5859', 'Ball'), "ball", "ball", exclude={16, 1771, 1785})],
                             spacing=10),
                      t.labeled_control(tr('gifts.nature_c71ce8', 'Nature'), t.dropdown(
                          [("random", tr('gifts.random_67bc48', 'Random'))] + [(str(n), name) for n, name in enumerate(pokemon.NATURES)],
@@ -850,7 +850,7 @@ class GiftBuilder:
                 del items[n]
                 self.commit(rebuild=True)
             return ft.Row([t.labeled_control(tr('gifts.item_652bcc', 'Item'), NamePicker(self.app, "swsh", "bag", str(items[n][0] or ""),
-                                                                item, optional=False, typeahead=True, exclude={16}).control, expand=True),
+                                                                item, optional=False, typeahead=True, exclude={16, 1771, 1785}).control, expand=True),
                            t.labeled_control(tr('gifts.how_many_e2a6ff', 'How many'), t.field(value=str(items[n][1]), mono=True, width=72, digits=True,
                                                                  on_change=quantity)),
                            t.field_line(t.icon_button("close", remove, tr('gifts.remove_c3812f', 'Remove')))],
