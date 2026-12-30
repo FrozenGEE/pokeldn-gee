@@ -183,7 +183,7 @@ def test_a_built_card_fixes_the_gender_so_the_reveal_and_the_party_agree():
 
 def test_sword_item_and_egg_cards_carry_the_bytes_a_retail_sword_redeemed():
     # Three Master Balls: kind 2, title index 3, (1, 3) at +0x20; an egg: +0x245 = 1, title index 1.
-    # The Master Ball card is no longer a preset, but the bytes a retail Sword redeemed stay covered.
+    # The Master Ball preset stays; the bytes a retail Sword redeemed stay covered.
     items = swsh.record(swsh.blank(kind="items", items=[[1, 3]]))
     assert (items[0x11], items[0x15], items[0x20:0x24]) == (2, 3, bytes.fromhex("01000300"))
     egg = swsh.record(swsh.PRESET["egg"].state)

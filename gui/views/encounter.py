@@ -270,7 +270,7 @@ class EncounterPicker:
             self.app, "sv", "item", str(self.value.get("item") or ""), self._item, typeahead=True,
             # The Strange Ball and the PLA balls exist in Paldea's item table but cannot be found
             # in a Paldea playthrough, so a raid must not hand them out.
-            exclude={1771, 1783, 1784, 1785}).control, expand=True))
+            exclude={16, 1771, 1783, 1784, 1785}).control, expand=True))
         fields.append(self._choice(tr('encounter.mark', 'Mark'), "mark", [(str(NO_MARK), tr('encounter.no_mark', 'None'))]
                                    + [(str(m["id"]), m["name"]) for m in info.get("marks", ())]))
         fields.append(self._entry(tr('encounter.scale_0_255_e4b57a', 'Scale (0-255)'), "scale", 0, 255,
