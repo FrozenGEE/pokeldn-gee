@@ -503,7 +503,8 @@ class GiftBuilder:
                       on_change=lambda e: self.edit(key, _number(e.control.value), target=target))
         return t.labeled_control(label, box)
 
-    def name_field(self, label, kind, key, target=None, optional=True, preview=False) -> ft.Control:
+    def name_field(self, label, kind, key, target=None, optional=True, preview=False,
+                   exclude=None) -> ft.Control:
         target = self.state if target is None else target
         names = species_frlg if self.game == "frlg" and kind == "species" else None
 
@@ -517,7 +518,8 @@ class GiftBuilder:
 
         picker = NamePicker(self.app, self.game, kind, str(target.get(key) or ""),
                             changed, optional=optional, names=names,
-                            typeahead=kind in ("species", "item", "bag"))   # thousand-name lists: search only
+                            typeahead=kind in ("species", "item", "bag"),   # thousand-name lists: search only
+                            exclude=exclude)
         field = t.labeled_control(label, picker.control, expand=True)
         if kind != "species" or not preview:
             return field
@@ -732,7 +734,8 @@ class GiftBuilder:
         rows = [pokemon_header(self.pokemon_preview(self.state, size=SIZE), header, spacing=10), self.forms]
         self._load_forms()
         if not egg:
-            rows += [ft.Row([self.name_field(tr('gifts.held_item_6af4a4', 'Held item'), "bag", "item"), self.name_field(tr('gifts.ball_ae5859', 'Ball'), "ball", "ball")],
+            rows += [ft.Row([self.name_field(tr('gifts.held_item_6af4a4', 'Held item'), "bag", "item", exclude={1}),
+                             self.name_field(tr('gifts.ball_ae5859', 'Ball'), "ball", "ball", exclude={1})],
                             spacing=10),
                      t.labeled_control(tr('gifts.nature_c71ce8', 'Nature'), t.dropdown(
                          [("random", tr('gifts.random_67bc48', 'Random'))] + [(str(n), name) for n, name in enumerate(pokemon.NATURES)],
@@ -832,7 +835,7 @@ class GiftBuilder:
         return self.swsh_pokemon(egg=True)
 
     def swsh_items(self) -> ft.Control:
-        items = self.state.setdefault("items", [[1, 1]])
+        items = self.state.setdefault("items", [[50, 1]])
 
         def row(n):
             def item(v):
@@ -847,7 +850,7 @@ class GiftBuilder:
                 del items[n]
                 self.commit(rebuild=True)
             return ft.Row([t.labeled_control(tr('gifts.item_652bcc', 'Item'), NamePicker(self.app, "swsh", "bag", str(items[n][0] or ""),
-                                                                item, optional=False, typeahead=True).control, expand=True),
+                                                                item, optional=False, typeahead=True, exclude={1}).control, expand=True),
                            t.labeled_control(tr('gifts.how_many_e2a6ff', 'How many'), t.field(value=str(items[n][1]), mono=True, width=72, digits=True,
                                                                  on_change=quantity)),
                            t.field_line(t.icon_button("close", remove, tr('gifts.remove_c3812f', 'Remove')))],

@@ -69,7 +69,7 @@ class Preset:
 def blank(**changes):
     state = {"kind": "pokemon", "species": 25, "level": 25, "form": 0, "moves": [84, 45, 86, 98],
              "item": 0, "ball": 0, "shiny": False, "nickname": "POKELDN", "ot": "POKELDN",
-             "gigantamax": False, "items": [[1, 3]], "outfits": ["pikachu-uniform"], "bp": 10,
+             "gigantamax": False, "items": [[50, 1]], "outfits": ["pikachu-uniform"], "bp": 10,
              "money": 10000, "card_id": 9999}
     state.update(changes)
     return state
@@ -82,8 +82,6 @@ PRESETS = (
            blank(gigantamax=True, dynamax_level=10)),
     Preset("egg", "Pikachu egg", "Pokemon", "An egg that hatches into Pikachu.",
            blank(kind="egg", level=1, nickname="")),
-    Preset("master-balls", "Three Master Balls", "Items", "Three Master Balls in the bag.",
-           blank(kind="items", items=[[1, 3]])),
     Preset("rare-candies", "Ten Rare Candies", "Items", "Ten Rare Candies in the bag.",
            blank(kind="items", items=[[50, 10]])),
     Preset("training-kit", "Training kit", "Items",

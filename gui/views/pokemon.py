@@ -5916,17 +5916,19 @@ class NamePicker:
 
                  names: list[dict] | Callable[[], list[dict]] | None = None, only=None, hint: str = "",
 
-                 typeahead: bool = False):
+                 typeahead: bool = False, exclude=None):
 
         """`names` replaces the PKHeX list, directly or through a loader run off the UI thread, for a
 
-        game whose ids differ from it; `only` keeps the ids it holds. `typeahead`: the long item lists
+        game whose ids differ from it; `only` keeps the ids it holds and `exclude` drops the ids it
 
-        are listed only as they are searched, not as one menu."""
+        names, for items the game cannot give away. `typeahead`: the long item lists are listed only
+
+        as they are searched, not as one menu."""
 
         self.app, self.game, self.kind, self.optional = app, game, NAME_LISTS[kind], optional
 
-        self.names, self.only, self.hint = names, only, hint
+        self.names, self.only, self.exclude, self.hint = names, only, exclude, hint
 
         self.picked = None     # icon_choices' update, once the names carry icons
 
@@ -5976,9 +5978,13 @@ class NamePicker:
 
     def _restricted(self, names: list[dict]) -> list[dict]:
 
-        """The names this picker may offer: `only` keeps the ids it holds."""
+        """The names this picker may offer: `only` keeps the ids it holds, `exclude` drops the rest."""
 
-        return names if self.only is None else [n for n in names if int(n["id"]) in self.only]
+        if self.only is not None:
+            names = [n for n in names if int(n["id"]) in self.only]
+        if self.exclude:
+            names = [n for n in names if int(n["id"]) not in self.exclude]
+        return names
 
 
 
@@ -6004,7 +6010,11 @@ class NamePicker:
 
         t.fit_search(self.dropdown)
 
-        self.dropdown.value = str(self.value) if self.value else (EMPTY if self.optional else None)
+        keys = [o.key for o in options]
+        if str(self.value) in keys:
+            self.dropdown.value = str(self.value)
+        else:
+            self.dropdown.value = EMPTY if self.optional else (keys[0] if keys else None)
 
         self.picked = icon_choices(self.app, self.dropdown, names, ribbon=self.kind == "ribbons")
 
