@@ -268,9 +268,10 @@ class EncounterPicker:
             for a in abilities], random=True))
         fields.append(t.labeled_control(tr('encounter.held_item_6af4a4', 'Held item'), NamePicker(
             self.app, "sv", "item", str(self.value.get("item") or ""), self._item, typeahead=True,
-            # The Strange Ball and the PLA balls exist in Paldea's item table but cannot be found
-            # in a Paldea playthrough, so a raid must not hand them out.
-            exclude={16, 1771, 1783, 1784, 1785}).control, expand=True))
+            # The Cherish, Strange and Origin balls and every Hisui ball item exist in Paldea's item
+            # table but cannot be found in a Paldea playthrough, so a raid must not hand them out.
+            exclude={16, 1622, 1640, 1641, 1642, 1643, 1710, 1711, 1712, 1713, 1746, 1747, 1748, 1749, 1750,
+                     1751, 1752, 1753, 1771, 1783, 1784, 1785}).control, expand=True))
         fields.append(self._choice(tr('encounter.mark', 'Mark'), "mark", [(str(NO_MARK), tr('encounter.no_mark', 'None'))]
                                    + [(str(m["id"]), m["name"]) for m in info.get("marks", ())]))
         fields.append(self._entry(tr('encounter.scale_0_255_e4b57a', 'Scale (0-255)'), "scale", 0, 255,
