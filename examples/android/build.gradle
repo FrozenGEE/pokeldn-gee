@@ -14,7 +14,7 @@ android {
         versionCode((System.getenv('POKELDN_ANDROID_VERSION_CODE') ?: '4') as int)
         // Display name only: the canonical version is pokeldn/__init__.py's __version__ (build.py
         // passes it here with the fork's -zh suffix); the updater parses that, never this.
-        versionName System.getenv('POKELDN_ANDROID_VERSION_NAME') ?: '0.69.1-zh'
+        versionName System.getenv('POKELDN_ANDROID_VERSION_NAME') ?: '0.83.1-zh'
         ndk { abiFilters 'arm64-v8a' }
     }
     signingConfigs {

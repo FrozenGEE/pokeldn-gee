@@ -14,12 +14,12 @@
 统一入口见：
 
 - [官方英文文档索引](../index.md)
-- [GEE 中文总览](../../README.zh-CN.md)
+- [GEE 中文总览](../../README.md)
 - [GEE 中文文档索引](../zh/README.md)
 - [GEE 功能详情](../zh/features.md)
 
 ## 归档原则
 
 1. 归档文件只从上游标签导出，不在原文中混合 GEE 分支的修改。
-2. GEE 分支自己的说明（中文）放在 `docs/zh/`；旧的 0.69.1 中文 README 存档在 `docs/archive/`。
+2. GEE 分支自己的说明（中文）放在 `docs/zh/`，根目录 `README.md` 为中文总览；官方英文说明原样归档在本目录。
 3. 更新上游版本时，替换 `README.en.md` 为上新的版本标签，并同步在 GEE 文档中注明基线版本。
