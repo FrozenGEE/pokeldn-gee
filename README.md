@@ -10,6 +10,11 @@
 
 # pokeldn
 
+> **GEE fork（大肥鱼编译版）**
+> 本仓库是 [Decryptu/pokeldn](https://github.com/Decryptu/pokeldn) 的中文定制分支。
+> 与上游的差异见 [.github/release-notes.md](.github/release-notes.md)；许可证保持 AGPL-3.0 不变。
+> 官方项目主页与文档见上方链接，本分支的问题请勿向上游反馈。
+
 pokeldn trades with retail Pokémon games on Switch and Switch 2 through an ESP32 board connected to a
 computer by USB. Nothing is installed on the console.
 

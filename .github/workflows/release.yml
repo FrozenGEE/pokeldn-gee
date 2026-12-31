@@ -22,11 +22,13 @@ permissions:
 jobs:
   # The suite on all three systems, the app's launch test included; nothing is published if it fails.
   check:
+    if: github.repository == 'Decryptu/pokeldn'
     uses: ./.github/workflows/check.yml
     with:
       macos_runner: ${{ inputs.macos_runner || 'hosted' }}
 
   firmware:
+    if: github.repository == 'Decryptu/pokeldn'
     runs-on: ubuntu-24.04
     container: espressif/idf:v6.1
     strategy:
@@ -90,6 +92,7 @@ jobs:
 
   # The controller firmware (docs/hardware_pad.md): an S3 over USB, a classic ESP32 over Bluetooth.
   pad:
+    if: github.repository == 'Decryptu/pokeldn'
     runs-on: ubuntu-24.04
     container: espressif/idf:v6.1
     strategy:
@@ -116,6 +119,7 @@ jobs:
           path: ${{ matrix.file }}
 
   app:
+    if: github.repository == 'Decryptu/pokeldn'
     needs: [firmware, pad]
     # actions: SignPath reads the job and its artifact; the unsigned upload is deleted after signing.
     permissions:
@@ -335,6 +339,7 @@ jobs:
 
   # The Android app (examples/android/README.md); scripts/android_release_key.py sets its signing secrets.
   android:
+    if: github.repository == 'Decryptu/pokeldn'
     needs: [firmware, pad]
     runs-on: ubuntu-24.04
     steps:
@@ -391,6 +396,7 @@ jobs:
 
   # The iOS app (examples/ios/README.md): unsigned, for AltStore or SideStore to sign on the phone.
   ios:
+    if: github.repository == 'Decryptu/pokeldn'
     # Xcode 26 or later: actool compiles the Icon Composer icon (gui/AppIcon.icon).
     runs-on: ${{ inputs.macos_runner == 'self-hosted' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'macos-26' }}
     steps:
@@ -418,6 +424,7 @@ jobs:
           path: pokeldn-ios.ipa
 
   checksums:
+    if: github.repository == 'Decryptu/pokeldn'
     needs: [app, android, ios]
     runs-on: ubuntu-24.04
     steps:
@@ -434,7 +441,7 @@ jobs:
           path: assets/SHA256SUMS
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: ${{ github.repository == 'Decryptu/pokeldn' && startsWith(github.ref, 'refs/tags/v') }}
     needs: [check, checksums]
     runs-on: ubuntu-24.04
     steps:

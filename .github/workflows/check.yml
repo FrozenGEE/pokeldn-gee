@@ -25,7 +25,7 @@ env:
 jobs:
   plan:
     name: Classify change and check documentation
-    if: ${{ !inputs.full && (github.event_name == 'push' || github.event_name == 'pull_request') }}
+    if: ${{ github.repository == 'Decryptu/pokeldn' && !inputs.full && (github.event_name == 'push' || github.event_name == 'pull_request') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
@@ -101,7 +101,7 @@ jobs:
   test:
     needs: plan
     # Release calls and manual runs bypass planning and always take the full matrix.
-    if: ${{ !cancelled() && needs.plan.outputs.focused != 'true' }}
+    if: ${{ github.repository == 'Decryptu/pokeldn' && !cancelled() && needs.plan.outputs.focused != 'true' }}
     strategy:
       fail-fast: false
       matrix:
