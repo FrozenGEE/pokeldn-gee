@@ -1,13 +1,12 @@
 # pokeldn 0.83.1
 
+> **GEE 编译版平台说明**：本分支仅支持 **Windows（x64）** 与 **Android（arm64）**；macOS、Linux、iPhone/iPad 不支持。
+
 This desktop app trades with seven Pokemon game families on a Switch or Switch 2
 through an ESP32 radio connected by USB. Nothing is installed on the console.
 
 ## What is new
 
-- **CH340 boards on macOS**: Automatic serial speed now keeps 115200 baud on WCH CH340 USB-to-UART
-  bridges (`1A86:7523`) on macOS instead of switching to 921600, fixing failed handshakes on those
-  boards while leaving CP2102 and other bridges at 921600.
 - **Serial speed settings**: Settings -> Advanced -> Serial speed now offers Automatic (default),
   115200 (no speed switch), 230400, 460800, 921600, and 1500000, and applies consistently to both
   Radio Test and session runs.
@@ -33,12 +32,8 @@ meant for commercial or promotional use; see the License section of the README.
 
 | Computer | File |
 |---|---|
-| macOS, Apple silicon | `pokeldn-macos-arm64.zip` |
-| macOS, Intel | `pokeldn-macos-x64.zip` |
 | Windows, x64 | `pokeldn-windows-x64.zip` |
-| Linux, x64 | `pokeldn-linux-x64.tar.gz` |
 | Android, arm64 | `pokeldn-android-arm64.apk` |
-| iPhone and iPad (AltStore, SideStore) | `pokeldn-ios.ipa` |
 
 Each app includes PKHeX.Core and firmware for classic ESP32, ESP32-S2, ESP32-S3, ESP32-C3 and ESP32-C6. Python, .NET
 and ESP-IDF are bundled or unnecessary for running the app. Supply your own `prod.keys`.
@@ -52,11 +47,8 @@ Code signing policy: free code signing provided by [SignPath.io](https://about.s
 
 ## First run
 
-1. Extract the archive for your computer. On Windows, run `pokeldn.exe` inside the extracted `pokeldn` folder.
-   - macOS: the app is unsigned, so the first launch is blocked. Open it once and close the warning,
-     then open System Settings, Privacy & Security, scroll down to Security and press Open Anyway next
-     to pokeldn, then confirm with your password. Later launches open normally.
-   - Windows: if SmartScreen stops the app, choose More info, then Run anyway.
+1. On Windows (x64), extract the archive and run `pokeldn.exe` inside the extracted `pokeldn` folder.
+   If SmartScreen stops the app, choose More info, then Run anyway. On Android (arm64), install the APK.
 2. Choose `prod.keys` when prompted.
 3. Connect one supported board with a USB data cable. S3, C3 and C6 boards use native USB Serial/JTAG; S2 boards use native USB.
    On Windows, a classic ESP32 needs its USB chip's driver first (CP210x or CH340); the Board page
@@ -84,9 +76,7 @@ Received Pokemon are saved in `Documents/pokeldn/Received`, with a configurable 
 
 ## Platform notes
 
-macOS requires macOS 12 or later. Linux requires GTK 3, libsecret and access
-to the serial port; on distributions using the `dialout` group, run `sudo usermod -aG dialout "$USER"`
-and log out and back in.
+This GEE fork supports Windows (x64) and Android (arm64) only. macOS, Linux, and iPhone/iPad are not supported.
 
 [Setup and protocol documentation](https://decryptu.github.io/pokeldn/) contains the per-game
 requirements. Attach the latest session recording from Settings to an

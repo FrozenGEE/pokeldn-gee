@@ -1,6 +1,7 @@
 # GEE 中文分支：全部新增功能与修复说明
 
 > 适用版本：**0.83.1-gee**（基于上游 v0.83.1 + GEE fork 自有改动）。
+> 平台支持：本 GEE 编译版仅支持 **Windows（x64）** 与 **Android（arm64）**；macOS、Linux、iPhone/iPad 不支持。
 > 本文档描述「官方版没有、GEE 分支新增或重做」的内容，按功能分区，并尽量按游戏给出覆盖范围、数量与定位规则。
 > 所有数量都以本仓库当前代码和 PKHeX.Core 26.12.2 的数据为准；宝可梦数据/合法路线会随 PKHeX 更新而变化，界面中的数量是实时计算的。
 
@@ -244,7 +245,7 @@
 
 ## 七、Bug 修复清单（相对官方版/本分支发展过程中）
 
-### 7.1 Android / 桌面稳定性
+### 7.1 Android / Windows 稳定性
 
 - **`settings.tmp` 并发保存崩溃**：`Settings.save()` 原来用固定临时文件名，UI 线程与后台线程同时保存时会互相删掉临时文件，抛出
   `[Errno 2] No such file or directory: .../settings.tmp -> .../settings.json`。已新增 `pokeldn/app/atomic.py`（按路径加锁、唯一临时名、写入后 `os.replace`），
@@ -252,7 +253,7 @@
 - **Android 全图鉴交换白屏/卡死**：目标列表改为在后台线程构建（`ItemQueue` 延迟/线程化初始化），并用一次性批量名称表获取形态候选（`game_form_map`），避免在 UI 线程做数百次 PKHeX 往返；当前版本已缓存并限制分页大小。
 - **Android 版本覆盖安装**：`versionCode` 改为跟随 `__version__` 生成（不再固定），升级不会因版本码不增而失败。
 - **Android 构建**：NDK clang 路径、NativeAOT 链接探测、`python3.13` 找不到时通过 `POKELDN_ANDROID_BUILD_PYTHON` 指定工具链 Python；帮助器正确随 APK 打包。
-- **Windows/macOS/Linux**：无新增依赖问题；桌面包在缺少加密组件的隐藏导入警告（PyInstaller 的预期噪音）下可正常构建。
+- **Windows x64**：在缺少加密组件的隐藏导入警告（PyInstaller 的预期噪音）下可正常构建。
 
 ### 7.2 交换 / GUI
 
