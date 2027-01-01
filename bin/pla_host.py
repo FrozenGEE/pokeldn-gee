@@ -483,7 +483,9 @@ def prepare_dex(args):
                 if not verdict.get("legal"):
                     raise pokemon_service.BuilderError(
                         str(verdict.get("problems") or verdict.get("report") or "not legal"))
-                encrypted = pla_pokemon.encrypt(raw)
+                # prepare_offer hands back PKHeX's encrypted party record (like sv_host);
+                # re-encrypting it would scramble the data and the console shows an egg.
+                encrypted = raw
                 actual_form = int(info.get("form_id", form) or 0)
                 actual_gender = info.get("gender")
                 actual_gender = 2 if actual_gender is None else int(actual_gender)
