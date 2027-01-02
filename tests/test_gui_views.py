@@ -3840,6 +3840,8 @@ def test_dex_trade_gender_diff_toggle_keeps_the_same_target(monkeypatch, tmp_pat
     queue.progress_path.write_text(json.dumps({"next": 100}), encoding="utf-8")
     queue.state["next"] = 100
     _, _old_units, before, *_ = queue._progress()
+    queue.dex_field.value = str(before["dex"])
+    queue.variant_field.value = queue._variant_text(before)
     queue.gender_diff_field.value = True
     queue._gender_diff_changed(None)
     stored = json.loads(queue.progress_path.read_text(encoding="utf-8"))["next"]
@@ -3852,11 +3854,37 @@ def test_dex_trade_gender_diff_toggle_keeps_the_same_target(monkeypatch, tmp_pat
         (index, unit) for index, unit in enumerate(with_gender, 1)
         if unit.get("supplement") == "gender")
     queue._remember_next(gender_index)
+    queue.dex_field.value = str(gender_unit["dex"])
+    queue.variant_field.value = queue._variant_text(gender_unit)
     queue.gender_diff_field.value = False
     queue._gender_diff_changed(None)
     _, _base_units, after_base, *_ = queue._progress()
     assert after_base["dex"] == gender_unit["dex"]
     assert not after_base.get("supplement")
+
+
+def test_dex_trade_gender_diff_toggle_keeps_the_typed_target(monkeypatch, tmp_path):
+    from gui.views import item_queue as iq
+    monkeypatch.setattr(ft.TextField, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    app = SimpleNamespace(ui=lambda f: f(), settings=SimpleNamespace(sprites=False), page=None)
+    queue = iq.ItemQueue(app, "za", {}, lambda state: None)
+    queue.progress_path = tmp_path / "za-dex-progress.json"
+    queue.progress_path.write_text(json.dumps({"next": 100}), encoding="utf-8")
+    queue.state["next"] = 100
+    queue._render()
+    queue.dex_field.value = "1"
+    queue._typed(None)
+    assert "No.001" in queue.target_text.value
+
+    queue.gender_diff_field.value = True
+    queue._gender_diff_changed(None)
+    assert queue.dex_field.value == "1"
+    assert "No.001" in queue.target_text.value
+    stored = json.loads(queue.progress_path.read_text(encoding="utf-8"))["next"]
+    _, units, unit, *_ = queue._progress()
+    assert stored == 1 and unit["dex"] == 1
 
 
 def test_pla_dex_trade_gender_diff_adds_sex_supplements():

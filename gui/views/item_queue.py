@@ -1163,6 +1163,20 @@ class ItemQueue:
 
     def _gender_diff_changed(self, ev) -> None:
         data, old_units, old_unit, _completed, _total, _done = self._progress()
+        # The player may have typed a Dex number without confirming it yet. Keep
+        # the target on screen across the switch instead of jumping to the
+        # stored progress cursor.
+        try:
+            shown_dex = int(self.dex_field.value or 0)
+        except (TypeError, ValueError):
+            shown_dex = 0
+        if shown_dex:
+            shown_variant = self._variant_number(self.variant_field.value)
+            shown_unit = next((unit for unit in old_units
+                               if int(unit.get("dex") or 0) == shown_dex
+                               and int(unit.get("variant", 0)) == shown_variant), None)
+            if shown_unit is not None:
+                old_unit = shown_unit
         old_identity = self._unit_identity(old_unit) if old_unit is not None else None
         self.state["gender_diff"] = bool(self.gender_diff_field.value)
         gender = str(self.state.get("gender") or "male")
