@@ -664,6 +664,8 @@ class GamesView:
                  "04. Mega and Primal forms are not exchanged as separate forms: the base form is traded and mega-evolves with its own Mega Stone."),
                 ("catalog.za_dex_notes_legal",
                  "05. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+                ("catalog.za_dex_notes_running",
+                 "06. To change settings midway, stop the exchange first and start it again for the changes to take effect. Progress is not refreshed while exchanging."),
             ]
         if g == "pla":
             return [
@@ -677,6 +679,8 @@ class GamesView:
                  "04. Forms that cannot be legally obtained in this game are hidden from the exchange."),
                 ("catalog.pla_dex_notes_legal",
                  "05. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+                ("catalog.pla_dex_notes_running",
+                 "06. To change settings midway, stop the exchange first and start it again for the changes to take effect. Progress is not refreshed while exchanging."),
             ]
         if g == "lgpe":
             return [
@@ -690,6 +694,8 @@ class GamesView:
                  "04. Forms that cannot be legally obtained in this game are hidden from the exchange."),
                 ("catalog.lgpe_dex_notes_legal",
                  "05. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+                ("catalog.lgpe_dex_notes_running",
+                 "06. To change settings midway, stop the exchange first and start it again for the changes to take effect. Progress is not refreshed while exchanging."),
             ]
         if g == "swsh":
             return [
@@ -705,6 +711,8 @@ class GamesView:
                  "05. Forms that cannot be legally obtained in this game are hidden from the exchange."),
                 ("catalog.swsh_dex_notes_legal",
                  "06. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+                ("catalog.swsh_dex_notes_running",
+                 "07. To change settings midway, stop the exchange first and start it again for the changes to take effect. Progress is not refreshed while exchanging."),
             ]
         if g == "bdsp":
             return [
@@ -720,6 +728,8 @@ class GamesView:
                  "05. Forms that cannot be legally obtained in this game are hidden from the exchange."),
                 ("catalog.bdsp_dex_notes_legal",
                  "06. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+                ("catalog.bdsp_dex_notes_running",
+                 "07. To change settings midway, stop the exchange first and start it again for the changes to take effect. Progress is not refreshed while exchanging."),
             ]
         if g == "sv":
             return [
@@ -735,6 +745,8 @@ class GamesView:
                  "05. Pokemon and forms that cannot be legally obtained in Scarlet/Violet are hidden, such as the Poké Ball Pattern Vivillon, or some of Pikachu's cap forms. Various Vivillon patterns, Rotom forms and Flabébé colors can be traded normally."),
                 ("catalog.sv_dex_notes_legal",
                  "06. Every Pokemon on this page is legal, even when the settings allow trading non-legal Pokemon."),
+                ("catalog.sv_dex_notes_running",
+                 "07. To change settings midway, stop the exchange first and start it again for the changes to take effect. Progress is not refreshed while exchanging."),
             ]
         return []
 
