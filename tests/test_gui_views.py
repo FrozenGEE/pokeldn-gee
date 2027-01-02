@@ -3520,6 +3520,26 @@ def test_a_picked_encounter_fixes_its_ball_gender_and_size():
     assert Options.chosen == {"ball": 4, "gender": 0, "size": 128}
 
 
+def test_a_legal_frlg_egg_locks_the_ball_to_a_poke_ball(monkeypatch):
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", False)
+    box = SimpleNamespace(value="2", disabled=False, update=lambda: None)
+    picker = SimpleNamespace(value={"species": 25, "options": {"egg": True, "ball": 2}},
+                             game="frlg", ribbons=SimpleNamespace(redraw=lambda: None))
+    options = OfferOptions(picker)
+    options.choices["ball"] = box
+    options.head = SimpleNamespace(update=lambda: None)
+    options.egg_changed(True)
+    assert options.chosen["ball"] == 4
+    assert box.value == "4" and box.disabled
+    options.chosen.pop("egg")
+    options.egg_changed(False)
+    assert not box.disabled
+    monkeypatch.setattr(pokemon.SERVICE, "allow_illegal", True)
+    options.chosen["egg"], options.chosen["ball"] = True, 2
+    options.egg_changed(True)
+    assert options.chosen["ball"] == 2
+
+
 def test_allow_non_legal_is_forced_off_once_on_the_next_version(tmp_path, monkeypatch):
     """A settings file written by the preceding release starts this version with both non-legal switches
     off once; turning them on again sticks, because the saved file then carries the one-time marker."""

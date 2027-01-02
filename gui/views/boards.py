@@ -316,12 +316,11 @@ class BoardView:
                 action.append(t.button(tr('boards.open_control_a27fbe', 'Open Control'), lambda e: self.app.navigate("controller"), "joystick",
                                        filled=not f.update))
         lead = (PixelActivity(tr('boards.working_a92f04', 'Working')) if icon is None else t.pixel_icon(icon, size=18, color=color))
-        status_row = ft.Row([
+        status_row = t.text_row(
             ft.Container(lead, width=20, height=20, alignment=ft.Alignment.CENTER),
-            ft.Column([t.text(title, 14, weight=ft.FontWeight.W_600),
-                       *([t.text(detail, 12, t.MUTED)] if detail else [])], spacing=2, expand=True),
-            *action,
-        ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+            [t.text(title, 14, weight=ft.FontWeight.W_600),
+             *([t.text(detail, 12, t.MUTED)] if detail else [])],
+            action, spacing=10)
         body = [
             ft.Row([
                 t.pixel_icon(f.firmware.icon if f.firmware else "cpu", size=48, color=t.BLUE),

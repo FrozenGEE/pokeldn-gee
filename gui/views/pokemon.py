@@ -792,6 +792,12 @@ class PokemonPicker:
 
             self.ribbons.egg_changed(False)
 
+            offer_options = getattr(self, "options", None)
+
+            if offer_options is not None:
+
+                offer_options.egg_changed(False)
+
             self.on_change(dict(self.value))
 
         try:
@@ -827,6 +833,12 @@ class PokemonPicker:
             options.pop("egg", None)
 
         self.ribbons.egg_changed(bool(e.control.value))
+
+        offer_options = getattr(self, "options", None)
+
+        if offer_options is not None:
+
+            offer_options.egg_changed(bool(e.control.value))
 
         self.on_change(dict(self.value))
 
@@ -3142,6 +3154,8 @@ LOADING_OPTIONS = tr('pokemon.loading_options_86dc28', 'Loading options')
 
 FORM_SHAPE = ((1,), (3, 3), (2, 2), (), (6,), (6,), ())
 
+FRLG_POKE_BALL = 4
+
 
 
 
@@ -3169,6 +3183,10 @@ class OfferOptions:
         self.defaults_applied = False   # friendship 255 for a fresh build, once
 
         self.choices: dict[str, ft.Dropdown] = {}   # the dropdowns on screen, by choice key
+
+        self.icon_sets: dict[str, object] = {}     # their icon setters, for a value changed here
+
+        self.fixed_ball = None
 
         self.six_ok: dict[tuple[int, int], bool] = {}   # (species, form) -> 6V possible (can_six)
 
@@ -3390,11 +3408,77 @@ class OfferOptions:
 
             self.picker.egg.value = False
 
+            self.egg_changed(False)
+
         try:
 
             row.update()
 
         except RuntimeError:    # the picker left the page
+
+            pass
+
+
+
+    def _egg_ball_locked(self, egg: bool | None = None) -> bool:
+
+        """A legal FireRed/LeafGreen egg is always built in a Poke Ball."""
+
+        game = getattr(self.picker, "game", "")
+
+        egg = bool(self.chosen.get("egg")) if egg is None else egg
+
+        return (game == "frlg" and not getattr(self.picker, "raid", False) and egg
+
+                and not getattr(SERVICE, "allow_illegal", False))
+
+
+
+    def egg_changed(self, egg: bool) -> None:
+
+        """Keep the ball locked to Poke Ball while a legal FRLG egg build is selected."""
+
+        if getattr(self.picker, "game", "") != "frlg":
+
+            return
+
+        locked = self._egg_ball_locked(egg)
+
+        if locked:
+
+            self.chosen["ball"] = FRLG_POKE_BALL
+
+        box = self.choices.get("ball")
+
+        if box is not None:
+
+            if locked:
+
+                box.value = str(FRLG_POKE_BALL)
+
+                icon = self.icon_sets.get("ball")
+
+                if icon is not None:
+
+                    icon(str(FRLG_POKE_BALL))
+
+            box.disabled = locked or self.fixed_ball is not None
+
+            try:
+
+                box.update()
+
+            except RuntimeError:
+
+                pass
+
+        self._label()
+
+        try:
+
+            self.head.update()
+
+        except RuntimeError:
 
             pass
 
@@ -3617,6 +3701,10 @@ class OfferOptions:
 
         self.choices = {}  # the dropdowns on screen, by choice key
 
+        self.icon_sets = {}
+
+        self.fixed_ball = None
+
         # A fresh build starts at friendship 255 and, in Sword/Shield, Dynamax level 10; a file or an import
 
         # keeps its own.
@@ -3747,6 +3835,13 @@ class OfferOptions:
         self._fit_encounter(chosen_now)
 
         fixed_ball = chosen_now.get("fixed_ball") if chosen_now else None
+
+        self.fixed_ball = fixed_ball
+
+        if self._egg_ball_locked():
+
+            self.chosen["ball"] = FRLG_POKE_BALL
+
         fixed_gender = chosen_now.get("gender") if chosen_now else None
         fixed_size = chosen_now.get("size") if chosen_now else None
 
@@ -3761,7 +3856,7 @@ class OfferOptions:
             first.append(t.labeled_control(tr('pokemon.gender_a04630', 'Gender'), self._gender(disabled=fixed_gender in (0, 1)), expand=True))
 
         ball_choice = self._choice("ball", found["balls"], any_label=tr('pokemon.default', 'Default'))
-        if fixed_ball is not None:
+        if fixed_ball is not None or self._egg_ball_locked():
             ball_choice.disabled = True
         game_key = getattr(self.picker, "game", "")
         frlg_pair = game_key in ("frlg", "za") and not raid
@@ -4059,6 +4154,10 @@ class OfferOptions:
         icon = icon_choices(getattr(self.picker, "app", None), dropdown, names)
 
         self.choices[key] = dropdown
+
+        if icon is not None:
+
+            self.icon_sets[key] = icon
 
         self.lazy.append(dropdown)
 

@@ -30,6 +30,17 @@ def value_of(field: Field, values: dict):
     return values.get(field.key, field.default)
 
 
+def restore_code_defaults(tool_values: dict, catalog) -> None:
+    """A stored empty link code takes its field's default: a session saved before the field had one
+    would otherwise open blank. A code the user clears after this is left empty and still blocks Start."""
+    for game in catalog:
+        for tool in game.tools:
+            stored = tool_values.get(tool.key, {}).get("values", {})
+            for field in tool.fields:
+                if field.kind == "code" and field.default and stored.get(field.key) == "":
+                    stored[field.key] = field.default
+
+
 def steps(tool: Tool, values: dict) -> list[str]:
     """The tool's console steps as its fields stand: a (step, (flag, value)) only while that field
     has that value; a gift builder's value is its tab."""

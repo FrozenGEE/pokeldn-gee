@@ -3,7 +3,7 @@ flag renamed in bin/ fails here instead of in a user's session."""
 import pytest
 
 from pokeldn.app.catalog import GAMES, activities, check_variant
-from pokeldn.app.command import accepted, build, missing_offer
+from pokeldn.app.command import accepted, build, missing_offer, restore_code_defaults, value_of
 from pokeldn.app.dex_items import size_class_of, size_floor
 from pokeldn.app.introspect import parser_of
 from pokeldn.app.settings import Settings
@@ -112,6 +112,17 @@ def test_pla_sends_the_apps_trainer_gender_in_its_data_exchange_record(key):
     tool = next(t for game in GAMES for t in game.tools if t.key == key)
     args = build(tool, {}, {}, Settings(gender=1))
     assert parser_of(tool.script).parse_args(args).gender == 1
+
+
+@pytest.mark.parametrize("key", ["pla-host", "pla-join", "pla-item-host"])
+def test_pla_tools_default_the_link_code_to_11111111(key):
+    tool = next(t for game in GAMES for t in game.tools if t.key == key)
+    field = next(f for f in tool.fields if f.kind == "code")
+    assert field.default == "11111111"
+    assert value_of(field, {}) == "11111111"
+    stored = {key: {"values": {"--code": ""}, "extra": {}}}
+    restore_code_defaults(stored, GAMES)
+    assert stored[key]["values"]["--code"] == "11111111"   # a session saved before this default
 
 
 QUEUES = [(tool, f) for tool in TOOLS for f in tool.fields if f.kind == "pokemon" and f.queued]
