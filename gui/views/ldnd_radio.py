@@ -16,6 +16,7 @@ from gui import theme as t
 from gui.views.widgets import open_folder
 from pokeldn.ldn import ldnd_daemon as ld
 from pokeldn.ldn.ldnd import pipe_exists
+from pokeldn.windowless import NO_WINDOW
 
 
 def problem_text(key: str) -> str:
@@ -190,7 +191,7 @@ class LdndRadio:
             self._open(ld.ZADIG_URL)
             return
         try:
-            subprocess.Popen([str(path)], cwd=str(path.parent))
+            subprocess.Popen([str(path)], cwd=str(path.parent), **NO_WINDOW)
         except OSError as error:
             self._say(tr('ldnd.could_not_open_zadig', 'Could not open Zadig: {error}', error=error), t.RED)
             self.view.render(update=True)

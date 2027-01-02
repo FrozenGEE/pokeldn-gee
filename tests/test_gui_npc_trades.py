@@ -41,9 +41,9 @@ def test_a_form_is_drawn_from_its_own_sprite():
     import zipfile
     from pokeldn.app.sprite_forms import sprite_key
 
-    assert sprite_key(670, 5) == "670-eternalflower"
+    assert sprite_key(670, 5) == 10061
     with zipfile.ZipFile(npc_trades.__file__.rsplit("gui", 1)[0] + "pokeldn_mod/bundled/icons.zip") as archive:
-        assert "sprites/normal/670-eternalflower.png" in archive.namelist()
+        assert "sprites/normal/10061.png" in archive.namelist()
 
 
 def test_a_form_names_the_pokemon_with_the_form():
