@@ -529,30 +529,52 @@ def main(argv=None):
             # A few species have no direct Z-A encounter in PKHeX: send a legal copy
             # transferred from another game instead (e.g. Scatterbug, Zygarde, Milotic).
             # Such a transfer is never offered shiny: the shiny was not obtained in this game.
-            for source, fallback_level in (("sv", 50), ("swsh", 70)):
-                for sh in (False,):
-                    try:
-                        built = pokemon_service.SERVICE.make(source, species, trainer, fallback_level,
-                                                              sh, "", "",
-                                                              {"held_item": 0},
-                                                              wear_ribbons=False)
-                        if not built.get("legal"):
-                            continue
-                        moved = pokemon_service.SERVICE.move(source, "za",
-                                                              base64.b64decode(built["data"]), 0, trainer)
-                        moved_data = base64.b64decode(moved["data"])
-                        if item:
-                            forced = pokemon_service.SERVICE.check_bytes(
-                                "za", moved_data, fields={"held_item": item}, repair=False)
-                            if forced.get("legal"):
-                                moved_data = base64.b64decode(forced["data"])
-                        raw = pokemon_service.prepare_offer("za", moved_data, fresh=True)
-                        actual_form = int(moved.get("form_id", form) or 0)
-                        actual_gender = moved.get("gender", built.get("gender"))
-                        actual_gender = 2 if actual_gender is None else int(actual_gender)
-                        return raw, actual_form, actual_gender
-                    except Exception:
+            def transfer_from(source, level):
+                try:
+                    built = pokemon_service.SERVICE.make(source, species, trainer, level,
+                                                          False, "", "",
+                                                          {"held_item": 0},
+                                                          wear_ribbons=False)
+                    if not built.get("legal"):
+                        discard_probe(built)
+                        return None
+                    moved = pokemon_service.SERVICE.move(source, "za",
+                                                          base64.b64decode(built["data"]),
+                                                          0, trainer)
+                    moved_data = base64.b64decode(moved["data"])
+                    if item:
+                        forced = pokemon_service.SERVICE.check_bytes(
+                            "za", moved_data, fields={"held_item": item}, repair=False)
+                        if forced.get("legal"):
+                            moved_data = base64.b64decode(forced["data"])
+                    raw = pokemon_service.prepare_offer("za", moved_data, fresh=True)
+                    actual_form = int(moved.get("form_id", form) or 0)
+                    actual_gender = moved.get("gender", built.get("gender"))
+                    actual_gender = 2 if actual_gender is None else int(actual_gender)
+                    return raw, actual_form, actual_gender
+                except Exception:
+                    return None
+
+            for source in ("sv", "swsh"):
+                if min_level_mode:
+                    top = transfer_from(source, 100)
+                    if top is None:
                         continue
+                    low, high = 1, 100
+                    best = top
+                    while low < high:
+                        mid = (low + high) // 2
+                        got = transfer_from(source, mid)
+                        if got is not None:
+                            best = got
+                            high = mid
+                        else:
+                            low = mid + 1
+                    return best
+                for lv in levels:
+                    result = transfer_from(source, lv)
+                    if result is not None:
+                        return result
             return None
 
         dex_offers = []

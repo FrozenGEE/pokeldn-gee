@@ -125,6 +125,18 @@ def test_pla_tools_default_the_link_code_to_11111111(key):
     assert stored[key]["values"]["--code"] == "11111111"   # a session saved before this default
 
 
+@pytest.mark.parametrize("key", ["za-host", "za-join", "za-item-host"])
+def test_za_tools_default_the_link_code_to_11111111(key):
+    """ZA local search with an empty code does not find the host; use an explicit code by default."""
+    tool = next(t for game in GAMES for t in game.tools if t.key == key)
+    field = next(f for f in tool.fields if f.kind == "code")
+    assert field.default == "11111111"
+    assert value_of(field, {}) == "11111111"
+    stored = {key: {"values": {"--code": ""}, "extra": {}}}
+    restore_code_defaults(stored, GAMES)
+    assert stored[key]["values"]["--code"] == "11111111"
+
+
 QUEUES = [(tool, f) for tool in TOOLS for f in tool.fields if f.kind == "pokemon" and f.queued]
 
 
