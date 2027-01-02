@@ -20,6 +20,44 @@ def test_english_presentation_keeps_module_text_and_identifiers():
     assert localization.app_log("[done] trade 1 complete") == "[done] trade 1 complete"
 
 
+def test_bank_transfer_refusals_are_shown_in_the_pack_language(monkeypatch):
+    """PKHeX's bank routes and moves name a species inside an English sentence; the pack replaces
+    the whole sentence instead of leaving `圈圈熊 is not in that game.` behind."""
+    strings = {
+        "pokemon.transfer_form_not_in_game": "{value0}的这个形态不在这个游戏中。",
+        "pokemon.transfer_not_in_game": "{value0}不在这个游戏中。",
+        "pokemon.no_transfer_route": "PKHeX 没有可传入这个游戏的路线（{value0}）。",
+        "bank.file_too_big": "这个文件太大，不可能是宝可梦文件或游戏存档。",
+        "pokemon.file_too_big": "这个文件太大，不可能是单只宝可梦。",
+        "pokemon.not_a_record": "这不是所选游戏的宝可梦记录。",
+        "bank.queue_full_reason": "{value0} 已有 {value1} 只宝可梦在队列中。",
+    }
+    messages = {
+        "HOME cannot send Pokemon into this game.": "HOME 无法把宝可梦传送到这个游戏中。",
+        "The Pokemon checksum is invalid.": "宝可梦的校验和无效。",
+    }
+    monkeypatch.setattr(i18n, "_pack", SimpleNamespace(locale="zh-Hans", resources={
+        "messages": messages, "terms": {}}))
+    monkeypatch.setattr(i18n, "_strings", strings)
+    assert localization.error_message(ValueError("圈圈熊 is not in that game.")) == "圈圈熊不在这个游戏中。"
+    assert localization.error_message(ValueError("This form of 洛托姆 is not in that game.")) == "洛托姆的这个形态不在这个游戏中。"
+    assert localization.error_message(ValueError("PKHeX has no transfer route (NoRoute).")) == (
+        "PKHeX 没有可传入这个游戏的路线（NoRoute）。")
+    assert localization.error_message(ValueError("HOME cannot send Pokemon into this game.")) == (
+        "HOME 无法把宝可梦传送到这个游戏中。")
+    assert localization.error_message(ValueError("The Pokemon checksum is invalid.")) == "宝可梦的校验和无效。"
+    assert localization.error_message(ValueError("This file is too big to be a Pokemon or a game save.")) == (
+        "这个文件太大，不可能是宝可梦文件或游戏存档。")
+    assert localization.error_message(ValueError("This file is too big to be one Pokemon.")) == (
+        "这个文件太大，不可能是单只宝可梦。")
+    assert localization.error_message(ValueError("This is not a Pokemon record of the selected game.")) == (
+        "这不是所选游戏的宝可梦记录。")
+    assert localization.error_message(ValueError("图鉴全图鉴交换工具 already has 6 Pokemon queued.")) == (
+        "图鉴全图鉴交换工具 已有 6 只宝可梦在队列中。")
+    monkeypatch.setattr(i18n, "_pack", None)
+    assert localization.error_message(ValueError("圈圈熊 is not in that game.")) == "圈圈熊 is not in that game."
+
+
 def test_translated_document_keeps_original_fragment_ids():
     pytest.importorskip("flet")
     from gui.views.widgets import heading_sections
@@ -363,4 +401,3 @@ def test_document_titles_use_messages_and_keep_navigation_keys(french_copy, tmp_
     assert any(s.file == "child.md" and s.page == expected and s.anchor == "child" for s in sections)
     monkeypatch.setattr(i18n, "_pack", None)
     assert docs.page_title(child) == "Child"
-

@@ -1139,7 +1139,46 @@ class ItemQueue:
         self.state["single_count"] = raw
         self.on_change(self.state)
 
+    def _unit_identity(self, unit):
+        return (int(unit.get("dex") or 0), int(unit.get("form") or 0),
+                str(unit.get("supplement") or ""),
+                int(unit.get("variant", 0)))
+
+    def _remember_next(self, nxt: int) -> None:
+        self.state["next"] = int(nxt)
+        if self.is_preview:
+            return
+        with atomic.lock(self.progress_path):
+            try:
+                data = json.loads(self.progress_path.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    data = {}
+            except Exception:
+                data = {}
+            data = dict(data)
+            data["next"] = int(nxt)
+            atomic.write_text(self.progress_path,
+                              json.dumps(data, ensure_ascii=False),
+                              encoding="utf-8")
+
     def _gender_diff_changed(self, ev) -> None:
+        data, old_units, old_unit, _completed, _total, _done = self._progress()
+        old_identity = self._unit_identity(old_unit) if old_unit is not None else None
         self.state["gender_diff"] = bool(self.gender_diff_field.value)
+        gender = str(self.state.get("gender") or "male")
+        new_units = self._units_for(data, gender)
+        if old_identity is not None:
+            dex, form, kind, variant = old_identity
+            new_ordinal = next((index for index, unit in enumerate(new_units, 1)
+                                if self._unit_identity(unit) == old_identity), None)
+            if new_ordinal is None:
+                # Toggling gender differences off removes those supplement targets.
+                # Stay on the same species instead of jumping elsewhere in the list.
+                new_ordinal = next((index for index, unit in enumerate(new_units, 1)
+                                    if int(unit.get("dex") or 0) == dex
+                                    and int(unit.get("variant", 0)) == 0
+                                    and not unit.get("supplement")), None)
+            if new_ordinal is not None:
+                self._remember_next(new_ordinal)
         self.on_change(self.state)
         self._render()

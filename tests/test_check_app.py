@@ -36,8 +36,7 @@ def test_only_binaries_newer_than_the_promised_macos_are_named(tmp_path):
     assert check_app.too_new(tmp_path) == ["new.dylib needs macOS 12.1"]
 
 
-def test_the_floor_is_the_one_the_release_notes_and_builds_use():
+def test_the_floor_is_the_one_the_builds_use():
     root = Path(__file__).resolve().parents[1]
-    assert "macOS requires macOS 12 or later" in (root / ".github/release-notes.md").read_text(encoding="utf-8")
     for name in ("build_client.py", "build_unicorn.py"):
         assert 'MACOS_FLOOR = "12.0"' in (root / "scripts" / name).read_text(encoding="utf-8")

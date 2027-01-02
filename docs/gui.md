@@ -970,9 +970,8 @@ answers. The listings sort newest first, by end date, by Pokedex number or by le
 offered, asked for or picked to deposit, carries sparkles. Deposit takes a legal,
 
 unqueued banked Pokemon, held in `Documents/pokeldn/GTS` while listed, and asks for up to three
-
-species, each optionally shiny, under one level range. The app answers offers whenever it runs
-
+species, each optionally shiny, under one level range. Take it back, on a waiting offer, returns its
+Pokemon to the bank. The app answers offers whenever it runs
 ([The GTS](online.md#the-gts)).
 
 
@@ -1530,7 +1529,10 @@ Versions through 0.66.8 may need one when the install folder also contains perso
 
 Whether macOS asks for App Management permission in `/Applications` is unmeasured.
 
-
+macOS ties a privacy permission (Documents, Downloads, Bluetooth) to the app's designated requirement
+([TN3127](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)).
+`scripts/pack_app.py` sets it to the bundle identifier, so an update keeps what was granted. Another program
+signed with that identifier would meet it too; only a Developer ID certificate rules that out.
 
 ## Duplicating a trade
 
@@ -1636,76 +1638,12 @@ newest release with `SHA256SUMS` and writes them only when all match.
 
 ## Build a desktop app
 
-
-
-With ESP-IDF v6.1 active, build each image into `gui/firmware`, then pack:
+With ESP-IDF v6.1 active, build the firmware images into `gui/firmware`, then pack:
 
 
 
 ```sh
-
-mkdir -p gui/firmware
-
-OUT="$PWD/gui/firmware"
-
-cd firmware/esp32
-
-for t in esp32:radio esp32s2:radio-s2 esp32s3:radio-s3 esp32c3:radio-c3 esp32c6:radio-c6; do
-
-  chip=${t%%:*}; name=${t#*:}
-
-  idf.py -B build/$chip -D SDKCONFIG="$PWD/build/$chip/sdkconfig" set-target $chip
-
-  idf.py -B build/$chip -D SDKCONFIG="$PWD/build/$chip/sdkconfig" build
-
-  idf.py -B build/$chip merge-bin -o "$OUT/pokeldn-$name.bin"
-
-done
-
-export POKELDN_BLE=1   # Bluetooth images for the iOS app (hardware_esp32.md, Bluetooth)
-
-DEF="sdkconfig.defaults;sdkconfig.defaults.ble"
-
-for t in esp32:ble esp32c6:ble-c6; do
-
-  chip=${t%%:*}; name=${t#*:}
-
-  idf.py -B build/$name -D SDKCONFIG="$PWD/build/$name/sdkconfig" -D SDKCONFIG_DEFAULTS="$DEF" set-target $chip
-
-  idf.py -B build/$name -D SDKCONFIG="$PWD/build/$name/sdkconfig" -D SDKCONFIG_DEFAULTS="$DEF" build
-
-  idf.py -B build/$name merge-bin -o "$OUT/pokeldn-radio-$name.bin"
-
-done
-
-unset POKELDN_BLE
-for t in esp32:E32R40T esp32:IDEASPARK19 esp32s3:SZPI esp32s3:STICKS3; do   # the colour screen boards (hardware_esp32.md, The screen)
-  chip=${t%%:*}; name=$(echo ${t#*:} | tr A-Z a-z)
-
-  POKELDN_DISPLAY=${t#*:} idf.py -B build/$name -D SDKCONFIG="$PWD/build/$name/sdkconfig" set-target $chip
-
-  POKELDN_DISPLAY=${t#*:} idf.py -B build/$name -D SDKCONFIG="$PWD/build/$name/sdkconfig" build
-
-  idf.py -B build/$name merge-bin -o "$OUT/pokeldn-radio-$name.bin"
-
-done
-
-cd ../pad
-
-for t in esp32:pad esp32s3:pad-s3; do
-
-  chip=${t%%:*}; name=${t#*:}
-
-  idf.py -B build/$chip -D SDKCONFIG="$PWD/build/$chip/sdkconfig" set-target $chip
-
-  idf.py -B build/$chip -D SDKCONFIG="$PWD/build/$chip/sdkconfig" build
-
-  idf.py -B build/$chip merge-bin -o "$OUT/pokeldn-$name.bin"
-
-done
-
-cd ../..
-
+scripts/build_firmware.sh         # or the images named: radio-s3, radio-ble, pad-s3...
 python scripts/build_client.py
 
 python scripts/build_unicorn.py   # needs CMake
@@ -1719,10 +1657,14 @@ python scripts/pack_app.py
 The frozen app check verifies every image, the `flet_drop` client and Unicorn are bundled. The
 
 version is `pokeldn.__version__`, bumped with `.github/release-notes.md`, whose first line must be
-
-`# pokeldn X.Y.Z` (`tests/test_release.py`). A `v*` tag publishes nine files and `SHA256SUMS`; only
-
-hyphenated tags are pre-releases.
+`# pokeldn X.Y.Z` (`tests/test_release.py`). A `v*` tag publishes the files the release notes list and `SHA256SUMS`
+once Check passes on its commit; only hyphenated tags are pre-releases. The run takes the firmware, the
+Flet client and Unicorn from the caches main fills when their sources change, and builds what is
+missing. GitHub rarely has an arm64 Mac free: build `pokeldn-macos-arm64.zip` and
+`pokeldn-ios.ipa` on an Apple silicon Mac from a fresh clone of the tag, with the steps of the `app` and `ios` jobs.
+Cancel the run once its other files are downloaded, then publish all of them with the commands of its last step.
+`scripts/local_macos_runner.sh` runs the two jobs on the Mac instead, but SignPath then refuses the run and the
+Windows app ships unsigned.
 
 
 

@@ -502,16 +502,16 @@ def main(argv=None):
                         low = mid + 1
                 return top
 
-        def candidates():
-            if min_level_mode:
-                for shiny_choices in rounds:
-                    for opts in opts_steps:
-                        for sh in shiny_choices:
-                            info = lowest_info(opts, sh)
-                            if info is not None:
-                                yield info
-                return
-            for opts, lv, sh in attempts():
+            def candidates():
+                if min_level_mode:
+                    for shiny_choices in rounds:
+                        for opts in opts_steps:
+                            for sh in shiny_choices:
+                                info = lowest_info(opts, sh)
+                                if info is not None:
+                                    yield info
+                    return
+                for opts, lv, sh in attempts():
                     info = try_make(lv, opts, sh)
                     if info is not None:
                         yield info

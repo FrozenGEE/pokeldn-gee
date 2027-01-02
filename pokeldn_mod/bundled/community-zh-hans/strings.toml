@@ -2761,3 +2761,11 @@
 "pokemon.dex_single" = "单体循环交换"
 "pokemon.dex_single_count" = "次数"
 "pokemon.dex_variant_hint" = "多形态"
+
+"bank.file_too_big" = "这个文件太大，不可能是宝可梦文件或游戏存档。"
+"bank.queue_full_reason" = "{value0} 已有 {value1} 只宝可梦在队列中。"
+"pokemon.transfer_not_in_game" = "{value0}不在这个游戏中。"
+"pokemon.transfer_form_not_in_game" = "{value0}的这个形态不在这个游戏中。"
+"pokemon.no_transfer_route" = "PKHeX 没有可传入这个游戏的路线（{value0}）。"
+"pokemon.file_too_big" = "这个文件太大，不可能是单只宝可梦。"
+"pokemon.not_a_record" = "这不是所选游戏的宝可梦记录。"

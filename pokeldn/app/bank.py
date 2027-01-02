@@ -366,12 +366,13 @@ def destinations(entry: Entry, trainer: dict, *, service=None) -> dict[str, dict
     return (service or SERVICE).destinations(entry.game, data(entry), entry.tracker, trainer)
 
 
-def offer(entry: Entry, game: str, trainer: dict) -> dict:
+def offer(entry: Entry, game: str, trainer: dict, *, service=None) -> dict:
     """The queue item that trades this banked Pokemon into `game`: moved there by PKHeX's HOME conversion
     and legal there, or BuilderError with the reason. `trainer` is the bank's owner, who handles it."""
     from pokeldn.pokemon import SERVICE, summary
-    reply = SERVICE.move(entry.game, game, data(entry), entry.tracker, trainer)
-    return {"file": SERVICE.keep(game, reply), "summary": summary(reply), "species": reply["species_id"],
+    service = service or SERVICE
+    reply = service.move(entry.game, game, data(entry), entry.tracker, trainer)
+    return {"file": service.keep(game, reply), "summary": summary(reply), "species": reply["species_id"],
             "shiny": reply["shiny"], "legal": reply["legal"], "encounter": reply["encounter"],
             "moves": reply["moves"], "report": "", "home_tracker": reply["home_tracker"], "bank": entry.id}
 

@@ -1,5 +1,6 @@
 import os
 import dataclasses
+import json
 import sys
 import threading
 from pathlib import Path
@@ -113,6 +114,17 @@ def test_a_pasted_team_fills_the_trades_after_its_picker_up_to_the_limit(monkeyp
     assert [s["title"].value for s in queue.slots] == ["Trade 1", "Trade 2", "Trade 3", "Trade 4"]
     assert "trades 2, 3" in message and "1 did not fit" in message
     assert queue.add_box.disabled
+
+
+def test_clear_all_shows_from_three_trades_and_leaves_one_empty(monkeypatch):
+    monkeypatch.setattr(pokemon, "PokemonPicker", StubPicker)
+    saved = []
+    queue = stub_queue([{"species": 1}, {"species": 4}], 6, saved.append)
+    assert not queue.clear_all.visible
+    queue._add(None)
+    assert queue.clear_all.visible
+    queue._clear()
+    assert saved[-1] == [{}] and len(queue.slots) == 1 and not queue.clear_all.visible
 
 
 def test_a_duplicated_trade_gets_its_own_options(monkeypatch):
@@ -600,9 +612,11 @@ def test_the_gift_builder_renders_every_mode_and_kind_and_exports_what_it_shows(
         assert len([item for item in shown if not isinstance(item, ft.Text)]) == (3 if key == "frlg-gift" else 2)
     if key == "swsh-gift":
         builder.value["mode"] = "event"
+        builder.cards()
         for event in module.OFFICIAL.load():
             builder.value["event"] = event["key"]
-            builder.cards()
+            builder._event_card_id()
+            builder.show_summary()
             assert builder.status.color != view_module.t.RED, (event["key"], builder.status.value)
     builder.value["mode"] = "preset"
     for preset in gift_builder.presets(key):
@@ -3810,6 +3824,37 @@ def test_dex_trade_restored_scale_ticks_its_class(monkeypatch):
     queue = iq.ItemQueue(app, "sv", {"size": "177", "size_mode": "random"}, lambda state: None)
     assert queue.state["size_mode"] == "l"
     assert [c.content.value for c in queue.size_control.content.content.controls if c.bgcolor] == ["L"]
+
+
+def test_dex_trade_gender_diff_toggle_keeps_the_same_target(monkeypatch, tmp_path):
+    from gui.views import item_queue as iq
+    monkeypatch.setattr(ft.TextField, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Row, "update", lambda self, *a, **k: None)
+    monkeypatch.setattr(ft.Container, "update", lambda self, *a, **k: None)
+    app = SimpleNamespace(ui=lambda f: f(), settings=SimpleNamespace(sprites=False), page=None)
+    queue = iq.ItemQueue(app, "za", {}, lambda state: None)
+    queue._render = lambda: None
+    queue.progress_path = tmp_path / "za-dex-progress.json"
+    queue.progress_path.write_text(json.dumps({"next": 100}), encoding="utf-8")
+    queue.state["next"] = 100
+    _, _old_units, before, *_ = queue._progress()
+    queue.gender_diff_field.value = True
+    queue._gender_diff_changed(None)
+    stored = json.loads(queue.progress_path.read_text(encoding="utf-8"))["next"]
+    _, _new_units, after, *_ = queue._progress()
+    assert queue._unit_identity(after) == queue._unit_identity(before)
+    assert stored > 100
+
+    _, with_gender, *_ = queue._progress()
+    gender_index, gender_unit = next(
+        (index, unit) for index, unit in enumerate(with_gender, 1)
+        if unit.get("supplement") == "gender")
+    queue._remember_next(gender_index)
+    queue.gender_diff_field.value = False
+    queue._gender_diff_changed(None)
+    _, _base_units, after_base, *_ = queue._progress()
+    assert after_base["dex"] == gender_unit["dex"]
+    assert not after_base.get("supplement")
 
 
 def test_size_classes_follow_the_official_thresholds():

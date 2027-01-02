@@ -26,6 +26,8 @@ from gui.views.npc_trades import languages
 
 from gui.views.searchbox import SearchBox
 
+from gui.views.pokemon import CLEAR_FROM, clear_button
+
 from gui.views.sprites import MINI, Sprite, SpritePool
 
 from gui.views.widgets import PixelActivity, shiny_icon, skeleton_list
@@ -1033,7 +1035,6 @@ class EventGiftPicker:
         if self.busy:
 
             return
-
         if self.queued and self.limit is not None and len(self.values) >= self.limit:
 
             self.status.content = t.text(tr('event_gifts.the_queue_is_full_one_session_carries_at_most_gifts_2e4715', 'The queue is full: one session carries at most {value0} gifts.', value0=self.limit),
@@ -1115,6 +1116,16 @@ class EventGiftPicker:
             return
 
         self.values.pop(index)
+
+        self._dropped()
+
+    def _clear(self) -> None:
+
+        self.values.clear()
+
+        self._dropped()
+
+    def _dropped(self) -> None:
 
         if not self.busy:
 
@@ -1225,9 +1236,9 @@ class EventGiftPicker:
                     + (tr('event_gifts.queue_full_2a0ffa', ' · queue full') if full else ""))
 
         self.result.content = ft.Column([
-
-            t.text(note, 12, t.MUTED),
-
+            ft.Row([t.text(note, 12, t.MUTED, expand=True),
+                    *([clear_button(self.app, tr('event_gifts.clear_gifts', 'Clear every gift in the queue?'), self._clear)]
+                      if len(self.values) >= CLEAR_FROM else [])]),
             *[self._result_card(value, n) for n, value in enumerate(self.values, start=1)],
 
         ], spacing=6)

@@ -16,7 +16,7 @@ from gui.views.games import tool_role
 from gui.views.searchbox import SearchBox
 from gui.views.sprites import MINI, SIZE, Sprite
 from gui.views.widgets import draw_in_steps, open_folder, shiny_icon, skeleton_tiles, summary_line
-from gui.localization import SERVICE, date_time, summary_lines, summary_parts, summary_text, translate
+from gui.localization import SERVICE, date_time, error_message, summary_lines, summary_parts, summary_text, translate
 from pokeldn import pokemon
 from pokeldn.app import bank, created
 from pokeldn.app.settings import GEN3
@@ -407,7 +407,7 @@ class BankView:
             for key in NAMES:
                 names.update({s["id"]: s["name"] for s in SERVICE.species(key)})
         except (OSError, pokemon.BuilderError) as error:
-            message = str(error)    # `error` is unbound once the except block ends, before the UI runs the lambda
+            message = error_message(error)    # `error` is unbound once the except block ends, before the UI runs the lambda
             self.app.ui(lambda: self._say(message, t.RED))
             return
 
@@ -620,10 +620,12 @@ class BankView:
             sent, problems = 0, []
             for entry in going:
                 try:
-                    item = bank.offer(entry, game, self.app.settings.trainer(game))
+                    item = bank.offer(entry, game, self.app.settings.trainer(game), service=SERVICE)
                     problem = bank.enqueue(self.app.settings, tool, field, item)
                 except (OSError, pokemon.BuilderError) as error:
-                    problem = str(error)
+                    problem = error_message(error)
+                if problem:
+                    problem = error_message(problem)
                 if problem:
                     problems.append(f"{entry.summary.split(' · ')[0]}: {problem}")
                 else:
@@ -680,7 +682,7 @@ class BankView:
                 shutil.copyfile(entry.path, path)
             self._say(tr('bank.exported_many', '{count} Pokemon exported to {folder}', count=len(chosen), folder=folder), t.MUTED)
         except OSError as error:
-            self._say(str(error), t.RED)
+            self._say(error_message(error), t.RED)
 
     def _dequeue_picked(self) -> None:
         bank.dequeue(self.app.settings, *self.picked)
@@ -735,7 +737,7 @@ class BankView:
         try:
             routes = bank.destinations(entry, trainer, service=SERVICE)
         except (OSError, pokemon.BuilderError) as error:
-            routes = {key: {"ok": key == entry.game, "reason": str(error)} for key in NAMES}
+            routes = {key: {"ok": key == entry.game, "reason": error_message(error)} for key in NAMES}
         try:
             battle = SERVICE.check_bytes(entry.game, bank.data(entry))["battle"]
         except (OSError, pokemon.BuilderError):
@@ -953,7 +955,7 @@ class BankView:
         for warning, games in warnings.items():
             rows.append(ft.Container(t.badge(warning, t.AMBER, "warning-diamond"), padding=ft.Padding(8, 6, 8, 6),
                                      tooltip="\n".join(translate(NAMES[key]) for key in games)))
-        rows += [closed_games(games, translate(reason)) for reason, games in closed.items()]
+        rows += [closed_games(games, translate(error_message(reason))) for reason, games in closed.items()]
         body = [ft.Column(rows, spacing=2)]
         if self.target:
             buttons = [t.button(tool.name, lambda e, x=tool, f=field: self._send(entry, x, f),
@@ -978,10 +980,12 @@ class BankView:
 
         def work():
             try:
-                item = bank.offer(entry, game, self.app.settings.trainer(game))
+                item = bank.offer(entry, game, self.app.settings.trainer(game), service=SERVICE)
                 problem = bank.enqueue(self.app.settings, tool, field, item)
             except (OSError, pokemon.BuilderError) as error:
-                problem = str(error)
+                problem = error_message(error)
+            if problem:
+                problem = error_message(problem)
 
             def done():
                 self.working = False
@@ -1017,7 +1021,7 @@ class BankView:
                                         form=int(info.get("form_id") or 0))
                 problem = ""
             except (OSError, pokemon.BuilderError) as error:
-                info, moves, items, found, problem = {}, [], [], {}, str(error)
+                info, moves, items, found, problem = {}, [], [], {}, error_message(error)
 
             def done():
                 self._say(problem, t.RED)
@@ -1045,13 +1049,13 @@ class BankView:
                 out.write(bank.data(entry))
             self._say(tr('bank.exported_to_58eb1e', 'Exported to {value0}', value0=path), t.MUTED)
         except OSError as error:
-            self._say(str(error), t.RED)
+            self._say(error_message(error), t.RED)
 
     def _duplicate(self, entry: bank.Entry) -> None:
         try:
             copy = bank.duplicate(entry)
         except OSError as error:
-            self._say(str(error), t.RED)
+            self._say(error_message(error), t.RED)
             return
         self.refresh()
         self.select(copy.id)
@@ -1091,7 +1095,8 @@ class BankView:
                 try:
                     done.append(bank.import_file(path, trainers))
                 except (OSError, pokemon.BuilderError) as error:
-                    failed.append(tr('bank._6a7768', '{value0}: {value1}', value0=os.path.basename(path), value1=error))
+                    failed.append(tr('bank._6a7768', '{value0}: {value1}', value0=os.path.basename(path),
+                                     value1=error_message(error)))
 
             def finish():
                 self.working = False
@@ -1160,7 +1165,7 @@ class ImportDialog:
         if found.where:
             about.append(t.text(translate(found.where), 11, t.FAINT))
         if found.detail:
-            detail = " · ".join(translate(part) for part in found.detail.split(" · "))
+            detail = " · ".join(translate(error_message(part)) for part in found.detail.split(" · "))
             about.append(t.text(detail, 11, t.AMBER if found.state == "refused" else t.MUTED,
                                 max_lines=2, overflow=ft.TextOverflow.ELLIPSIS, tooltip=detail))
         status = [ft.Container(game_icon(found.game, 18), tooltip=tr('bank.kept_as_a_pokemon_8c187f', 'Kept as a {value0} Pokemon', value0=translate(NAMES[found.game])))
@@ -1187,7 +1192,7 @@ class ImportDialog:
             try:
                 back = bank.import_again(path, found.key, trainers)
             except (OSError, pokemon.BuilderError) as error:
-                back = dataclasses.replace(found, state="refused", detail=str(error).splitlines()[0])
+                back = dataclasses.replace(found, state="refused", detail=error_message(error).splitlines()[0])
 
             def finish():
                 fresh = self._pokemon(back or dataclasses.replace(found, state="refused", detail=""), path)
@@ -1440,7 +1445,7 @@ class EditDialog:
                 bank.edit(self.entry, fields)
                 problem = ""
             except (OSError, pokemon.BuilderError) as error:
-                problem = str(error)
+                problem = error_message(error)
 
             def done():
                 if problem:

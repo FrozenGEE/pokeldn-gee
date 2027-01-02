@@ -1,14 +1,14 @@
-# pokeldn 0.83.1-gee · GEE 中文定制分支
+# pokeldn 0.84.1-gee
 
-本版本基于上游 pokeldn v0.83.1，版本号 **0.83.1-gee**，许可证保持 **AGPL-3.0**。
+本版本基于上游 pokeldn v0.84.1，版本号 **0.84.1-gee**，许可证保持 **AGPL-3.0**。
 通过 ESP32 开发板与 Switch / Switch 2 上的零售版宝可梦游戏通信，**主机端无需安装任何软件，也无需破解主机**。
 
 ## 下载
 
 | 平台 | 文件 |
 |---|---|
-| Windows（x64） | `pokeldn-windows-x64-0.83.1-gee.zip` |
-| Android（arm64） | `pokeldn-android-arm64-0.83.1-gee.apk` |
+| Windows（x64） | `pokeldn-windows-x64-0.84.1-gee.zip` |
+| Android（arm64） | `pokeldn-android-arm64-0.84.1-gee.apk` |
 
 仅提供以上两个平台的发布包。
 
@@ -28,6 +28,6 @@
 - **体型与缎带**：补齐剑/盾、晶灿钻石/明亮珍珠、朱/紫、Let's Go 的九档体型，新增传说 Z-A 的五档体型；修复缎带显示与选择逻辑，支持批量选择/清空。
 - **稳定性修复**：修复 Android 设置并发保存崩溃、全图鉴交换卡死/白屏、缎带点击无反馈、精灵切换后旧数据残留等问题。
 
-同时包含上游 0.83.1 的更新：火红/叶绿 Archipelago 多人、形态图标、插件本地化、关都 3D 等。
+同时包含上游 0.84.1 的更新：所有形态可生成（包括福禄寿修剪、阿尔宙斯/银伴战兽属性、盖诺赛克特卡带、起源/灵兽形态、厄诡椪面具等约百种形态）、GTS 可取回挂单、全部清空队列、保留在开发板上的说明与提示、Keldeo 推荐配招修复等。
 
 详细说明见：[中文功能文档](https://github.com/FrozenGEE/pokeldn-gee/blob/main/docs/zh/features.md) · [中文使用说明](https://github.com/FrozenGEE/pokeldn-gee/blob/main/README.md)

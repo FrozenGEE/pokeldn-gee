@@ -1576,3 +1576,10 @@
 "Bad Apple!!" = "Bad Apple!!"
 "The whole video, with four-channel sound" = "完整影片，四聲道音效"
 "All 3 minutes and 39 seconds, played inside Pallet Town when you talk to Mom." = "與媽媽對話時在真新鎮播放完整 3 分 39 秒。"
+
+"HOME cannot send Pokemon into this game." = "HOME 無法將寶可夢傳送到這個遊戲中。"
+"An egg stays in its own game." = "蛋只能留在原本所在的遊戲中。"
+"HOME takes a FireRed or LeafGreen Pokemon only without a held item." = "HOME 只接收未攜帶道具的火紅／葉綠寶可夢。"
+"HOME takes a FireRed or LeafGreen Pokemon only without an HM move." = "HOME 只接收沒有秘傳招式（HM）的火紅／葉綠寶可夢。"
+"HOME cannot send it into a game the bank holds." = "HOME 無法將它傳送到銀行收錄的任何遊戲中。"
+"The Pokemon checksum is invalid." = "寶可夢的校驗碼無效。"

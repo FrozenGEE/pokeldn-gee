@@ -1886,8 +1886,19 @@ class PokemonPicker:
                                            border=ft.Border.all(1, ft.Colors.with_opacity(0.28, tone)))
 
 
+CLEAR_FROM = 3      # a shorter queue empties as fast with each trade's own button
 
 
+def clear_button(app, question: str, clear) -> ft.Button:
+    """"Clear all" for a queue of CLEAR_FROM or more, behind a confirmation."""
+    def confirmed(e):
+        app.page.pop_dialog()
+        clear()
+
+    return t.secondary_button(tr('pokemon.clear_all', 'Clear all'), lambda e: app.page.show_dialog(t.dialog(
+        title=t.text(question, 18),
+        actions=[t.button(tr('pokemon.cancel', 'Cancel'), lambda e: app.page.pop_dialog(), filled=False),
+                 t.button(tr('pokemon.clear_all', 'Clear all'), confirmed, "trash")])), "trash")
 
 class OfferQueue:
 
@@ -1934,13 +1945,21 @@ class OfferQueue:
         self.card: ft.Container | None = None    # the caller's card around `control`; it lights for one trade
 
         # Placed by the caller under that card.
+        self.clear_all = clear_button(app, tr('pokemon.clear_trades', 'Clear every trade in the queue?'), self._clear)
 
         copy_footer = ft.Container(drop.target(self.copy_box, self._append))
-        copy_footer.col = {"xs": 12, "sm": 6}
-        add_footer = ft.Container(drop.target(self.add_box, self._append))
-        add_footer.col = {"xs": 12, "sm": 6}
-        self.footer = ft.ResponsiveRow([copy_footer, add_footer], spacing=8, run_spacing=8)
 
+        copy_footer.col = {"xs": 12, "sm": 6}
+
+        add_footer = ft.Container(drop.target(self.add_box, self._append))
+
+        add_footer.col = {"xs": 12, "sm": 6}
+
+        clear_footer = ft.Container(self.clear_all, alignment=ft.Alignment.CENTER)
+
+        clear_footer.col = {"xs": 12}
+
+        self.footer = ft.ResponsiveRow([copy_footer, add_footer, clear_footer], spacing=8, run_spacing=8)
         for entry in (offers(value)[:limit] or [{}]):
 
             self._slot(entry)
@@ -1996,7 +2015,7 @@ class OfferQueue:
             slot["box"].padding = ft.Padding(0, 12 if n > 1 else 0, 0, 4) if several else None
 
         self.rows.controls = [slot["box"] for slot in self.slots]
-
+        self.clear_all.visible = len(self.slots) >= CLEAR_FROM
         full = self.limit is not None and len(self.slots) >= self.limit
 
         for box in (self.copy_box, self.add_box):
@@ -2205,6 +2224,11 @@ class OfferQueue:
 
             copy["picker"]._build(None)
 
+    def _clear(self) -> None:
+
+        self.slots.clear()
+
+        self._add(None)
 
 
     def _remove(self, slot: dict) -> None:
