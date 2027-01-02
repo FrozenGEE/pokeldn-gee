@@ -3857,6 +3857,23 @@ def test_dex_trade_gender_diff_toggle_keeps_the_same_target(monkeypatch, tmp_pat
     assert not after_base.get("supplement")
 
 
+def test_pla_dex_trade_gender_diff_adds_sex_supplements():
+    """Legends: Arceus uses the same gender-difference switch as Z-A, so the Hisui
+    dex gets its extra sex target beside the base entry when the switch is on."""
+    from pokeldn.app.dex_progress import target_units
+
+    class Service:
+        def gender_ratio(self, game, species, form):
+            return 127
+
+    entries = [{"dex": 1, "species": 25, "form": 0, "name": "Pikachu"}]
+    base = target_units(entries, Service(), {}, [], game="pla", gender_diff=False)
+    with_gender = target_units(entries, Service(), {}, [], game="pla", gender_diff=True)
+    assert [unit.get("supplement") for unit in base] == [None]
+    assert [unit.get("supplement") for unit in with_gender] == [None, "gender"]
+    assert with_gender[1]["dex"] == 1 and with_gender[1]["supplement"] == "gender"
+
+
 def test_size_classes_follow_the_official_thresholds():
     """PKHeX's PokeSizeDetailed thresholds for Scarlet/Violet (and BDSP, Sword/Shield and Let's Go
     through HOME's Scale copy) and PokeSize's five for Z-A; every band's representative value stays

@@ -276,9 +276,9 @@ class ItemQueue:
         self.single_loop_control = ft.Row([
             self.single_control, self.single_count_label, self.single_count_field,
         ], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
-        self.gender_diff_field = None if self.is_pla else _Toggle(
+        self.gender_diff_field = _Toggle(
             bool(state.get("gender_diff")), self._gender_diff_changed)
-        self.gender_diff_control = None if self.is_pla else ft.Row([
+        self.gender_diff_control = ft.Row([
             t.text(tr("pokemon.dex_gender_diff", "雌雄差异"), 11, t.MUTED),
             self.gender_diff_field,
         ], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
@@ -592,7 +592,7 @@ class ItemQueue:
 
     def _units_for(self, data, gender_choice):
         traded_key = tuple(str(value) for value in (data.get("traded") or []))
-        gender_diff = False if self.is_pla else bool(self.state.get("gender_diff"))
+        gender_diff = bool(self.state.get("gender_diff"))
         key = (self.game, str(gender_choice), traded_key, gender_diff)
         if key not in self._units_cache:
             try:

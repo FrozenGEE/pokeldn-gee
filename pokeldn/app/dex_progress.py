@@ -2,7 +2,7 @@
 
 A traded record is stored as ``species:form:gender`` (gender 2 means
 genderless/unspecified).  Normal exchange counts a species, gender-diff
-exchange counts each sex (Z-A only), and multi-form exchange counts each form
+exchange counts each sex (Z-A and Legends: Arceus), and multi-form exchange counts each form
 regardless of the sex that was traded first.
 """
 from pokeldn.app.dex_items import (
@@ -187,7 +187,7 @@ def target_units(entries, service, trainer, traded, game="za", gender_diff=False
         return any(key.startswith(prefix) for key in traded_set)
 
     # Each Pokedex entry is followed immediately by its gender supplement (when
-    # gender-diff is on and the species has different sexes, Z-A only) and then
+    # gender-diff is on and the species has different sexes, Z-A and Legends: Arceus) and then
     # by its multi-form supplements (when multi-form is on and the family has
     # forms).  This keeps a base entry next to its supplements in Dex order.
     units = []
@@ -202,7 +202,7 @@ def target_units(entries, service, trainer, traded, game="za", gender_diff=False
                          else species_done(species)), "supplement": None,
         })
 
-        if game == "za" and gender_diff and species in GENDER_DIFF_SPECIES:
+        if game in ("za", "pla") and gender_diff and species in GENDER_DIFF_SPECIES:
             ratio = gender_ratio(service, game, species, form, ratio_cache)
             if ratio == 255:
                 possible = [None]
