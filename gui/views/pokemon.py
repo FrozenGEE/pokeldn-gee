@@ -3822,6 +3822,14 @@ class OfferOptions:
 
                 self.chosen.pop(key)
 
+        if len(found["abilities"]) == 1:
+
+            # A species with only one ability still shows it, locked to that
+
+            # ability, the same way an FRLG egg's only ball is shown locked.
+
+            self.chosen["ability"] = int(found["abilities"][0]["id"])
+
         if not found["gendered"]:
 
             self.chosen.pop("gender", None)
@@ -3871,9 +3879,12 @@ class OfferOptions:
 
         first = [t.labeled_control(tr('pokemon.nature_c71ce8', 'Nature'), self._choice("nature", found["natures"]), expand=True)]
 
-        if len(found["abilities"]) > 1:
-
-            first.append(t.labeled_control(tr('pokemon.ability_9c40ae', 'Ability'), self._choice("ability", found["abilities"]), expand=True))
+        abilities = found["abilities"]
+        if abilities:
+            ability_choice = self._choice("ability", abilities)
+            if len(abilities) == 1:
+                ability_choice.disabled = True
+            first.append(t.labeled_control(tr('pokemon.ability_9c40ae', 'Ability'), ability_choice, expand=True))
 
         if found["gendered"]:
 

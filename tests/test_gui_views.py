@@ -52,7 +52,9 @@ def test_options_the_new_species_cannot_have_are_dropped_before_a_build():
                    "balls": [{"id": 2, "name": "Ultra Ball"}], "held": [{"id": 236, "name": "Light Ball"}],
                    "effort": {"kind": "evs", "max": 252, "total": 510}})
     # A fresh build starts at friendship 255 (the fork's default), so it joins the choices that stay.
-    assert picker.value["options"] == {"ball": 2, "held_item": 236, "nature": 3, "friendship": 255}
+    assert picker.value["options"] == {"ability": 7, "ball": 2, "held_item": 236, "nature": 3,
+                                       "friendship": 255}
+    assert options.choices["ability"].disabled
     assert shown == [picker.value["options"]]
 
 
